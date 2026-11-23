@@ -7,7 +7,7 @@
 #    in exactly this form:  # annotation: change from upstream: xxx -> yyy
 # 3. No multi-line comment blocks or narrative below this header. Upstream
 #    comment blocks are condensed to one line. Rationale/history lives in
-#    04-tasks/chores.md and git log, not here.
+#    process/04-tasks/chores.md and git log, not here.
 # 4. If an upstream (non-comment) line is removed, mark the spot with
 #    "# annotation: change from upstream: line deleted - <line>".
 # 5. Keep the CHANGES list below in sync with the in-place markers.

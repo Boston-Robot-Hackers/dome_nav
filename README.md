@@ -30,6 +30,6 @@ next run. Robot must start at the same physical origin each session.
 
 ## See also
 
-- `02-doc/spec.md` — full interface specification
-- `02-doc/current.md` — session status and next steps
-- `02-doc/notes.md` — architecture decisions
+- `process/02-doc/spec.md` — full interface specification
+- `process/02-doc/current.md` — session status and next steps
+- `process/02-doc/notes.md` — architecture decisions

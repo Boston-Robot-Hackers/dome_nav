@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # frontier_explorer.py — pure Python frontier detection from OccupancyGrid data
 # Author: Pito Salas and Claude Code
+# Version: 1
+# Created: 2026-11-23
+# Updated: 2026-11-23
 # Open Source Under MIT license
 
 import math
@@ -24,7 +27,7 @@ def find_frontier_clusters(
     data: Sequence[int], info: MapInfo, buffer_cells: int = 2
 ) -> list[list[int]]:
     """Cluster frontier cells, `buffer_cells` known-cell rings inside the unknown
-    boundary. Returns flat cell indices per cluster (see 01-literate/06 for the
+    boundary. Returns flat cell indices per cluster (see process/01-literate/06 for the
     buffer-ring rationale and the worldToMap-seam reason the default is 2)."""
     width, height = info.width, info.height
 
@@ -126,8 +129,10 @@ def bresenham_cells(r0: int, c0: int, r1: int, c1: int):
 
 
 def path_novelty_score(
-    start_xy: tuple[float, float], end_xy: tuple[float, float],
-    data: Sequence[int], info: MapInfo,
+    start_xy: tuple[float, float],
+    end_xy: tuple[float, float],
+    data: Sequence[int],
+    info: MapInfo,
 ) -> int:
     """Count unknown cells on the straight line start_xy -> end_xy.
 
@@ -138,9 +143,9 @@ def path_novelty_score(
     r1, c1 = world_to_cell(end_xy, info)
     score = 0
     for row, col in bresenham_cells(r0, c0, r1, c1):
-        if 0 <= row < info.height and 0 <= col < info.width:
-            if data[row * info.width + col] == -1:
-                score += 1
+        is_in_grid = 0 <= row < info.height and 0 <= col < info.width
+        if is_in_grid and data[row * info.width + col] == -1:
+            score += 1
     return score
 
 
@@ -160,8 +165,14 @@ def clearance_field(data: Sequence[int], info: MapInfo) -> list[float]:
             dist[idx] = 0.0
             queue.append(idx)
     steps = (
-        (-1, 0, 1.0), (1, 0, 1.0), (0, -1, 1.0), (0, 1, 1.0),
-        (-1, -1, SQRT2), (-1, 1, SQRT2), (1, -1, SQRT2), (1, 1, SQRT2),
+        (-1, 0, 1.0),
+        (1, 0, 1.0),
+        (0, -1, 1.0),
+        (0, 1, 1.0),
+        (-1, -1, SQRT2),
+        (-1, 1, SQRT2),
+        (1, -1, SQRT2),
+        (1, 1, SQRT2),
     )
     while queue:
         idx = queue.popleft()
@@ -178,17 +189,18 @@ def clearance_field(data: Sequence[int], info: MapInfo) -> list[float]:
     return dist
 
 
-# --- F31 goal-scoring pipeline (see 01-literate/06 for the design rationale) ---
+# --- F31 goal-scoring pipeline (design rationale: process/01-literate/06) ---
 
 
 @dataclass
 class CellCtx:
     """One candidate cell's inputs for filters/scorers; shared fields are per-tick."""
-    world_xy: tuple[float, float]        # goal point in world meters
-    cell_index: int                      # flat offset into map_data
-    dist_to_robot_m: float               # euclidean today; path distance when F30 lands
-    clearance_cells: float               # to nearest occupied cell; inf until F31 T04
-    map_data: Sequence[int]              # OccupancyGrid: -1 unknown, 0 free, >=lethal occupied
+
+    world_xy: tuple[float, float]  # goal point in world meters
+    cell_index: int  # flat offset into map_data
+    dist_to_robot_m: float  # euclidean today; path distance when F30 lands
+    clearance_cells: float  # to nearest occupied cell; inf until F31 T04
+    map_data: Sequence[int]  # OccupancyGrid: -1 unknown, 0 free, >=lethal occupied
     map_info: MapInfo
     robot_world_xy: tuple[float, float]
     start_world_xy: tuple[float, float] | None
@@ -196,14 +208,15 @@ class CellCtx:
     blacklist: set[tuple[float, float]]  # excluded goal points (post-nudge world xy)
 
 
-Filter = Callable[[CellCtx], bool]        # True = keep
-Scorer = Callable[[CellCtx], float]       # raw cost, lower = better
-WeightedScorer = tuple[float, Scorer]     # weight 0.0 disables in place
+Filter = Callable[[CellCtx], bool]  # True = keep
+Scorer = Callable[[CellCtx], float]  # raw cost, lower = better
+WeightedScorer = tuple[float, Scorer]  # weight 0.0 disables in place
 
 
 @dataclass
 class Registry:
     """Filters and scorers driving selection; populated per tick by build_registry."""
+
     cluster_filters: list[Callable[[list[int]], bool]] = field(default_factory=list)
     cell_filters: list[Filter] = field(default_factory=list)
     scorers: list[WeightedScorer] = field(default_factory=list)
@@ -276,9 +289,9 @@ def score_distance_to_preferred(ctx: CellCtx) -> float:
 def score_novelty(ctx: CellCtx) -> float:
     """Cost rewarding paths that cross more unknown cells (more new territory)."""
     # Negate the unknown-cell count so higher novelty = lower cost.
-    return -float(path_novelty_score(
-        ctx.robot_world_xy, ctx.world_xy, ctx.map_data, ctx.map_info
-    ))
+    return -float(
+        path_novelty_score(ctx.robot_world_xy, ctx.world_xy, ctx.map_data, ctx.map_info)
+    )
 
 
 def score_clearance_bonus(ctx: CellCtx) -> float:
@@ -303,8 +316,8 @@ def make_min_size_filter(tuning: "FrontierTuning") -> Callable[[list[int]], bool
 def make_max_radius_filter(
     tuning: "FrontierTuning", info: MapInfo, start_xy: tuple[float, float] | None
 ) -> Callable[[list[int]], bool]:
-    return lambda cluster: not cluster_outside_radius(
-        cluster, info, start_xy, tuning.max_explore_radius
+    return lambda cluster: (
+        not cluster_outside_radius(cluster, info, start_xy, tuning.max_explore_radius)
     )
 
 
@@ -357,23 +370,26 @@ def cell_contexts(
         for idx in cluster:
             wx, wy = cell_to_world(idx, info)
             clr = clearance[idx] if clearance is not None else float("inf")
-            contexts.append(CellCtx(
-                world_xy=(wx, wy),
-                cell_index=idx,
-                dist_to_robot_m=math.sqrt((wx - rx) ** 2 + (wy - ry) ** 2),
-                clearance_cells=clr,
-                map_data=data,
-                map_info=info,
-                robot_world_xy=robot_xy,
-                start_world_xy=start_xy,
-                tuning=tuning,
-                blacklist=blacklist,
-            ))
+            contexts.append(
+                CellCtx(
+                    world_xy=(wx, wy),
+                    cell_index=idx,
+                    dist_to_robot_m=math.sqrt((wx - rx) ** 2 + (wy - ry) ** 2),
+                    clearance_cells=clr,
+                    map_data=data,
+                    map_info=info,
+                    robot_world_xy=robot_xy,
+                    start_world_xy=start_xy,
+                    tuning=tuning,
+                    blacklist=blacklist,
+                )
+            )
     return contexts
 
 
 # Per-cell (not centroid) selection avoids the ring-cluster problem; blacklist
-# is per-cell. See 01-literate/06.
+# is per-cell. See process/01-literate/06.
+
 
 def pick_best_frontier(
     clusters: list[list[int]],
@@ -396,14 +412,23 @@ def pick_best_frontier(
     use_clearance = params.w_clearance > 0.0 and bool(data)
     clearance = clearance_field(data, info) if use_clearance else None
     cells = cell_contexts(
-        clusters, data, info, robot_xy, params, blacklist or set(), start_xy,
-        registry.cluster_filters, clearance,
+        clusters,
+        data,
+        info,
+        robot_xy,
+        params,
+        blacklist or set(),
+        start_xy,
+        registry.cluster_filters,
+        clearance,
     )
     return select_cell(cells, registry.cell_filters, registry.scorers)
 
 
 def cluster_outside_radius(
-    cluster: list[int], info: MapInfo, start_xy: tuple[float, float] | None,
+    cluster: list[int],
+    info: MapInfo,
+    start_xy: tuple[float, float] | None,
     max_radius: float,
 ) -> bool:
     if max_radius <= 0.0 or start_xy is None:
@@ -426,7 +451,6 @@ def frontier_diag(
     A cheap extra pass, only called when pick_best_frontier returns None, so
     normal-path performance is unaffected.
     """
-    rx, ry = robot_xy
     too_small = sum(1 for c in clusters if len(c) < min_size)
     large = [c for c in clusters if len(c) >= min_size]
     all_out_of_range = 0

@@ -1,5 +1,5 @@
-# nav2_params_real.yaml -- complete Nav2 config for the physical robot in Mode A
-# (mapping, robot_map.launch.py) and Mode B navigation (robot_nav.launch.py's
+# nav2_params_real.yaml -- complete Nav2 config for the physical robot in Mode B
+# navigation (robot_nav.launch.py's
 # navigation_launch.py include). Full standalone copy: it starts from
 # nav2_bringup's own nav2_params.yaml and bakes in this project's overrides
 # directly, replacing the old runtime merge (nav2_bringup default +

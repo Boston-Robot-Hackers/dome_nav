@@ -12,17 +12,18 @@
 # on a busy VM this scan can take long enough that the node never appears to
 # start at all. This, not Gazebo's own process, was the actual cause of a
 # "robot model does not appear in RViz" hang investigated at length in F13 T04t
-# (04-tasks/notdone/TF13-gazebo-simulation.md) -- Gazebo was removed from this
+# (process/04-tasks/notdone/TF13-gazebo-simulation.md) -- Gazebo was removed from this
 # file and then added back once that was confirmed: the hang reproduced
 # identically with Gazebo started completely externally, outside better_launch.
 # Author: Pito Salas and Claude Code
 # Open Source Under MIT license
 
 import os
+
 from ament_index_python.packages import get_package_share_directory
-from better_launch import BetterLaunch, launch_this
-from better_launch import gazebo
+from better_launch import BetterLaunch, gazebo, launch_this
 from better_launch.gazebo import GazeboBridge
+
 from dome_nav.utils import require_world_name, world_spawn_xy, write_config
 
 
@@ -32,7 +33,8 @@ def sim_robot_launch(world_name: str = "", urdf_name: str = "minimal_sim.urdf"):
 
     pkg = get_package_share_directory("dome_nav")
     require_world_name(
-        world_name, os.path.join(pkg, "worlds"),
+        world_name,
+        os.path.join(pkg, "worlds"),
         "bl dome_nav sim_robot.launch.py --world_name <name>",
     )
     urdf_path = os.path.join(pkg, "config", urdf_name)
@@ -63,7 +65,9 @@ def sim_robot_launch(world_name: str = "", urdf_name: str = "minimal_sim.urdf"):
         # but Gazebo's diff-drive plugin publishes gz.msgs.Odometry. Override the
         # gazebo type so the bridge actually receives data.
         GazeboBridge(
-            "/odom", "nav_msgs/msg/Odometry", "gz2ros",
+            "/odom",
+            "nav_msgs/msg/Odometry",
+            "gz2ros",
             gazebo_type="gz.msgs.Odometry",
         ),
         GazeboBridge("/tf", "tf2_msgs/msg/TFMessage", "gz2ros"),
@@ -83,12 +87,16 @@ def sim_robot_launch(world_name: str = "", urdf_name: str = "minimal_sim.urdf"):
     # 300-line URDF blown up to one giant command-line argument hangs the process
     # spawn (same failure mode as the multi-line-XML CLI arg bug documented for
     # test5.bash). A params file avoids the command line entirely.
-    rsp_params_path = write_config({
-        "/**": {"ros__parameters": {
-            "robot_description": robot_description,
-            "use_sim_time": True,
-        }}
-    })
+    rsp_params_path = write_config(
+        {
+            "/**": {
+                "ros__parameters": {
+                    "robot_description": robot_description,
+                    "use_sim_time": True,
+                }
+            }
+        }
+    )
     bl.node(
         "robot_state_publisher",
         "robot_state_publisher",

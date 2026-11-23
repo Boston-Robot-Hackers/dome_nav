@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 # robot_nav.launch.py — Mode B: static map + AMCL + Nav2 for normal robot operation.
 # Requires a saved map at ~/.dome/slam_maps/basement1.yaml (built with
-# robot_map.launch.py).
+# robot.launch.py --mode slam).
 # Author: Pito Salas and Claude Code
+# Version: 1
+# Created: 2026-11-23
+# Updated: 2026-11-23
 # Open Source Under MIT license
 
 import os
+
 from ament_index_python.packages import get_package_share_directory
 from better_launch import BetterLaunch, launch_this
+
 from dome_nav.utils import dome_home
 
 
@@ -25,15 +30,24 @@ def robot_nav_launch(use_sim_time: str = "false"):
     # so the per-map path stays a launch arg -- not baked into the config.
     loc_config = os.path.join(pkg, "config", "nav2_params_localization_real.yaml")
 
-    bl.include("nav2_bringup", "localization_launch.py",
-        map=map_path, params_file=loc_config, use_sim_time=use_sim_time)
+    bl.include(
+        "nav2_bringup",
+        "localization_launch.py",
+        map=map_path,
+        params_file=loc_config,
+        use_sim_time=use_sim_time,
+    )
 
     # Navigation: planner + controller + costmap (no AMCL, no map_server)
     nav_config = os.path.join(pkg, "config", "nav2_params_real.yaml")
 
-    bl.include("nav2_bringup", "navigation_launch.py",
-        params_file=nav_config, use_sim_time=use_sim_time,
-        use_docking_server="False")
+    bl.include(
+        "nav2_bringup",
+        "navigation_launch.py",
+        params_file=nav_config,
+        use_sim_time=use_sim_time,
+        use_docking_server="False",
+    )
 
     # Go-to-target moved to dome_mission (F35); the top-level launch that adds
     # mission_node is TF35 T07. Mode B here brings up Nav2 only.

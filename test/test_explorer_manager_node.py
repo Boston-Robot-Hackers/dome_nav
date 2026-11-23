@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # test_explorer_manager_node.py — unit tests for ExplorerManagerNode
 # Author: Pito Salas and Claude Code
+# Version: 1
+# Created: 2026-11-23
+# Updated: 2026-11-23
 # Open Source Under MIT license
 
 import json
@@ -9,19 +12,17 @@ import queue
 import threading
 import time
 from unittest.mock import MagicMock, patch
+
 import pytest
 import rclpy
 import rclpy.task
 from action_msgs.msg import GoalStatus
 from nav_msgs.msg import OccupancyGrid
 from rclpy.executors import MultiThreadedExecutor
-from rclpy.qos import (
-    QoSDurabilityPolicy, QoSHistoryPolicy, QoSProfile, QoSReliabilityPolicy,
-)
-from dome_nav.explore_context import ExploreParams, GoalDecision, GoalOutcome
-from dome_nav.frontier_params import FrontierParams
+
+from dome_nav.explore_context import ExploreParams, GoalDecision
 from dome_nav.frontier_algorithm import FrontierAlgorithm
-from dome_nav.hello_world_algorithm import HelloWorldAlgorithm
+from dome_nav.frontier_params import FrontierParams
 
 
 class MockAlgorithm:
@@ -53,10 +54,14 @@ def ros():
 @pytest.fixture
 def node(ros):
     from dome_nav.explorer_manager_node import ExplorerManagerNode
-    with patch("tf2_ros.TransformListener"), \
-         patch("rclpy.action.ActionClient"), \
-         patch("dome_nav.explorer_manager_node.TelemetryWriter",
-               return_value=MagicMock()):
+
+    with (
+        patch("tf2_ros.TransformListener"),
+        patch("rclpy.action.ActionClient"),
+        patch(
+            "dome_nav.explorer_manager_node.TelemetryWriter", return_value=MagicMock()
+        ),
+    ):
         n = ExplorerManagerNode(algorithm=MockAlgorithm())
     yield n
     n.destroy_node()
@@ -67,10 +72,14 @@ def frontier_node(ros):
     # Node running the default FrontierAlgorithm, which self-declares its frontier
     # ROS params in the node's namespace (F23 T03).
     from dome_nav.explorer_manager_node import ExplorerManagerNode
-    with patch("tf2_ros.TransformListener"), \
-         patch("rclpy.action.ActionClient"), \
-         patch("dome_nav.explorer_manager_node.TelemetryWriter",
-               return_value=MagicMock()):
+
+    with (
+        patch("tf2_ros.TransformListener"),
+        patch("rclpy.action.ActionClient"),
+        patch(
+            "dome_nav.explorer_manager_node.TelemetryWriter", return_value=MagicMock()
+        ),
+    ):
         n = ExplorerManagerNode(algorithm=FrontierAlgorithm())
     yield n
     n.destroy_node()
@@ -81,6 +90,7 @@ def make_map():
 
 
 # --- ExploreArea session transitions (F35 T07) ---
+
 
 def test_start_session_from_idle(node):
     node.state = "IDLE"
@@ -120,12 +130,14 @@ def test_stop_exploring_sets_idle(node):
 
 def test_explore_goal_rejected_while_exploring(node):
     from rclpy.action import GoalResponse
+
     node.state = "EXPL"
     assert node.on_explore_goal(object()) == GoalResponse.REJECT
 
 
 def test_explore_goal_accepted_when_idle(node):
     from rclpy.action import GoalResponse
+
     node.state = "IDLE"
     node.active_goal_handle = None
     assert node.on_explore_goal(object()) == GoalResponse.ACCEPT
@@ -148,6 +160,7 @@ def test_start_session_resets_blacklist_and_counters(node):
 
 
 # --- ExploreArea feedback + outcome (F35 T07) ---
+
 
 def test_known_area_none_map_is_zero(node):
     assert node.known_area_m2(None) == 0.0
@@ -178,6 +191,7 @@ def test_explore_feedback_no_goal_is_origin(node):
 
 def test_explored_done_sets_outcome(node):
     from dome_nav_msgs.action import ExploreArea
+
     node.state = "EXPL"
     node.robot_xy_in_map = MagicMock(return_value=(0.0, 0.0))
     node.algorithm = MockAlgorithm(GoalDecision.done())
@@ -188,6 +202,7 @@ def test_explored_done_sets_outcome(node):
 
 
 # --- find_and_send_goal via MockAlgorithm ---
+
 
 def test_find_frontier_no_map_early_return(node):
     node.state = "EXPL"
@@ -295,9 +310,11 @@ def test_find_frontier_sends_algorithm_goal(node):
 # latest_diag, or any render/diagnostics hook. These assert the node runs its
 # visualization and telemetry paths against such a stub without error.
 
+
 def test_protocol_no_longer_requires_cluster_state():
     # The required protocol surface must not mention frontier internals.
     from dome_nav.explore_context import ExplorationAlgorithm
+
     annotations = getattr(ExplorationAlgorithm, "__annotations__", {})
     assert "latest_clusters" not in annotations
     assert "latest_diag" not in annotations
@@ -328,6 +345,7 @@ def test_marker_hook_payload_published_verbatim(node):
     # When an algorithm supplies render_markers, the node publishes its opaque
     # payload without inspecting it.
     from unittest.mock import MagicMock as MM
+
     sentinel = object()
     node.algorithm = MockAlgorithm()
     node.algorithm.render_markers = MM(return_value=sentinel)
@@ -337,6 +355,7 @@ def test_marker_hook_payload_published_verbatim(node):
 
 
 # --- check_goal_timeout ---
+
 
 def test_timeout_not_expired_does_nothing(node):
     node.has_active_goal = True
@@ -380,6 +399,7 @@ def test_timeout_expired_clears_active_state(node):
 
 
 # --- publish_status JSON shape ---
+
 
 def test_publish_status_idle_json(node):
     node.goals_reached = 0
@@ -461,6 +481,7 @@ def test_publish_status_dist_correct(node):
 
 # --- shared ExploreParams wiring (owned by the node) ---
 
+
 def test_shared_params_default_from_explore_params(node):
     # The node's shared params default to the ExploreParams dataclass values.
     defaults = ExploreParams()
@@ -477,6 +498,7 @@ def test_blacklist_radius_is_a_ros_param(node):
 def test_blacklist_radius_override_reaches_explore_params(ros):
     # Injected at construction (declare-time), mirroring a yaml/launch override.
     from rclpy.node import Node
+
     from dome_nav.explorer_manager_node import ExplorerManagerNode
 
     real_declare = Node.declare_parameter
@@ -486,17 +508,21 @@ def test_blacklist_radius_override_reaches_explore_params(ros):
             value = 0.7
         return real_declare(self, name, value, *args, **kwargs)
 
-    with patch("tf2_ros.TransformListener"), \
-         patch("rclpy.action.ActionClient"), \
-         patch("dome_nav.explorer_manager_node.TelemetryWriter",
-               return_value=MagicMock()), \
-         patch.object(Node, "declare_parameter", declare_with_radius_override):
+    with (
+        patch("tf2_ros.TransformListener"),
+        patch("rclpy.action.ActionClient"),
+        patch(
+            "dome_nav.explorer_manager_node.TelemetryWriter", return_value=MagicMock()
+        ),
+        patch.object(Node, "declare_parameter", declare_with_radius_override),
+    ):
         n = ExplorerManagerNode(algorithm=MockAlgorithm())
     assert n.params.blacklist_radius == 0.7
     n.destroy_node()
 
 
 # --- FrontierAlgorithm self-declares its frontier ROS params (F23 T03) ---
+
 
 def test_frontier_params_defaults_match_dataclass(frontier_node):
     # The frontier ROS params the algorithm declares default to the FrontierParams
@@ -512,18 +538,29 @@ def test_frontier_params_defaults_match_dataclass(frontier_node):
 
 def test_frontier_params_declared_as_ros_params(frontier_node):
     # Declared in the node's namespace so they stay yaml/launch settable.
-    for name in ("min_frontier_size", "min_frontier_dist", "max_frontier_dist",
-                 "frontier_buffer_cells", "goal_inset_m"):
+    for name in (
+        "min_frontier_size",
+        "min_frontier_dist",
+        "max_frontier_dist",
+        "frontier_buffer_cells",
+        "goal_inset_m",
+    ):
         assert frontier_node.has_parameter(name)
 
 
 # --- a shared-only plugin runs without the frontier params declared (F23 T03) ---
 
+
 def test_shared_only_plugin_declares_no_frontier_params(node):
     # MockAlgorithm needs only the shared params; the node must NOT have declared
     # any frontier ROS param on its behalf.
-    for name in ("min_frontier_size", "min_frontier_dist", "max_frontier_dist",
-                 "frontier_buffer_cells", "goal_inset_m"):
+    for name in (
+        "min_frontier_size",
+        "min_frontier_dist",
+        "max_frontier_dist",
+        "frontier_buffer_cells",
+        "goal_inset_m",
+    ):
         assert not node.has_parameter(name)
 
 
@@ -541,6 +578,7 @@ def test_shared_only_plugin_ticks_without_frontier_params(node):
 
 
 # --- goal_within_costmap_bounds bounds check (worldToMap guard) ---
+
 
 def costmap_2m(resolution=0.05):
     # 40x40 cell costmap (2m x 2m) with origin at (0,0), all free.
@@ -574,6 +612,7 @@ def test_goal_in_costmap_false_for_goal_past_edge(node):
 
 
 # --- goal_is_lethal guard (F27 T02) ---
+
 
 def set_cell(cm, xy, cost):
     info = cm.info
@@ -646,15 +685,18 @@ def test_find_and_send_goal_skips_lethal_candidate(node):
     cm = costmap_2m()
     set_cell(cm, (1.0, 1.0), 100)  # first candidate lands on lethal
     node.latest_global_costmap = cm
-    node.algorithm = SequenceAlgorithm([
-        GoalDecision.new_goal((1.0, 1.0)),   # lethal -> skipped
-        GoalDecision.new_goal((0.5, 0.5)),   # free  -> sent
-    ])
+    node.algorithm = SequenceAlgorithm(
+        [
+            GoalDecision.new_goal((1.0, 1.0)),  # lethal -> skipped
+            GoalDecision.new_goal((0.5, 0.5)),  # free  -> sent
+        ]
+    )
     node.find_and_send_goal()
     node.send_nav_goal.assert_called_once_with((0.5, 0.5))
 
 
 # --- F22 T03: runtime algorithm selector ---
+
 
 def test_explore_algorithm_param_declared(node):
     assert node.has_parameter("explore_algorithm")
@@ -671,6 +713,7 @@ def test_unknown_explore_algorithm_param_falls_back_to_frontier(ros):
     # __init__, so the bogus value is injected by patching declare_parameter —
     # a post-construction set_parameter would be too late.
     from rclpy.node import Node
+
     from dome_nav.explorer_manager_node import ExplorerManagerNode
 
     real_declare = Node.declare_parameter
@@ -680,12 +723,15 @@ def test_unknown_explore_algorithm_param_falls_back_to_frontier(ros):
             value = "not_a_real_algorithm"
         return real_declare(self, name, value, *args, **kwargs)
 
-    with patch("tf2_ros.TransformListener"), \
-         patch("rclpy.action.ActionClient"), \
-         patch("dome_nav.explorer_manager_node.TelemetryWriter",
-               return_value=MagicMock()), \
-         patch.object(Node, "declare_parameter", declare_with_bogus_algorithm), \
-         patch.object(ExplorerManagerNode, "get_logger") as mock_get_logger:
+    with (
+        patch("tf2_ros.TransformListener"),
+        patch("rclpy.action.ActionClient"),
+        patch(
+            "dome_nav.explorer_manager_node.TelemetryWriter", return_value=MagicMock()
+        ),
+        patch.object(Node, "declare_parameter", declare_with_bogus_algorithm),
+        patch.object(ExplorerManagerNode, "get_logger") as mock_get_logger,
+    ):
         n = ExplorerManagerNode()
     assert isinstance(n.algorithm, FrontierAlgorithm)
     mock_get_logger.return_value.warning.assert_called_once()
@@ -693,6 +739,7 @@ def test_unknown_explore_algorithm_param_falls_back_to_frontier(ros):
 
 
 # --- failure counter covers watchdog paths (telemetry honesty regression) ---
+
 
 def test_timeout_increments_goals_failed(node):
     node.has_active_goal = True
@@ -719,6 +766,7 @@ def test_stuck_increments_goals_failed(node):
 
 
 # --- wedge detector: consecutive same-pose stucks stop the session ---
+
 
 def make_stuck(node, goal_xy, robot_xy):
     node.has_active_goal = True
@@ -757,14 +805,13 @@ def test_wedge_streak_resets_on_reached_goal(node):
     node.has_active_goal = True
     node.current_goal_xy = (2.0, 2.0)
     node.goal_start_time = time.monotonic()
-    node.on_goal_result(
-        goal_result_future(GoalStatus.STATUS_SUCCEEDED), xy=(2.0, 2.0)
-    )
+    node.on_goal_result(goal_result_future(GoalStatus.STATUS_SUCCEEDED), xy=(2.0, 2.0))
     assert node.stuck_streak == 0
     assert node.state == "EXPL"
 
 
 # --- goal rejection clears full active-goal state (stale status regression) ---
+
 
 def test_rejected_goal_clears_all_active_state(node):
     node.has_active_goal = True
@@ -782,6 +829,7 @@ def test_rejected_goal_clears_all_active_state(node):
 
 
 # --- on_goal_result stale-callback guard (race regression) ---
+
 
 def test_on_goal_result_ignores_cleared_goal(node):
     # A goal canceled by the watchdog/stop clears goal_start_time to None; the late
@@ -823,9 +871,7 @@ def test_on_goal_result_reached_not_blacklisted(node):
     node.current_goal_xy = (1.0, 2.0)
     node.goal_start_time = time.monotonic()
     node.blacklist = set()
-    node.on_goal_result(
-        goal_result_future(GoalStatus.STATUS_SUCCEEDED), xy=(1.0, 2.0)
-    )
+    node.on_goal_result(goal_result_future(GoalStatus.STATUS_SUCCEEDED), xy=(1.0, 2.0))
     assert node.goals_reached == 1
     assert node.blacklist == set()
 
@@ -835,9 +881,7 @@ def test_on_goal_result_failure_still_blacklisted(node):
     node.current_goal_xy = (1.0, 2.0)
     node.goal_start_time = time.monotonic()
     node.blacklist = set()
-    node.on_goal_result(
-        goal_result_future(GoalStatus.STATUS_CANCELED), xy=(1.0, 2.0)
-    )
+    node.on_goal_result(goal_result_future(GoalStatus.STATUS_CANCELED), xy=(1.0, 2.0))
     assert node.goals_failed == 1
     assert (1.0, 2.0) in node.blacklist
 
@@ -853,7 +897,7 @@ def test_on_goal_result_failure_still_blacklisted(node):
 # loop. When a destroy lands mid-rebuild, rclpy raises
 # `InvalidHandle: cannot use Destroyable because destruction was requested`,
 # which is exactly what crashed explorer_manager_node live (dome_mission
-# 05-issues/open/I01-explore-manager-crash-on-completion.md).
+# process/05-issues/open/I01-explore-manager-crash-on-completion.md).
 #
 # This test never calls fetch_grid (or explore_tick) directly — it only ever
 # calls the real public start_session(), the same entry point
@@ -890,11 +934,14 @@ def test_on_goal_result_failure_still_blacklisted(node):
 def test_explore_tick_survives_concurrent_executor_spin(ros):
     from dome_nav.explorer_manager_node import ExplorerManagerNode
 
-    with patch("tf2_ros.TransformListener"), \
-         patch("rclpy.action.ActionClient"), \
-         patch("dome_nav.explorer_manager_node.TelemetryWriter",
-               return_value=MagicMock()), \
-         patch.object(ExplorerManagerNode, "EXPLORE_HZ", 200.0):
+    with (
+        patch("tf2_ros.TransformListener"),
+        patch("rclpy.action.ActionClient"),
+        patch(
+            "dome_nav.explorer_manager_node.TelemetryWriter", return_value=MagicMock()
+        ),
+        patch.object(ExplorerManagerNode, "EXPLORE_HZ", 200.0),
+    ):
         node = ExplorerManagerNode(algorithm=MockAlgorithm())
 
     executor = MultiThreadedExecutor()
@@ -904,7 +951,7 @@ def test_explore_tick_survives_concurrent_executor_spin(ros):
     def spin():
         try:
             executor.spin()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 — re-raised on the main thread
             errors.put(exc)
 
     original_set_exception = rclpy.task.Future.set_exception

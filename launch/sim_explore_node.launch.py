@@ -5,8 +5,11 @@
 # already running (needs /map and an
 # active Nav2 stack to send goals to). Once running, publish an
 # "exploration_start" intent on /intent to begin exploring — see
-# 02-doc/current.md's Intent contract table for the full payload format.
+# process/02-doc/current.md's Intent contract table for the full payload format.
 # Author: Pito Salas and Claude Code
+# Version: 1
+# Created: 2026-11-23
+# Updated: 2026-11-23
 # Open Source Under MIT license
 
 from better_launch import BetterLaunch, launch_this

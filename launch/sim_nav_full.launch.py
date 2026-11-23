@@ -18,11 +18,13 @@
 
 import os
 import time
-from ament_index_python.packages import get_package_share_directory
-from better_launch import BetterLaunch, launch_this
-from dome_nav.utils import dome_home, require_world_name
+
 import rclpy
 import tf2_ros
+from ament_index_python.packages import get_package_share_directory
+from better_launch import BetterLaunch, launch_this
+
+from dome_nav.utils import dome_home, require_world_name
 
 
 def wait_for_map_odom_tf(bl: BetterLaunch, timeout_s: float = 30.0) -> None:
@@ -33,7 +35,7 @@ def wait_for_map_odom_tf(bl: BetterLaunch, timeout_s: float = 30.0) -> None:
     transform. Nav2's global_costmap only waits 0.5s for it during activation
     (hardcoded in nav2_costmap_2d, not YAML-configurable) and lifecycle_manager
     aborts the entire bringup if it times out, so launch order alone is not
-    enough -- see 04-tasks/notdone/TF13-gazebo-simulation.md T04t.
+    enough -- see process/04-tasks/notdone/TF13-gazebo-simulation.md T04t.
 
     Uses bl.shared_node rather than a node of our own: better_launch runs
     rclpy.init() against its own private Context, not the global default one
@@ -84,7 +86,8 @@ def sim_nav_full_launch(
             "map_name is required: bl dome_nav sim_nav_full.launch.py --map_name <name>"
         )
     require_world_name(
-        world_name, os.path.join(get_package_share_directory("dome_nav"), "worlds"),
+        world_name,
+        os.path.join(get_package_share_directory("dome_nav"), "worlds"),
         "bl dome_nav sim_nav_full.launch.py --world_name <name>",
     )
 
@@ -96,14 +99,16 @@ def sim_nav_full_launch(
     bl.include("dome_nav", "sim_nav2.launch.py")
     # Forward the explorer args explicitly — the include does not inherit them,
     # and sim_explore_node raises when map_name is empty.
-    bl.include("dome_nav", "sim_explore_node.launch.py", **{
-        "map_name": map_name,
-        "max_explore_radius": max_explore_radius,
-        "max_frontier_dist": max_frontier_dist,
-        "min_frontier_dist": min_frontier_dist,
-        "preferred_goal_distance": preferred_goal_distance,
-        "min_frontier_size": min_frontier_size,
-    })
+    bl.include(
+        "dome_nav",
+        "sim_explore_node.launch.py",
+        map_name=map_name,
+        max_explore_radius=max_explore_radius,
+        max_frontier_dist=max_frontier_dist,
+        min_frontier_dist=min_frontier_dist,
+        preferred_goal_distance=preferred_goal_distance,
+        min_frontier_size=min_frontier_size,
+    )
 
     slam_map_path = os.path.join(dome_home(), "slam_maps", map_name)
     bl.node(
