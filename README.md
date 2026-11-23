@@ -20,13 +20,19 @@ package (F35); dome_nav no longer owns `/intent` or semantic knowledge.
 ```bash
 colcon build --packages-select dome_nav
 source install/setup.bash
-bl dome_nav robot.launch.py --map_name <name>   # SLAM mapping (Mode A)
+bl dome_nav robot.launch.py --map_name <name>   # slam unit: SLAM mapping
+bl dome2 robot.launch.py --options "d sl n e" --map_name <name>  # explore mode
 ```
+
+dome_nav's launch files start one **unit** each (`--unit slam|nav2|explorer`;
+`remote.launch.py` offers `slam` and `explorer`). Modes are combinations of
+units chosen in dome2 — see `process/02-doc/spec.md` → *Modes*.
 
 ## Map persistence
 
-Maps saved to `~/.dome/slam_map.*` on clean shutdown. Loaded automatically on
-next run. Robot must start at the same physical origin each session.
+Maps are saved to `~/.dome/slam_maps/<map_name>.*` when the first map arrives
+and on clean shutdown, and resumed on the next run with the same name. The
+robot must start at the same physical origin (the dock) each session.
 
 ## See also
 

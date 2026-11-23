@@ -48,7 +48,7 @@ of experiments the author executes to generate missing data. Expected entries
 (detail settled in T03): F15 sim live-verification (TF15 T05: novelty on vs. off,
 `novelty_score` in telemetry); F14/F15 A/B coverage runs (time-to-N%-coverage,
 goals-attempted vs. reached, path length over the multi_room world, repeated
-seeds); real-robot Mode E runs if hardware claims are made. Each entry: exact
+seeds); real-robot explore-mode runs if hardware claims are made. Each entry: exact
 commands, configs/params, duration, metrics to record, where to save the data.
 **Test**: n/a (document); each runbook step must be executable as written —
 checked against current launch files and params.

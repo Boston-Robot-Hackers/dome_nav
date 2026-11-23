@@ -29,7 +29,7 @@
   defaults; launch files load them verbatim. Derived configs mark deltas with
   `# UPSTREAM <val>: why`.
 - **slam** runs via upstream `online_async_launch.py`; maps persisted by
-  `slam_manager_node` (`--map_name`). Re-running an existing name **overwrites**.
+  `slam_manager_node` (`--map_name`). Re-running an existing name **resumes** it.
 - **Gotcha — copy-install:** `colcon build --packages-select dome_nav` after
   every source edit.
 - **Gotcha — orphan processes:** stale nodes/`gz sim` cause TF/clock collisions;
@@ -53,22 +53,28 @@ the shared set.
 ## Launch
 
 ```bash
-# Real robot — base stack first (no nav), then a mode:
-bl dome2 robot.launch.py --options "drivers control vision voice"
-bl dome_nav robot.launch.py --mode slam --map_name <name>  # Mode A: SLAM mapping
-bl dome_nav robot_nav.launch.py                            # Mode B: AMCL nav
-bl dome_nav robot_explore.launch.py --map_name <name>      # Mode E: explore
+# Real robot — modes are dome2 option sets of dome_nav units (F36):
+bl dome2 robot.launch.py --options "d sl" --map_name <name>      # slam: teleop mapping
+bl dome2 robot.launch.py --options "d sl n e" --map_name <name>  # explore, all on robot
+# explore with the explorer on the remote host (VM):
+bl dome2 robot.launch.py --options "d sl n" --map_name <name>    # robot
+bl dome2 remote.launch.py --options "e" --map_name <name>        # VM
+bl dome_nav robot_nav.launch.py                                  # nav: AMCL (until I13)
+
+# One unit on its own:
+bl dome_nav robot.launch.py --unit nav2
 
 # Sim — single command:
 bl dome_nav sim_nav_full.launch.py --map_name <name> --world_name multi_room
 # sim_rviz.launch.py separate optional window.
 ```
 
-`robot.launch.py` is SLAM only until I13 reworks the real Nav2 params for
-Kilted. `robot_nav.launch.py` loads `nav2_params_real.yaml` and
+`robot.launch.py` offers the `slam`, `nav2` and `explorer` units;
+`remote.launch.py` offers `slam` and `explorer`. `nav2` is robot-only while
+it includes the safety stop. `robot_nav.launch.py` loads `nav2_params_real.yaml` and
 `nav2_params_localization_real.yaml`, both still un-migrated (I13).
-`robot_explore.launch.py` uses `nav2_params_explore_real.yaml`, which already
-carries the Kilted fix.
+The `nav2` unit (and `robot_explore.launch.py`, until F36 TF36.5 retires it)
+uses `nav2_params_explore_real.yaml`, which already carries the Kilted fix.
 
 `nav_experiment`, `nav2_experiment_navigation` and `just_explorer` were deleted
 on 2026-11-19 (dome2 F05, TF05.3). Git history keeps them.
@@ -104,30 +110,26 @@ slam_toolbox serializes two files: `.posegraph` (pose graph nodes and edges) and
 `.data` (raw scan data). Both required to resume. Occupancy grid PNG is separate
 and only needed for Nav2 static layer on localization-only runs.
 
-### No auto-resume by design — restarting does NOT reload a saved map
+### Resume — re-running a map name continues it
 
-`slam_manager_node` only **saves** (via `/slam_toolbox/serialize_map` to
-`map_persist_path`, default `~/.dome/slam_map`); it never loads. The mapper
-config (`mapper_params_online_async.yaml`) **deliberately omits `map_file_name`**
-and runs `mode: mapping`, so every launch of `robot_map`/`robot_explore` starts a
-**fresh** map. Re-launching with the same `--map_name` overwrites the old files;
-it does not continue them. This is expected — not a bug.
+`slam_manager_node` both loads and saves, keyed by `map_persist_path`
+(`~/.dome/slam_maps/<map_name>`):
 
-To actually resume a saved posegraph, slam_toolbox needs both params set:
+- **Load:** on activate, if `<path>.posegraph` exists it calls
+  `/slam_toolbox/deserialize_map` with `START_AT_FIRST_NODE`, so the run
+  continues that map. Missing file → fresh map.
+- **Save:** `/slam_toolbox/serialize_map` once on the first `/map`, and
+  synchronously on clean shutdown (I01). Then exports `<path>.pgm/.yaml` via
+  `/slam_toolbox/save_map` when `export_legacy_map` is true (default).
 
-```yaml
-map_file_name: /home/pitosalas/.dome/slam_map   # posegraph path, NO extension
-mode: localization    # relocalize in saved graph, no new mapping
-# — OR —
-mode: mapping         # load graph, then keep extending it
-```
+The mapper config therefore **omits `map_file_name`** — slam_manager owns map
+identity, not slam_toolbox. Corrected 2026-11-23: this section previously said
+the node never loads, which the code contradicts.
 
-`map_file_name` points at the serialized posegraph base name (`slam_map` →
-`slam_map.posegraph` + `slam_map.data`), **not** the PNG/YAML. slam_toolbox
-silently starts fresh if the files are missing, so the param is safe to always
-include. Gotcha: `map_start_at_dock: true` (currently set) overrides
-`map_start_pose` and forces the origin — fine for continue-mapping, but for
-localization the robot must actually start at the dock or it begins lost.
+`map_file_name` (if ever used instead) points at the posegraph base name, NO
+extension — not the PNG/YAML. Gotcha: `map_start_at_dock: true` forces the
+origin, and resume matches the graph's first node, so the robot must actually
+start at the dock or the resumed map begins misaligned.
 
 ## Future: costmap-based frontier exploration
 
@@ -257,3 +259,40 @@ full deserialization; no QoS throttles by time. Cut it only by not subscribing
   until `map → odom` transform is non-identity.
 - nav2 `recoveries_server` plugin name may differ across Nav2 versions (renamed to
   `behavior_server` in newer releases). Check at build time.
+
+## Wanted but not on Kilted (revisit on a Lyrical move)
+
+**Decision 2026-11-23: stay on Kilted for now.** Kilted's EOL is ~Nov–Dec
+2026. Lyrical (LTS to May 2031) ships binaries only for Ubuntu 26.04, so a
+move means an OS upgrade on the Pi 5 and the remote host — a dome2
+stack-level decision.
+
+The items below come from the Nav2 Lyrical announcement and Lyrical release
+notes. Nav2 backports some features, so **check each on Kilted's Nav2
+1.4.x before treating it as Lyrical-only**.
+
+**Nav2 (Lyrical release)**
+
+- **MPPI delay compensation** — matters if the controller runs on the remote
+  host over wifi. Also open-loop mode, asymmetric acceleration limits.
+- **Collision monitor toggles, exclusion zones, costmap sources** — a supported
+  replacement for our hand `FootprintApproach.enabled` toggle; may help the
+  start-wedge (F29), unverified.
+- **Inflation layer speedups + optional OpenMP** — CPU relief for whatever
+  stays on the robot.
+- **IPC / zero-copy in composed bringups** — cheaper on-robot pipelines.
+- **Pause/Resume BT node** — pause exploration without cancelling the session.
+- **Adaptive goal checker** (coarse then fine criteria) and **Dynamic Window
+  Pure Pursuit** for RPP.
+- Migration cost when we go: `lifecycle_manager_nav2` rename, namespaced
+  behavior-server params, renamed BT nodes. No C++ plugins of ours to port.
+
+**ROS 2 core (Lyrical)**
+
+- **rclpy asyncio + new lower-CPU executor** — could replace the explorer's
+  blocking `execute_explore` + `MultiThreadedExecutor` + reentrant group.
+- slam_toolbox 2.10 (Kilted has 2.9.0); changes not yet reviewed.
+
+**Available on Kilted already — not on this list**
+
+- `rmw_zenoh` is Tier 1 from Kilted on (not installed here yet; only Fast DDS).

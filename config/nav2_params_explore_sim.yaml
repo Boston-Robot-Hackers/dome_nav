@@ -1,13 +1,13 @@
-# nav2_params_explore_sim.yaml -- complete Nav2 config for Mode E (autonomous
+# nav2_params_explore_sim.yaml -- complete Nav2 config for explore mode (autonomous
 # exploration) in Gazebo simulation. This is a full copy, not a patch: it
 # starts from nav2_bringup's own nav2_params.yaml and bakes in every override
 # this project needs directly, rather than merging several small patch files
 # at launch time. Open this file to see exactly what Nav2 actually runs with
-# in Mode E -- no merge order to trace through.
+# in explore mode -- no merge order to trace through.
 #
 # Only sections navigation_launch.py actually reads are included (amcl,
-# map_saver, and loopback_simulator belong to Mode B/localization_launch.py
-# or standalone tools Mode E never starts, so they are dropped rather than
+# map_saver, and loopback_simulator belong to nav mode/localization_launch.py
+# or standalone tools explore mode never starts, so they are dropped rather than
 # carried along as unused noise).
 #
 # See nav2_params_explore_real.yaml for the real-hardware counterpart -- the only

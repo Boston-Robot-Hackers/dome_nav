@@ -7,7 +7,7 @@
 **Tests Written:** no
 **Test Passing:** no
 **Description**: Record a rosbag of `/scan` + `/odom` + `/tf` from the real robot
-(or linorobot2 sim). Use it to verify dome_nav Mode A and Mode B work correctly
+(or linorobot2 sim). Use it to verify dome_nav slam and nav modes work correctly
 without dome_vision, dome_control, or a live robot. AMCL convergence and Nav2
 readiness verified against recorded sensor data.
 
@@ -22,9 +22,9 @@ T06/T07 "hard to really verify." That scenario is added to scope below.
 
 - `test/bags/` — rosbag recorded from real robot or sim (checked in or documented
   how to record)
-- `test/test_integration_map_build.py` — launch Mode A against bag, verify map
+- `test/test_integration_map_build.py` — launch slam mode against bag, verify map
   appears on `/map` within timeout, verify slam_status = "mapping"
-- `test/test_integration_amcl.py` — launch Mode B against bag with saved map,
+- `test/test_integration_amcl.py` — launch nav mode against bag with saved map,
   verify `map→odom` TF available within timeout, verify AMCL particle cloud
   converges (covariance drops below threshold)
 - `test/test_integration_nav.py` — with AMCL running on bag, send `NavigateToPose`

@@ -4,6 +4,26 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-11-23 — j3 kit sync, spec rewrite, launch units (F36)
+
+- **Process kit:** `.claude/` synced to j3 (not `settings.local.json`);
+  process folders moved under `process/`; `changelog.md` → `history.md`;
+  `current.md` cut to the j3 shape; `Date Created` (from git) on every
+  feature/task file; `__pycache__` `.pyc` files untracked and gitignored;
+  CLAUDE.md rebuilt from the j3 template (commit `5fac58b`).
+- **Review after the gap:** surveyed exploration packages (m-explore-ros2,
+  frontier_exploration_ros2, roadmap-explorer) — none beats ours, none supports
+  Kilted/Lyrical; keep our explorer. Stay on Kilted; Lyrical-only wants listed
+  in `notes.md`. Zenoh is a dome2 deployment item, orthogonal to dome_nav code.
+- **Spec rewritten** for all of dome_nav: placement (robot / remote / either)
+  as architecture; modes renamed `slam` / `explore` / `nav`; resume and save
+  timing corrected from the code (notes.md had them wrong).
+- **F36 launch units** + **dome2 F10 per-entry args**: `launch_units.py`,
+  `robot.launch.py --unit`, new `remote.launch.py`; dome2 entries carry
+  `{"unit": ...}`. A better_launch spike confirmed double includes and
+  per-include precedence. Pre-existing ruff findings in
+  `robot_explore.launch.py` fixed.
+
 ## 2026-11-12 to 2026-11-19 — Kilted follow-ups and dome2 F05 launch cleanup
 
 Backfilled from git log; these sessions never updated `current.md`.

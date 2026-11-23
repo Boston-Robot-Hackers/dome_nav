@@ -8,35 +8,46 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ### Pick up here (2026-11-23)
 
-**Process-kit sync, no code behavior change.**
+**Placement + launch units landed (code, tests, docs) — needs a robot + VM run.**
 
-- `.claude/` synced to the canonical `j3` kit, except `settings.local.json`.
-- The process folders moved under `process/` (`01-literate` … `05-issues`),
-  matching j3 and the `dome_semantic`/`dome_mission` siblings. Path references
-  were updated throughout.
-- `changelog.md` was renamed `history.md`. This file was cut down to open
-  items only, and its reference sections moved to `notes.md`.
-- Every feature and task file got a `Date Created` taken from git history.
-- The `__pycache__/*.pyc` files that `805f1ae` tracked by mistake are now
-  untracked and gitignored.
-- Ruff is clean on the 6 `.py` files touched: `ruff format`, safe autofixes,
-  `chmod +x`, one merged nested `if`, one dead unpack removed, and one
-  justified `noqa: BLE001` in a test. Suite: 241 pass; the 4 known live-stack
-  `test_map_validation` tests need a robot.
+- **Spec rewritten** for all of dome_nav (`spec.md`): stays on Kilted; node
+  placement (robot only / remote only / either) is architecture; modes are
+  named `slam` / `explore` / `nav` (letters A/E/B retired);
+  middleware-agnostic.
+- **F36 launch units** (here) + **dome2 F10 per-entry launch args**: dome_nav
+  nodes are units `slam`, `nav2`, `explorer` (`dome_nav/launch_units.py`);
+  `robot.launch.py --unit` and a new `remote.launch.py`. dome2's launchers
+  offer every unit that *can* run on their side; a mode is an `--options`
+  set. `nav2` is robot-only while it includes the safety stop.
+- **`--mode` is gone** — `bl dome_nav robot.launch.py --unit slam` (the
+  default) replaces `--mode slam`.
+- Tests: dome_nav 261 pass (4 known live-stack `test_map_validation`);
+  dome2 150 pass, 9 skipped. All four launch files parse with `--help`.
 
-**Watch out: `uv` is not installed here.** The j3 ruff hook runs
-`uv run ruff` and silently skips without uv, so ruff-on-edit is off. Run
-`ruff check` / `ruff format --check` by hand on changed files. `/checkpoint`'s
-`uv run pytest` won't work either; use `python3 -m pytest`. The user chose
-not to change j3 for this.
+**Do next:** robot `bl dome2 robot.launch.py --options "d sl n" --map_name
+<name>`, VM `bl dome2 remote.launch.py --options "e" --map_name <name>`, send
+an `ExploreArea` goal, check `ros2 node list` on both (TF36.5 / TF10.6).
+
+**Watch out: `uv` is not installed here** — ruff-on-edit is silently off;
+run `ruff` by hand and use `python3 -m pytest` (dome2:
+`/usr/bin/python3 -m pytest`).
+
+### Decisions pending
+
+- Spec open decisions 1, 2, 5, 6: confirm the VM as nav's remote host; where
+  `slam_manager` (and so the maps) runs; save the map on `EXPLORED_DONE`;
+  `nav` map name as a launch argument.
+- F36: how `nav2` picks the nav-mode config (argument vs second unit), at I13.
 
 ### Next
 
+0. **TF36.5 / TF10.6** — the robot + VM run above, then retire
+   `robot_explore.launch.py` (list deletions for approval first).
 1. **I13** — migrate the real Nav2 params to Kilted
    (`nav2_params_real.yaml`, `nav2_params_localization_real.yaml`,
    `nav2_params_explore_real_mini.yaml`). Then rebuild the SLAM params from
-   Kilted upstream, re-adding only measured deltas. This gates the Nav2 modes
-   of `robot.launch.py`.
+   Kilted upstream, re-adding only measured deltas. This gates the `localization`
+   unit and nav mode (F36 TF36.3).
 2. **Live-verify the Nav2 action-ACK timeouts are gone** on the 8-vCPU dev
    VM (M4 Pro host, 2026-08-21). The old 1-core VM was the suspected cause.
 3. **Restore `FootprintApproach` `enabled: true`** in
@@ -50,7 +61,7 @@ not to change j3 for this.
 - **F33 semantic exploration, Phase A** is in `dome_semantic`, records
   included. T01–T04 and T06 are done. **T07 is next**: a fake
   `/oak/detections_3d` producer for sim. T08–T10 have not started.
-- **Mode B go-to-label** lives in `dome_mission`. It has not been live-verified
+- **Go-to-label** (nav mode) lives in `dome_mission`. It has not been live-verified
   there yet.
 
 ### Open features (`process/03-features/notdone/`)
@@ -61,13 +72,14 @@ not to change j3 for this.
 - **F10** exploration — only live verify T06/T07 is open. It is parked behind
   the start-wedge, whose cure F29 is deferred.
 - **F15** novelty scoring — code done; T05 live verify pending.
-- **F26** survey-algorithms paper — TF26 T01–T05 not started.
+- **F36** launch units — code done; robot + VM run pending; TF36.3 blocked on
+  I13.
 
 ### Deferred (`process/03-features/deferred/`)
 
-- F28 reason-tagged exclusion, F29 BackUp escape (start-wedge cure), F30
-  path-distance ranking, F32 candidate-source abstraction. None has a task
-  file.
+- F26 survey-algorithms paper (TF26 exists), F28 reason-tagged exclusion,
+  F29 BackUp escape (start-wedge cure), F30 path-distance ranking, F32
+  candidate-source abstraction.
 - F29 probe artifacts for its revival: `scratchpad/count_footprint_points.py`
   (R=0.17, min_points=6).
 

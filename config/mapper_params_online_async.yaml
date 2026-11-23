@@ -13,7 +13,8 @@
 # updates/shutdown and, on activate, deserializes that same path back in if it
 # exists — so a run of the same map name resumes it; a missing file maps fresh.
 #
-# Used by: robot.launch.py --mode slam (Mode A), robot_explore.launch.py (Mode E real).
+# Used by: the slam unit (robot.launch.py / remote.launch.py --unit slam),
+# robot_explore.launch.py (explore, real).
 # Sim uses mapper_params_online_async_sim.yaml (a copy of this with finer/faster map-update settings).
 # Author: Pito Salas and Claude Code
 # Open Source Under MIT license

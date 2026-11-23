@@ -9,8 +9,8 @@ live verification — T06/T07 — which is blocked on the start-wedge problem, F
 **Test Passing:** yes (full suite green)
 **Description**: Allow the robot to autonomously explore an unknown space —
 navigating slowly, visiting reachable areas, avoiding obstacles — so a map is built
-without manual teleoperation. Frontier-based exploration integrated with the Mode A
-(slam_toolbox online_async) stack.
+without manual teleoperation. Frontier-based exploration integrated with the slam_toolbox
+online_async stack.
 
 **Trimmed 2026-07-29 to match reality.** The original plan used the `explore_lite`
 ROS package; that was dropped (see TF10 T01). Exploration is a custom pure-Python
@@ -23,7 +23,7 @@ scoring pipeline are all tenants of this explorer.
 
 ## Scope (as shipped)
 
-- `launch/robot_explore.launch.py` — Mode A stack (slam_toolbox online_async + Nav2)
+- `launch/robot_explore.launch.py` — slam_toolbox online_async + Nav2 stack
   + `explorer_manager_node` with an injected `FrontierAlgorithm`; requires
   `map_name`; real-robot param values set explicitly in the launch.
 - `dome_nav/explorer_manager_node.py` — subscribes `/intent`, routes
@@ -37,7 +37,7 @@ scoring pipeline are all tenants of this explorer.
 
 ## Constraints
 
-- Runs on top of Mode A (slam_toolbox online_async); not Mode B (AMCL only).
+- Runs on slam_toolbox online_async (mapping); not on nav mode (AMCL).
 - Reuses the Nav2 costmap from the explore config.
 - No dome_vision or dome_control node required to run the explorer.
 

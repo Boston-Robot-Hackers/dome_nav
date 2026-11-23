@@ -1,0 +1,108 @@
+# TF36 Launch units, for Feature F36
+
+**Date Created:** 2026-11-23
+
+Task file name must be `TFNN-<slug>.md` where `NN` matches the feature number.
+
+Each step is numbered `TFNN.N`, matching this file's own `TFNN` (e.g. `TF03.0`,
+`TF03.1`, ...), starting at `.0`.
+
+For each task step, add a test when feasible. If not feasible, note why.
+
+## TF36.0 — Shared unit implementations
+
+**Status**: done (2026-11-23)
+
+**Result:** `dome_nav/launch_units.py` — `UnitArgs` dataclass, `start_slam`,
+`start_nav2`, `start_explorer`, a `UNITS` table and `start_unit(bl, unit,
+allowed, unit_args)`, which raises on a unit the file doesn't offer. `slam`
+and `explorer` require `map_name`; `nav2` doesn't. Imports no launch
+framework. Tests: `test_launch_units.py` (12).
+
+**Description**: One function per unit (`slam`, `nav2`, `explorer`), each
+taking a `BetterLaunch` plus the forwarded arguments and starting that unit's
+nodes. They live in one module under `dome_nav/`, imported by both launch
+files.
+
+- `slam` = what `robot.launch.py --mode slam` starts today.
+- `nav2` = `robot_explore.launch.py`'s `navigation_launch.py` include, with
+  `nav2_params_explore_real.yaml`.
+- `explorer` = `robot_explore.launch.py`'s `explorer_manager_node`, same
+  params.
+
+**Test**: a fake `BetterLaunch` recording `include`/`node` calls; each unit
+starts exactly its nodes, with the expected config files and params.
+
+## TF36.1 — `robot.launch.py --unit`
+
+**Status**: done (2026-11-23) — `--unit` (default `slam`, so the old
+`--map_name`-only call still starts SLAM), plus `--max_explore_radius` and
+`--blacklist_radius` for the explorer. `--help` parses.
+
+**Description**: Replace `--mode` with `--unit` (`slam`, `nav2`,
+`explorer`). Unknown units raise. Keep `--map_name` and `--sim_time` as the
+stack names and types. Header usage and docstrings updated.
+
+**Test**: unknown unit raises; each unit calls its implementation (fake
+`BetterLaunch`). Manual: `bl dome_nav robot.launch.py --help` parses.
+
+## TF36.2 — New `remote.launch.py`
+
+**Status**: done (2026-11-23) — units `slam`, `explorer` (default
+`explorer`); `nav2` raises. Added to dome2's `launch_inventory.md` as
+**keep**. `--help` parses on the Pi; VM not yet checked. Tests for both
+files: `test_launch_files.py` (8), with a stub better_launch.
+
+**Description**: Same shape as TF36.1, offering the remote-capable units
+(`slam`, `explorer`). Entry function `remote_launch`.
+
+**Test**: as TF36.1. Manual: `--help` parses on the VM.
+
+## TF36.3 — `localization` unit and `nav` mode
+
+**Status**: not done — **blocked on I13**
+
+**Description**: Add `localization` (`map_server` + `amcl`) to both files,
+and settle how `nav2` picks `nav2_params_real.yaml` for nav mode (a config
+argument or a second unit). Make the map name a launch argument instead of
+the hard-coded `basement1`.
+
+**Test**: as TF36.1, plus the map path follows `--map_name`.
+
+## TF36.4 — Test-writing pass
+
+**Status**: done (2026-11-23) — suite 261 passed; the 4 known live-stack
+`test_map_validation` tests need a robot. dome2's convention suite also
+passes over both files.
+
+**Description**: Make sure every unit and both files are covered, and the
+full suite passes with `python3 -m pytest test/` (the 4 live-stack
+`test_map_validation` tests excepted).
+
+**Test**: the suite itself.
+
+## TF36.5 — Verify, then retire the old files
+
+**Status**: not done — after dome2 TF10.4
+
+**Description**: Run the F36 demo by hand (explorer on the VM). Once
+`explore` through units is demonstrated, delete `robot_explore.launch.py`
+and remove it from dome2's `KNOWN_EXCEPTIONS`. `robot_nav.launch.py` goes
+only after TF36.3 is demonstrated. List the deletions and get approval
+before any `git rm`.
+
+**Test**: manual only — launching moves the robot. dome2's convention test
+catches stale references to deleted files.
+
+## TF36.6 — Docs
+
+**Status**: done (2026-11-23) — spec *Modes* (modes = dome2 option sets of
+units), *Launch files*, *Testability*; `notes.md` *Launch*; README (also
+corrected its stale map-persistence paragraph); `tunable_parameters.md`;
+config and `robot_nav.launch.py` comments; dome2's convention example.
+
+**Description**: Update the spec's *Modes* section (modes are option sets,
+not launch variants), `notes.md` → *Launch*, and the README launch commands.
+
+**Test**: none (documents). dome2's stale-reference test covers launch-file
+names.

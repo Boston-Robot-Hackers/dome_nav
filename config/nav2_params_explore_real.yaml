@@ -1,4 +1,4 @@
-# nav2_params_explore_real.yaml -- full Nav2 config for Mode E (exploration) on
+# nav2_params_explore_real.yaml -- full Nav2 config for explore mode on
 # the physical robot. Full copy of nav2_bringup/nav2_params.yaml with overrides
 # baked in; `# upstream:` comments mark every value that differs from upstream.
 # Only sections navigation_launch.py reads are kept (amcl/map_saver/loopback dropped).

@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-# robot_explore.launch.py — Mode A stack + frontier exploration for autonomous
+# robot_explore.launch.py — SLAM + Nav2 stack + frontier exploration for autonomous
 # map building
 # Author: Pito Salas and Claude Code
+# Version: 1
+# Created: 2026-11-23
+# Updated: 2026-11-23
 # Open Source Under MIT license
 
 import os
+
 from ament_index_python.packages import get_package_share_directory
 from better_launch import BetterLaunch, launch_this
+
 from dome_nav.utils import dome_home
 
 
@@ -35,11 +40,19 @@ def robot_explore_launch(
     # Full standalone config, loaded verbatim -- no patch chain.
     nav2_config = os.path.join(pkg, "config", "nav2_params_explore_real.yaml")
 
-    bl.include("slam_toolbox", "online_async_launch.py",
-        **{"slam_params_file": slam_config, "use_sim_time": use_sim_time})
+    bl.include(
+        "slam_toolbox",
+        "online_async_launch.py",
+        slam_params_file=slam_config,
+        use_sim_time=use_sim_time,
+    )
 
-    bl.include("nav2_bringup", "navigation_launch.py",
-        **{"params_file": nav2_config, "use_sim_time": use_sim_time})
+    bl.include(
+        "nav2_bringup",
+        "navigation_launch.py",
+        params_file=nav2_config,
+        use_sim_time=use_sim_time,
+    )
 
     bl.node(
         "dome_nav",

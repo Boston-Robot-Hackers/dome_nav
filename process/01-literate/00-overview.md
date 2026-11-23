@@ -1,6 +1,6 @@
 ---
-version: "1.0"
-generated: "2026-07-24"
+version: "1.1"
+generated: "2026-11-23"
 ---
 
 # dome_nav — Technical and Architectural Overview
@@ -143,7 +143,9 @@ The chapters are numbered by dependency — foundations first, orchestration las
 5. **08-frontier_algorithm** — the default algorithm + its tuning.
 6. **09-explorer_manager_node** — the session orchestrator + ExploreArea action server.
 7. **10-algo_demo** — an interactive way to watch the algorithm think.
-8. **X05–X08** — appendices: telemetry, markers, sim launch files, the minimal
+8. **11-launch_units** — how nodes are grouped into units placed on the robot
+   or the remote host, and how dome2 combines units into modes (F36).
+9. **X05–X08** — appendices: telemetry, markers, sim launch files, the minimal
    reference algorithm.
 
 (Intent-navigation chapters 03/05 were removed when go-to-label moved to

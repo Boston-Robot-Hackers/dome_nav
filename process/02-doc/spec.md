@@ -1,142 +1,354 @@
 # dome_nav — Spec
 
+**Rewritten 2026-11-23** after a months-long gap. Items marked **OPEN** are
+decisions not yet made; they are collected at the end.
+
 ## Purpose
 
-dome_nav is the navigation infrastructure for the DOME robot. It owns SLAM, map
-persistence, localization, and Nav2 configuration. It exposes a stable
-intent-driven navigation interface to the rest of the dome stack.
+dome_nav is the navigation layer of the DOME robot: **navigation primitives
+only**. It owns SLAM, map persistence, localization, Nav2 configuration and
+autonomous frontier exploration, and exposes them as ROS actions for other
+packages to sequence.
 
-It operates in two explicit modes:
+It does not decide *what* the robot should do. Mission sequencing, `/intent`,
+voice and CLI commands live in **dome_mission** (F35).
 
-- **Map-build mode** — human teleops robot, slam_toolbox builds and saves occupancy map
-- **Navigation mode** — AMCL localizes against saved map, Nav2 handles path planning
+### Goals
 
-Other packages (dome_control, dome_vision) are not required for dome_nav to function.
+- Build a map of an unknown indoor space with no teleop (`explore` mode), or
+  by teleop (`slam` mode).
+- Navigate within a saved map (`nav` mode).
+- Report outcomes truthfully — e.g. exploration "done" vs "blocked" are
+  distinct results, never conflated.
+- One code path for sim and real; they differ only in ROS params and launch.
+- Pure, ROS-free core logic, unit-testable without rclpy.
+- **Node placement is part of the architecture.** Each node is designed to run
+  on the robot only, on the remote host only, or on either (see *Node
+  placement*).
+
+### Non-goals
+
+- Running the whole stack on the robot. Heavy work may be offloaded to the
+  remote host.
+- Mission logic, `/intent`, voice or CLI (dome_mission).
+- Semantic / object mapping (dome_semantic, F33). dome_nav never depends on
+  `dome_semantic_msgs`.
+- Outdoor or GPS navigation (future; see *Localization*).
+- Optimal-coverage exploration (F30, F32 deferred).
+- Escaping from a start pose wedged against an obstacle (F29 deferred) — the
+  robot must start in free space.
+- Choosing the ROS middleware (see *Platform*).
+
+---
+
+## Platform
+
+- **ROS 2 Kilted** on Ubuntu 24.04. Decided 2026-11-23 to stay on Kilted for
+  now despite its ~end-2026 EOL. Features wanted from Lyrical are listed in
+  `notes.md` → *Wanted but not on Kilted*.
+- **Robot:** Raspberry Pi 5 (4 cores, 16 GB).
+- **Remote host:** the dev VM (8 vCPUs, on an M4 Pro Mac host). Sibling
+  packages' `remote.launch.py` files call it "the remote computer (the VM)".
+  **OPEN:** confirm it is the intended remote host for nav, not just dev.
+- **Middleware-agnostic.** dome_nav uses only standard rclpy APIs and must work
+  on the default RMW. The middleware (Fast DDS today; `rmw_zenoh` is a
+  candidate for the two-machine link) is a stack-level choice owned by dome2.
+  Live verification is done on whichever middleware is deployed.
+
+---
+
+## Node placement
+
+| Node | Placement | Reason |
+|------|-----------|--------|
+| Base drivers, lidar, IMU, EKF / odom (dome2, linorobot2) | Robot only | Hardware, tight timing loop |
+| `collision_monitor` | Robot only | Safety stop must not depend on wifi |
+| `velocity_smoother` | Robot only | Last stage before `/cmd_vel` |
+| Nav2 controller (MPPI) | Robot only, for now | Ships in one `navigation_launch.py` with the safety stop; Nav2 split deferred. Later: either (latency-sensitive) |
+| Nav2 planner, behavior server, bt_navigator | Robot only, for now | Same; later either (not time-critical) |
+| `slam_toolbox` | Either | Heavy; needs timely `/scan` + TF |
+| `slam_manager_node` | Either | Where it runs is where maps are saved (**OPEN**) |
+| `explorer_manager_node` | Either | 1 Hz, latency-tolerant; pulls full grids while exploring |
+| `map_server`, `amcl` (`nav` mode) | Either | — |
+
+**Placement maps onto the launchers' options** (decided 2026-11-23):
+
+- dome2's `robot.launch.py` offers, as `--options` subsystems, **every
+  sub-launch that can run on the robot** — robot-only and either.
+- dome2's `remote.launch.py` offers **every sub-launch that can run
+  remotely** — remote-only and either.
+- An "either" sub-launch therefore appears in **both**; where it actually runs
+  is chosen at launch time by which side's `--options` selects it.
+- Robot-only units (e.g. the safety stop) appear only in `robot.launch.py`, so
+  they can't be placed remotely by mistake.
+
+This makes the **placeable unit** a design decision: each unit must be a
+separately selectable sub-launch. See *Launch files* for what that requires of
+dome_nav.
+
+---
+
+## Modes
+
+A **mode** is a combination of **launch units** (F36), chosen in dome2 with
+`--options`. dome_nav's launch files start one unit per include (`--unit`);
+they have no notion of a mode.
+
+| Mode | Units | dome2 `robot.launch.py --options` |
+|------|-------|-----------------------------------|
+| `slam` | `slam` | `d sl` |
+| `explore` | `slam` + `nav2` + `explorer` | `d sl n e` (or `d sl n` + `e` on the remote) |
+| `nav` | `localization` + `nav2` | after I13 |
+
+The older letters Mode A / E / B, in historical docs, mean slam / explore /
+nav.
+
+### `slam` — teleop map build
+
+**Launches:** `slam_toolbox` (upstream `online_async_launch.py`),
+`slam_manager_node`. **No Nav2.** The robot is driven by teleop.
+
+**Units:** `slam`. **Args:** `--map_name <name>` (required), `--sim_time`.
+
+**Outputs:** `/map` (OccupancyGrid), `/dome_nav/slam_status` (String,
+`"mapping"` once the first map arrives), `map → odom` TF, saved map (see *Map
+persistence*).
+
+### `explore` — autonomous map build
+
+**Launches:** `slam_toolbox`, Nav2 (`navigation_launch.py` with
+`nav2_params_explore_real.yaml`), `slam_manager_node`,
+`explorer_manager_node`.
+
+**Units:** `slam` + `nav2` + `explorer`. **Args:** `--map_name <name>`
+(required), `--max_explore_radius` (0 = unlimited), `--blacklist_radius`.
+
+**Behavior:** idle until an `ExploreArea` goal arrives, then repeatedly picks a
+frontier goal and sends it to Nav2 until the session ends (see *Exploration*).
+
+`robot_explore.launch.py` starts the same nodes in one file. It is a known
+exception to the stack convention and is deleted once explore through units
+has been demonstrated (F36 TF36.5).
+
+### `nav` — navigation in a saved map (`robot_nav.launch.py`, until I13)
+
+**Launches:** `map_server` + `amcl` (`localization_launch.py`), Nav2
+(`navigation_launch.py`, no docking server).
+
+**Inputs:** a saved map — **currently hard-coded to
+`~/.dome/slam_maps/basement1.yaml`**, not a launch arg.
+
+Callers send Nav2 `NavigateToPose` goals directly (dome_mission does this for
+go-to-label). dome_nav adds no wrapper node in `nav` mode.
+
+**Known blocked:** `nav2_params_real.yaml` and
+`nav2_params_localization_real.yaml` are not yet migrated to Kilted (I13).
+
+**Target:** units `localization` + `nav2` (F36 TF36.3, after I13).
+`robot_nav.launch.py` is a known exception until then.
+
+### Sim (`sim_nav_full.launch.py`)
+
+Single command: Gazebo + SLAM + Nav2 + explorer, sim params. Same explorer node
+and code as `explore`. `sim_rviz.launch.py` is an optional separate window.
+
+The sim combines DOME packages, so under the stack convention it belongs to
+dome2 (dome2 F06). dome_nav's `sim_*.launch.py` files are untested and left
+to F06.
+
+---
+
+## Launch files
+
+dome_nav follows the DOME stack convention in
+`dome2/stack/launch_conventions.md` (decided in dome2 F05, 2026-11-17; checked
+by dome2's `test/test_launch_conventions.py`). What it means for dome_nav:
+
+- **Two files at most:** `robot.launch.py` for nodes on the robot,
+  `remote.launch.py` for nodes on the remote host. No other file names.
+- **Variants are arguments, not files.** Each file takes `--unit`; modes are
+  dome2 option sets (see *Modes*). `robot_explore.launch.py` and
+  `robot_nav.launch.py` are known exceptions until F36 TF36.5 / I13.
+- **Own nodes only.** A dome_nav launch file starts dome_nav's nodes plus
+  outside packages (`slam_toolbox`, `nav2_bringup`). It never includes
+  another DOME package. Combining packages is dome2's job: its
+  `LAUNCH_FILES` map `slam`, `nav2` and `explorer` to dome_nav's files with a
+  per-entry `unit` argument (dome2 F10).
+- **Forwarded arguments keep one meaning stack-wide.** dome2 forwards
+  `--sim_time` (bool) and `--map_name` (str). dome_nav must use those exact
+  names and types — `sim_time`, never `use_sim_time`, which collides with
+  better_launch's own switch.
+- **better_launch only**, literal defaults, plain types (no `X | None`), every
+  argument documented in the entry function's docstring. Entry function named
+  after the file (`robot_launch`, `remote_launch`).
+- **Lifecycle nodes must reach `active`.** This includes `slam_toolbox`,
+  which on Kilted sometimes stays `inactive` (I13).
+- **Only demonstrated configurations** stay; anything unshown is deleted.
+
+### What the placement rule asks of dome_nav
+
+- **`remote.launch.py`** (decided 2026-11-23, added in F36) offers the
+  remote-capable units, `slam` and `explorer`. Both files call the shared
+  `dome_nav/launch_units.py`, so they can't drift.
+- **Nav2 stays whole for now** (decided 2026-11-23: hold off). Upstream
+  `navigation_launch.py` starts the controller, `velocity_smoother` and
+  `collision_monitor` together, and we keep including it whole. Because it
+  contains the robot-only safety stop, **the `nav2` unit is robot-only until
+  Nav2 is split**. Splitting it (to place the planner/controller remotely) is
+  deferred.
+- **One file, several units** — fixed by dome2 F10's per-entry launch
+  arguments: `("dome_nav", "robot.launch.py", {"unit": "nav2"})`.
+- **Double starts are the operator's responsibility** (decided 2026-11-23).
+  Selecting the same unit on both sides starts it twice (two `slam_toolbox`s,
+  two TF publishers). No guard is built.
+
+---
+
+## Interfaces
+
+### Actions served
+
+- **`/explore_area`** — `dome_nav_msgs/action/ExploreArea` (`explore` mode, sim).
+  - Goal: `map_name` (empty = the running session's map).
+  - Feedback: `frontiers_remaining`, `explored_area_m2`, `current_goal` (map
+    frame).
+  - Result `outcome`: `EXPLORED_DONE` (no frontiers left), `STOPPED` (goal
+    cancelled), `NO_TARGETS_BLOCKED` (frontiers remain, none reachable).
+  - One session at a time; a second goal is rejected while exploring.
+  - Cancel = "explore stop".
+
+### Actions used
+
+- Nav2 `navigate_to_pose` (explorer → Nav2).
+
+### Published
+
+- `/map` (OccupancyGrid) — slam_toolbox (`slam`, `explore`) or map_server (`nav`).
+- `/dome_nav/slam_status` (String) — `slam_manager_node`.
+- `/explore/status` (String, JSON) — explorer state, goal count, blacklist
+  size, current goal and distance.
+- `/explore/markers` (MarkerArray) — frontiers yellow, blacklist red, goal cyan.
+- `map → odom` TF — slam_toolbox (`slam`, `explore`) or amcl (`nav`).
+
+### Subscribed
+
+- `/scan` (LaserScan), `/odom` (Odometry), TF `odom → base_link` — from the
+  robot base (dome2 / linorobot2).
+- Explorer, only while a session runs: `/map`, `/global_costmap/costmap`,
+  `/local_costmap/costmap`, TF `map → base_link`.
+
+dome_nav does **not** subscribe to `/intent` and has no `nav_status` topic
+(both removed in F35).
+
+---
+
+## Exploration
+
+- **Algorithm:** pluggable (`explore_algorithm` param; default `frontier`,
+  also `hello` for testing). Frontier selection is a filter + weighted-scorer
+  pipeline (F31): size / range / blacklist filters; distance-to-preferred,
+  clearance and optional path-novelty (F15) scorers. Goals are inset toward
+  the robot and skipped if they land on a lethal costmap cell (F27).
+- **Recovery within a session:** failed or timed-out goals are blacklisted;
+  stuck detection; mid-goal redirect when a better frontier appears; capped
+  retries.
+- **Ending:** `EXPLORED_DONE` when the algorithm finds no frontiers;
+  `NO_TARGETS_BLOCKED` after a patience window with frontiers left but none
+  usable.
+- **Precondition:** start in free space, ≥ 0.2 m from obstacles (start-wedge,
+  F29 deferred).
+- **Telemetry:** one JSON file per session in `~/.dome/telemetry/` (F17).
+- **Idle cost:** TF listener and grid subscriptions exist only during a
+  session.
+
+---
+
+## Map persistence
+
+- Location: `~/.dome/slam_maps/<map_name>` on the machine running
+  `slam_manager_node`.
+- Files: `<name>.posegraph` + `<name>.data` (slam_toolbox pose graph, needed to
+  resume) and `<name>.pgm` + `<name>.yaml` (occupancy grid, for `nav` mode's
+  map_server; `export_legacy_map`, default on).
+- **Resume:** on activate, `slam_manager_node` loads `<name>.posegraph` if it
+  exists, so re-running a map name **continues** that map. A missing file maps
+  fresh.
+- **Save timing:** once when the first `/map` arrives, and again on clean
+  shutdown. **Not** when an exploration session ends. **OPEN:** whether
+  `EXPLORED_DONE` should trigger a save.
+- `map_start_at_dock: true` — every map starts at the dock origin; resume
+  matches the graph's first node.
 
 ---
 
 ## Real robot velocity limits (hardware spec)
 
-These are the true, measured velocity capabilities of the physical DOME robot.
-They are the source of truth for the velocity limits and deadbands in the
+Source of truth for velocity limits and deadbands in the
 `nav2_params_*_real.yaml` configs (MPPI `vx_max`/`vx_min`/`wz_max`,
-`velocity_smoother` `max_velocity`/`min_velocity`/`deadband_velocity`, and
-`behavior_server` rotational limits). Keep those configs in sync with this table.
+`velocity_smoother` `max_velocity`/`min_velocity`/`deadband_velocity`,
+`behavior_server` rotational limits). Keep those configs in sync.
 
 | Axis | Min (motor floor) | Max |
 |------|-------------------|-----|
 | Linear (forward/backward) | 0.1 m/s | 0.6 m/s |
 | Angular (turning)         | 0.3 rad/s | 1.4 rad/s |
 
-- **Min** = the slowest speed the robot can actually execute; commands below this
-  are below the motor/static-friction threshold and produce no motion (they must
-  be zeroed via the velocity_smoother `deadband_velocity`, not sent to the base).
-- **Max** = the hardware ceiling; MPPI and the velocity_smoother caps must agree
-  and must not exceed these.
+- **Min** — slowest speed the robot can execute; lower commands produce no
+  motion. Note `deadband_velocity` *zeros* sub-threshold commands and must stay
+  `[0.0, 0.0, 0.0]` (see `notes.md`, Bug 1).
+- **Max** — hardware ceiling; MPPI and velocity_smoother caps must not exceed
+  it.
 
 ---
 
-## Mode A — Map Build (`robot.launch.py --mode slam`)
+## Localization — swappable for outdoor use (future)
 
-Run once (or when house layout changes significantly).
-
-**Launches:**
-- `slam_toolbox` online_async
-- `slam_manager_node` — monitors `/map`, saves pose graph on shutdown
-
-**Inputs:**
-- `/scan` (LaserScan) — from robot lidar
-- `/odom` (Odometry) — from robot
-
-**Outputs:**
-- `/map` (OccupancyGrid)
-- `/dome_nav/slam_status` (String) — `"waiting"` | `"mapping"`
-- Saves `~/.dome/slam_map.posegraph` + `~/.dome/slam_map.pgm` + `~/.dome/slam_map.yaml`
-
-**No Nav2. No localization. No dome_vision. No dome_control required.**
-
----
-
-## Mode B — Navigation (`robot_nav.launch.py`)
-
-Normal operating mode. Requires a saved map from Mode A.
-
-**Launches:**
-- `map_server` — serves saved occupancy grid
-- `amcl` — particle-filter localization against static map
-- Nav2 (planner + controller + costmap) — no map_server or amcl in nav2 bringup
-- `nav_manager_node` — bridges `/intent` → `NavigateToPose`, publishes status
-
-**Inputs:**
-- `/scan` (LaserScan) — AMCL needs lidar to localize
-- `/odom` (Odometry) — robot odometry
-- `/navigate_to_pose` (Nav2 action) — from any caller
-- `/intent` (String JSON) — from dome_control (optional; nav_manager handles it)
-- `/targets/confirmed` (String JSON) — from dome_vision (optional; goto needs it)
-
-**Outputs:**
-- `/dome_nav/nav_status` (String) — `"idle"` | `"navigating:<label>"` | `"cancelled"` | `"done"` | `"failed"`
-- `/cmd_vel` (Twist) — Nav2 → robot
-
-**AMCL global localization:** converges from lidar alone. No initial pose needed.
-No fiducials required. No fixed start position.
-
----
-
-## Localization — swappable for outdoor use
-
-dome_nav's localization source is a launch-time choice, not an API:
-
-| Environment | Localization | Config |
-|-------------|-------------|--------|
-| Indoor | AMCL (particle filter, lidar) | `robot_nav.launch.py` |
-| Outdoor (future) | `robot_localization` EKF + GPS/RTK + IMU | `robot_nav_outdoor.launch.py` |
-
-Nav2, costmap, NavigateToPose action, and `/dome_nav/nav_status` are identical in
-both cases. dome_control and dome_vision do not change.
-
----
-
-## Topics
-
-### Published
-- `/dome_nav/slam_status` (String) — Mode A only
-- `/dome_nav/nav_status` (String) — Mode B only
-
-### Subscribed
-- `/map` (OccupancyGrid) — from slam_toolbox (Mode A) or map_server (Mode B)
-- `/intent` (String JSON) — from dome_control, optional
-- `/targets/confirmed` (String JSON) — from dome_vision, optional
-
----
-
-## Map Persistence
-
-- Pose graph: `~/.dome/slam_map.posegraph` + `~/.dome/slam_map.data`
-- Occupancy grid: `~/.dome/slam_map.yaml` + `~/.dome/slam_map.pgm`
-- AMCL loads occupancy grid (`map.yaml` + `map.pgm`) at startup in Mode B
-- `map_start_at_dock` **removed** — AMCL converges from any start position
+Localization is a launch-time choice, not an API. Indoor: AMCL
+(`robot_nav.launch.py`). Outdoor (future, not designed):
+`robot_localization` EKF + GPS/RTK + IMU. Nav2 and `NavigateToPose` are
+unchanged either way.
 
 ---
 
 ## Testability
 
-**Without dome_vision or dome_control:**
-- Mode A: run with lidar + odom only. Verify map builds and saves.
-- Mode B: run with lidar + odom + rosbag. Verify AMCL converges, `/dome_nav/nav_status` publishes.
-- Send `NavigateToPose` directly via `ros2 action` CLI — no dome_control needed.
-
-**Without ROS (unit tests):**
-- Manager node logic extracted into pure Python classes (`slam_manager.py`, `nav_manager.py`)
-- ROS nodes are thin wrappers around these classes
-- Tests mock ROS interfaces; no rclpy dependency in core logic
+- **Unit (no ROS):** pure modules — `frontier_explorer.py`,
+  `frontier_params.py`, `frontier_algorithm.py`, `explore_context.py`,
+  `explore_diagnostics.py`, `launch_units.py` — tested without rclpy. Launch
+  files are tested with a stub better_launch (`test_launch_files.py`). Node tests mock ROS
+  interfaces. Run with `python3 -m pytest test/`.
+- **Live-stack tests** (`test_map_validation.py`) need a running robot or sim
+  and fail without one.
+- **Without dome_mission:** drive exploration with
+  `ros2 action send_goal /explore_area ...` and navigation with Nav2's
+  `navigate_to_pose` directly.
 
 ---
 
-## Interfaces with other dome packages
+## Interfaces with other DOME packages
 
-| Package | Interface | Required? |
-|---------|-----------|-----------|
-| dome_control | Sends `/intent`; receives `/dome_nav/nav_status` | No |
-| dome_vision | dome_nav provides TF chain (map→odom→base_link); dome_vision uses it to pin objects to map frame | No |
-| linorobot2 | Provides URDF, TF tree, odometry, lidar scan | Yes |
+| Package | Relationship | Required? |
+|---------|--------------|-----------|
+| dome2 | Robot base launch (drivers, control); stack-wide launch convention and middleware choice | Yes (real robot) |
+| linorobot2 | URDF, TF tree, odometry, lidar | Yes |
+| dome_nav_msgs | `ExploreArea` action definition | Yes |
+| dome_mission | Calls `ExploreArea` and `NavigateToPose`; owns `/intent` | No |
+| dome_semantic | Uses dome_nav's `map` frame TF to pin objects | No |
+| dome_control | No direct interface since F35 (goes through dome_mission) | No |
+
+---
+
+## Open decisions
+
+1. **Remote host:** confirm the dev VM is the intended remote host for nav.
+2. **Placement:** where `slam_manager_node` (and so the saved maps) lives.
+   (Nav2 is robot-only until it is split.)
+3. ~~**Placeable units**~~ — proposed in **F36** (dome_nav units `slam`,
+   `nav2`, `explorer`, `localization`; `robot.launch.py` + new
+   `remote.launch.py` with `--unit`) and **dome2 F10** (per-entry launch
+   arguments). Both await approval.
+4. ~~**`explore` launch**~~ — settled: the units `slam` + `nav2` +
+   `explorer` (F36).
+5. **Save on done:** should `EXPLORED_DONE` trigger a map save?
+6. **`nav` map:** make the map name a launch arg instead of hard-coded
+   `basement1`?

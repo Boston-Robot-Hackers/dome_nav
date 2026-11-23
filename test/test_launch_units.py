@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+# test_launch_units — each launch unit starts exactly its own nodes (F36)
+# Author: Pito Salas and Claude Code
+# Version: 1
+# Created: 2026-11-23
+# Updated: 2026-11-23
+# Open Source Under MIT license
+"""Tests for `dome_nav.launch_units` with a fake BetterLaunch.
+
+The fake records `include` and `node` calls and resolves `find` to a fake
+share path, so no launch framework or ROS graph is needed. DOME_HOME points
+at a temp dir so saved-map paths are checkable and nothing touches ~/.dome.
+"""
+
+import pytest
+
+from dome_nav.launch_units import (
+    EXPLORER_PARAMS,
+    UNITS,
+    UnitArgs,
+    start_unit,
+)
+
+ROBOT_UNITS = ("slam", "nav2", "explorer")
+
+
+class FakeBetterLaunch:
+    def __init__(self):
+        self.includes = []
+        self.nodes = []
+
+    def find(self, package, file_name):
+        return f"/share/{package}/{file_name}"
+
+    def include(self, package, launch_file, **kwargs):
+        self.includes.append((package, launch_file, kwargs))
+
+    def node(self, package, executable, **kwargs):
+        self.nodes.append((package, executable, kwargs))
+
+
+@pytest.fixture(autouse=True)
+def dome_home(tmp_path, monkeypatch):
+    monkeypatch.setenv("DOME_HOME", str(tmp_path))
+    return tmp_path
+
+
+def unit_args(map_name="lab", sim_time=False):
+    return UnitArgs(
+        map_name=map_name,
+        sim_time=sim_time,
+        max_explore_radius=4.0,
+        blacklist_radius=0.7,
+    )
+
+
+def run(unit, args=None):
+    bl = FakeBetterLaunch()
+    start_unit(bl, unit, ROBOT_UNITS, args or unit_args())
+    return bl
+
+
+class TestSlam:
+    def test_includes_slam_toolbox_with_our_config(self):
+        (include,) = run("slam").includes
+        assert include == (
+            "slam_toolbox",
+            "online_async_launch.py",
+            {
+                "slam_params_file": "/share/dome_nav/mapper_params_online_async.yaml",
+                "use_sim_time": "false",
+            },
+        )
+
+    def test_slam_manager_saves_under_the_map_name(self, dome_home):
+        (node,) = run("slam").nodes
+        assert node[:2] == ("dome_nav", "slam_manager_node")
+        assert node[2]["params"]["map_persist_path"] == str(
+            dome_home / "slam_maps" / "lab"
+        )
+
+    def test_sim_time_reaches_both(self):
+        bl = run("slam", unit_args(sim_time=True))
+        assert bl.includes[0][2]["use_sim_time"] == "true"
+        assert bl.nodes[0][2]["use_sim_time"] is True
+
+
+class TestNav2:
+    def test_includes_navigation_launch_with_explore_config(self):
+        bl = run("nav2")
+        assert bl.includes == [
+            (
+                "nav2_bringup",
+                "navigation_launch.py",
+                {
+                    "params_file": "/share/dome_nav/nav2_params_explore_real.yaml",
+                    "use_sim_time": "false",
+                },
+            )
+        ]
+        assert bl.nodes == []
+
+    def test_needs_no_map_name(self):
+        assert run("nav2", unit_args(map_name="")).includes
+
+
+class TestExplorer:
+    def test_starts_only_the_explorer_node(self):
+        bl = run("explorer")
+        assert bl.includes == []
+        assert [node[:2] for node in bl.nodes] == [
+            ("dome_nav", "explorer_manager_node")
+        ]
+
+    def test_params_carry_real_settings_and_launch_args(self):
+        params = run("explorer").nodes[0][2]["params"]
+        assert params == {
+            **EXPLORER_PARAMS,
+            "max_explore_radius": 4.0,
+            "blacklist_radius": 0.7,
+            "map_name": "lab",
+            "use_sim_time": False,
+        }
+
+
+class TestStartUnit:
+    @pytest.mark.parametrize("unit", ["slam", "explorer"])
+    def test_map_units_require_a_map_name(self, unit):
+        with pytest.raises(ValueError):
+            run(unit, unit_args(map_name=""))
+
+    def test_unknown_unit_raises(self):
+        with pytest.raises(ValueError):
+            run("teleport")
+
+    def test_unit_not_offered_by_this_file_raises(self):
+        bl = FakeBetterLaunch()
+        with pytest.raises(ValueError):
+            start_unit(bl, "nav2", ("slam", "explorer"), unit_args())
+
+    def test_every_unit_is_offered_on_the_robot(self):
+        assert set(UNITS) == set(ROBOT_UNITS)

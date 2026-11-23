@@ -1,19 +1,25 @@
 #!/usr/bin/env python3
-# robot.launch.py — dome_nav on the physical robot: SLAM mapping (Mode A)
+# robot.launch.py — dome_nav on the physical robot: one launch unit per include
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-17
-# Updated: 2026-11-17
+# Updated: 2026-11-23
 # Open Source Under MIT license
 #
 # Usage:
-#   bl dome_nav robot.launch.py --map_name <name>               # SLAM mapping
-#   bl dome_nav robot.launch.py --mode slam --map_name <name>   # same, explicit
-"""Start dome_nav's robot-side navigation stack for one mode.
+#   bl dome_nav robot.launch.py --map_name <name>                  # slam unit
+#   bl dome_nav robot.launch.py --unit nav2                        # Nav2 only
+#   bl dome_nav robot.launch.py --unit explorer --map_name <name>  # explorer only
+#   bl dome2 robot.launch.py --options "d sl nav2 explorer" --map_name <name>
+"""Start one of dome_nav's robot-capable launch units (F36).
 
-The only mode is `slam`: slam_toolbox (via its upstream online_async launch)
-plus slam_manager, which persists the map under $DOME_HOME/slam_maps/<name>.
-Nav2 is not started. The Nav2 modes (`nav`, `explore`) return after dome_nav
+A unit is a group of nodes placed as one; see `dome_nav.launch_units`. This
+file offers every unit that can run on the robot: `slam`, `nav2` and
+`explorer`. Modes are combinations of units chosen in dome2, e.g. explore =
+`sl nav2 explorer`. dome2 selects each unit with a per-entry `unit` argument.
+
+`nav2` is robot-only for now (it includes the safety stop) and uses the
+explore config. The `localization` unit and nav mode return after dome_nav
 I13, which reworks the real-robot params for Kilted.
 
 Known problem: on Kilted, slam_toolbox sometimes stays `inactive` because its
@@ -21,51 +27,41 @@ configure reply is lost at startup (I13). Check with
 `ros2 lifecycle get /slam_toolbox`.
 """
 
-import os
-
 from better_launch import BetterLaunch, launch_this
 
-from dome_nav.utils import dome_home
+from dome_nav.launch_units import UnitArgs, start_unit
 
-MODES = ("slam",)
+ROBOT_UNITS = ("slam", "nav2", "explorer")
 
 
 @launch_this(ui=True)
-def robot_launch(mode: str = "slam", map_name: str = "", sim_time: bool = False):
-    """Start dome_nav in the chosen mode.
+def robot_launch(
+    unit: str = "slam",
+    map_name: str = "",
+    sim_time: bool = False,
+    max_explore_radius: float = 0.0,
+    blacklist_radius: float = 0.5,
+):
+    """Start one robot-side unit.
 
     Parameters
     ----------
-    mode : str
-        Navigation mode. Only "slam" is available.
+    unit : str
+        The unit to start: "slam", "nav2" or "explorer".
     map_name : str
-        Required. Name of the map that slam_manager saves and reloads.
+        Name of the map slam_manager saves and reloads, and the explorer
+        records. Required by "slam" and "explorer".
     sim_time : bool
         Use simulated time (/clock) instead of the wall clock.
+    max_explore_radius : float
+        Explorer only: limit exploration to this radius (m) from the start
+        pose. 0.0 means unlimited.
+    blacklist_radius : float
+        Explorer only: radius (m) around a failed goal to exclude.
     """
-    if mode not in MODES:
-        raise ValueError(f"unknown mode {mode!r}; valid modes: {', '.join(MODES)}")
-    if not map_name:
-        raise ValueError(
-            "map_name is required: bl dome_nav robot.launch.py --map_name <name>"
-        )
-
-    bl = BetterLaunch()
-    home = dome_home()
-    os.makedirs(home, exist_ok=True)
-
-    bl.include(
-        "slam_toolbox",
-        "online_async_launch.py",
-        slam_params_file=bl.find("dome_nav", "mapper_params_online_async.yaml"),
-        use_sim_time=str(sim_time).lower(),
-    )
-    bl.node(
-        "dome_nav",
-        "slam_manager_node",
-        name="slam_manager",
-        params={"map_persist_path": os.path.join(home, "slam_maps", map_name)},
-        use_sim_time=sim_time,
-        ros_waittime=30.0,
-        lifecycle_waittime=None,
+    start_unit(
+        BetterLaunch(),
+        unit,
+        ROBOT_UNITS,
+        UnitArgs(map_name, sim_time, max_explore_radius, blacklist_radius),
     )

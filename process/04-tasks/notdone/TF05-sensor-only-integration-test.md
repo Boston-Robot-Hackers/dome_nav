@@ -14,7 +14,7 @@ the pure-unit job. Record the mechanism in T02.
 **Status**: not done
 **Description**: Record a rosbag of `/scan` + `/odom` + `/tf` + `/tf_static` (2 min
 drive) per the F05 recipe, from the real robot or the linorobot2 sim. Produce two
-artifacts: (a) a mapping loop for Mode A / costmap build; optionally (b) a short
+artifacts: (a) a mapping loop for slam mode / costmap build; optionally (b) a short
 clip near a wall for the lethal-guard scenario (can reuse (a) if it passes a wall
 close enough to raise a lethal band). Decide check-in vs document-only: if the bag
 exceeds a sane git size (~tens of MB), keep it out of git (`test/bags/` gitignored)
@@ -35,17 +35,17 @@ integration test reuses it.
 processes reaped on teardown. This task's deliverable is the fixture + its smoke
 test.
 
-## T03 — Mode A map-build integration test
+## T03 — slam-mode map-build integration test
 **Status**: not done
-**Description**: `test/test_integration_map_build.py` — launch Mode A (slam) against
+**Description**: `test/test_integration_map_build.py` — launch slam mode against
 the bag via the T02 fixture. Assert `/map` (`nav_msgs/OccupancyGrid`) is published
 within a timeout and `slam_status` reports "mapping". Confirms slam_toolbox digests
 recorded sensors with no live robot.
 **Test**: this task is the test.
 
-## T04 — Mode B AMCL convergence test
+## T04 — nav-mode AMCL convergence test
 **Status**: not done
-**Description**: `test/test_integration_amcl.py` — launch Mode B against the bag with
+**Description**: `test/test_integration_amcl.py` — launch nav mode against the bag with
 the T01 saved map. Assert `map→odom` TF is available within a timeout and the AMCL
 particle cloud converges (pose covariance drops below a threshold). Confirms
 localization works on recorded sensors.

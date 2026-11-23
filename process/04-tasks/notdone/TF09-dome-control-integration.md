@@ -28,7 +28,7 @@ produces correct JSON.
 
 ## T04 — Live integration smoke test
 **Status**: not done
-**Description**: With dome_nav + dome_control running (Mode B), issue
+**Description**: With dome_nav + dome_control running (nav mode), issue
 `navigation_go chair` from dome_control CLI. Verify dome_nav logs navigation attempt
 and publishes nav_status. Mark manual.
 **Test**: Manual — record command + observed log output + nav_status value.

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# robot_nav.launch.py — Mode B: static map + AMCL + Nav2 for normal robot operation.
+# robot_nav.launch.py — nav mode: static map + AMCL + Nav2 for normal robot operation.
 # Requires a saved map at ~/.dome/slam_maps/basement1.yaml (built with
-# robot.launch.py --mode slam).
+# the slam unit, robot.launch.py --unit slam).
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-23
 # Updated: 2026-11-23
 # Open Source Under MIT license
@@ -50,4 +50,4 @@ def robot_nav_launch(use_sim_time: str = "false"):
     )
 
     # Go-to-target moved to dome_mission (F35); the top-level launch that adds
-    # mission_node is TF35 T07. Mode B here brings up Nav2 only.
+    # mission_node is TF35 T07. nav mode here brings up Nav2 only.

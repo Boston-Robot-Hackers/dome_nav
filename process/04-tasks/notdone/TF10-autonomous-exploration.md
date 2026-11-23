@@ -25,7 +25,7 @@ frontier params (`MIN_FRONTIER_SIZE`, `MIN_FRONTIER_DIST`, `BLACKLIST_RADIUS`,
 
 ## T03 — Create robot_explore.launch.py
 **Status**: done
-**Description**: `launch/robot_explore.launch.py` (Mode E) exists. Requires `map_name`
+**Description**: `launch/robot_explore.launch.py` (explore mode) exists. Requires `map_name`
 arg (error if missing). Includes slam_toolbox online_async + nav2 + explore_manager_node.
 Accepts `max_explore_radius` arg (default 0.0 = unlimited).
 
@@ -49,7 +49,7 @@ publishes `/explore/status`. 84 tests pass including frontier_explorer pure test
    after the 2026-07-29 tuning — supersedes the original 0.12 m/s in T02.)
 3. Do narrow doorways (<0.8 m) get traversed or blocked by costmap?
 Record answers in `process/02-doc/notes.md`. Adjust params or auto-stop logic as needed.
-**Test**: Manual — run Mode E on real robot, observe, record findings.
+**Test**: Manual — run explore mode on real robot, observe, record findings.
 
 ## T08 — Converge real robot onto pluggable_explore_manager_node
 **Status**: done (launch switch) — orphaned original node not yet removed

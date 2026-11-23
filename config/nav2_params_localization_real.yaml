@@ -1,5 +1,5 @@
 # nav2_params_localization_real.yaml -- Nav2 localization config for the physical robot
-# in Mode B (robot_nav.launch.py's localization_launch.py include: map_server +
+# in nav mode (robot_nav.launch.py's localization_launch.py include: map_server +
 # AMCL, providing map->odom TF; slam_toolbox is NOT running in this mode).
 # Full standalone copy replacing the old runtime merge (nav2_bringup default +
 # nav2_amcl_patch.yaml). Faithful to that merge -- runtime behavior unchanged.
