@@ -16,6 +16,7 @@
   <depend>nav2_msgs</depend>
   <depend>action_msgs</depend>
   <depend>dome_nav_msgs</depend>
+  <depend>dome_voice_msgs</depend>
   <depend>visualization_msgs</depend>
   <depend>ament_index_python</depend>
 

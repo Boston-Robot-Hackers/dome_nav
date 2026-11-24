@@ -228,6 +228,10 @@ by dome2's `test/test_launch_conventions.py`). What it means for dome_nav:
 - `/explore/status` (String, JSON) — explorer state, goal count, blacklist
   size, current goal and distance.
 - `/explore/markers` (MarkerArray) — frontiers yellow, blacklist red, goal cyan.
+- `/dome_nav/events` (String, JSON) — one row per *important* event from the
+  explorer and slam_manager, identical to the telemetry row (F38).
+- `/announcement` (`dome_voice_msgs/Announcement`) — `event_announcer`'s spoken
+  phrase for each event (`announcer` unit, robot). dome_voice speaks it.
 - `map → odom` TF — slam_toolbox (`slam`, `explore`) or amcl (`nav`).
 
 ### Subscribed
@@ -332,6 +336,8 @@ unchanged either way.
 | dome2 | Robot base launch (drivers, control); stack-wide launch convention and middleware choice | Yes (real robot) |
 | linorobot2 | URDF, TF tree, odometry, lidar | Yes |
 | dome_nav_msgs | `ExploreArea` action definition | Yes |
+| dome_voice_msgs | `Announcement` message, published by `event_announcer` (F38) | Yes (build) |
+| dome_voice | Its `speech_output` speaks our `/announcement`s | No |
 | dome_mission | Calls `ExploreArea` and `NavigateToPose`; owns `/intent` | No |
 | dome_semantic | Uses dome_nav's `map` frame TF to pin objects | No |
 | dome_control | No direct interface since F35 (goes through dome_mission) | No |

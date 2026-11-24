@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_launch_units — each launch unit starts exactly its own nodes (F36)
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-23
-# Updated: 2026-11-23
+# Updated: 2026-11-24
 # Open Source Under MIT license
 """Tests for `dome_nav.launch_units` with a fake BetterLaunch.
 
@@ -21,7 +21,7 @@ from dome_nav.launch_units import (
     start_unit,
 )
 
-ROBOT_UNITS = ("slam", "nav2", "explorer")
+ROBOT_UNITS = ("slam", "nav2", "explorer", "announcer")
 
 
 class FakeBetterLaunch:
@@ -95,10 +95,22 @@ class TestNav2:
                 {
                     "params_file": "/share/dome_nav/nav2_params_explore_real.yaml",
                     "use_sim_time": "false",
+                    "log_level": "warn",
                 },
             )
         ]
         assert bl.nodes == []
+
+    def test_nav2_log_level_defaults_to_warn(self):
+        assert run("nav2").includes[0][2]["log_level"] == "warn"
+
+    def test_nav2_log_level_passes_through(self):
+        args = UnitArgs("lab", False, 4.0, 0.7, log_level="debug")
+        assert run("nav2", args).includes[0][2]["log_level"] == "debug"
+
+    def test_bad_log_level_raises(self):
+        with pytest.raises(ValueError):
+            UnitArgs("lab", False, 4.0, 0.7, log_level="loud")
 
     def test_needs_no_map_name(self):
         assert run("nav2", unit_args(map_name="")).includes
@@ -121,6 +133,13 @@ class TestExplorer:
             "map_name": "lab",
             "use_sim_time": False,
         }
+
+
+class TestAnnouncer:
+    def test_starts_only_the_announcer_without_a_map_name(self):
+        bl = run("announcer", unit_args(map_name=""))
+        assert bl.includes == []
+        assert [node[:2] for node in bl.nodes] == [("dome_nav", "event_announcer_node")]
 
 
 class TestStartUnit:

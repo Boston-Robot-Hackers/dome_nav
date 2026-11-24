@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # launch_units — dome_nav's separately placeable launch units (F36)
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-23
-# Updated: 2026-11-23
+# Updated: 2026-11-24
 # Open Source Under MIT license
 """The nodes each dome_nav launch unit starts, shared by both launch files.
 
@@ -17,6 +17,7 @@ the functions here, so the two files can't drift apart.
 | `slam` | slam_toolbox (upstream include) + slam_manager | either |
 | `nav2` | upstream `navigation_launch.py`, whole | robot only, for now |
 | `explorer` | explorer_manager_node | either |
+| `announcer` | event_announcer_node (speaks `/dome_nav/events`) | robot, next to speech_output |
 
 `nav2` is robot-only because upstream `navigation_launch.py` also starts the
 robot-only safety stop (`collision_monitor`); splitting it is deferred. It
@@ -32,6 +33,10 @@ from dataclasses import dataclass
 
 from dome_nav.utils import dome_home
 
+# ROS severities for the noisy upstream stacks (F38); dome_nav's own nodes stay
+# at INFO, where only important events are logged.
+LOG_LEVELS = ("debug", "info", "warn", "error", "fatal")
+
 
 @dataclass(frozen=True)
 class UnitArgs:
@@ -41,6 +46,13 @@ class UnitArgs:
     sim_time: bool
     max_explore_radius: float
     blacklist_radius: float
+    log_level: str = "warn"
+
+    def __post_init__(self):
+        if self.log_level not in LOG_LEVELS:
+            raise ValueError(
+                f"log_level {self.log_level!r} not one of {', '.join(LOG_LEVELS)}"
+            )
 
 
 # Real-robot explorer settings; several deliberately differ from the dataclass
@@ -101,6 +113,7 @@ def start_nav2(bl, unit_args: UnitArgs) -> None:
         "navigation_launch.py",
         params_file=bl.find("dome_nav", NAV2_EXPLORE_CONFIG),
         use_sim_time=str(unit_args.sim_time).lower(),
+        log_level=unit_args.log_level,
     )
 
 
@@ -122,10 +135,21 @@ def start_explorer(bl, unit_args: UnitArgs) -> None:
     )
 
 
+def start_announcer(bl, unit_args: UnitArgs) -> None:
+    """Speaks dome_nav's important events via dome_voice's speech_output (F38)."""
+    bl.node(
+        "dome_nav",
+        "event_announcer_node",
+        name="event_announcer",
+        use_sim_time=unit_args.sim_time,
+    )
+
+
 UNITS = {
     "slam": start_slam,
     "nav2": start_nav2,
     "explorer": start_explorer,
+    "announcer": start_announcer,
 }
 
 

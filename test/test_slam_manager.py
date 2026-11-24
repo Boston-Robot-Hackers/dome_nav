@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 # test_slam_manager.py — unit tests for SlamManagerNode lifecycle (mock ROS2)
 # Author: Pito Salas and Claude Code
+# Version: 1
+# Created: 2026-11-24
+# Updated: 2026-11-24
 # Open Source Under MIT license
 
 from unittest.mock import MagicMock, patch
+
 import pytest
 import rclpy
 from nav_msgs.msg import OccupancyGrid
@@ -19,13 +23,17 @@ def ros():
 @pytest.fixture
 def node(ros):
     from dome_nav.slam_manager_node import SlamManagerNode
-    n = SlamManagerNode()
+
+    writer = MagicMock(source="slam", path="/fake.jsonl")
+    with patch("dome_nav.slam_manager_node.TelemetryWriter", return_value=writer):
+        n = SlamManagerNode()
     n.trigger_configure()
     yield n
     n.destroy_node()
 
 
 # --- lifecycle transitions ---
+
 
 def test_configure_creates_entities(node):
     assert node.map_sub is not None
@@ -37,6 +45,7 @@ def test_configure_creates_entities(node):
 
 # --- load (reuse existing map) ---
 
+
 def test_load_skips_when_no_saved_map(node, tmp_path):
     node.map_persist_path = str(tmp_path / "slam_map")
     node.deserialize_client.call_async = MagicMock()
@@ -46,6 +55,7 @@ def test_load_skips_when_no_saved_map(node, tmp_path):
 
 def test_load_calls_service_when_map_exists(node, tmp_path):
     from slam_toolbox.srv import DeserializePoseGraph
+
     node.map_persist_path = str(tmp_path / "slam_map")
     (tmp_path / "slam_map.posegraph").write_text("")
     node.deserialize_client.wait_for_service = MagicMock(return_value=True)
@@ -77,6 +87,7 @@ def test_activate_creates_no_timer(node):
 
 # --- on_map ---
 
+
 def test_on_map_sets_map_ready(node):
     assert not node.map_ready
     node.on_map(OccupancyGrid())
@@ -91,6 +102,7 @@ def test_on_map_publishes_mapping_status(node):
 
 
 # --- save ---
+
 
 def test_prepare_save_false_when_service_unavailable(node):
     node.serialize_client.wait_for_service = MagicMock(return_value=False)
@@ -113,12 +125,47 @@ def test_save_map_creates_directory(node, tmp_path):
     assert (tmp_path / "subdir").exists()
 
 
-def test_on_save_done_logs_error_on_future_none(node):
+def emitted_events(node):
+    return [c.args[0]["event"] for c in node.telemetry.write_row.call_args_list]
+
+
+def test_on_save_done_emits_save_failed_on_future_none(node):
     future = MagicMock()
     future.result.return_value = None
-    with patch.object(node, "get_logger") as mock_logger:
-        node.on_save_done(future)
-        mock_logger().error.assert_called_once()
+    node.on_save_done(future)
+    assert emitted_events(node) == ["map_save_failed"]
+
+
+def test_on_save_done_emits_map_saved(node):
+    node.export_legacy_map = False
+    future = MagicMock()
+    future.result.return_value = MagicMock()
+    node.on_save_done(future)
+    assert emitted_events(node) == ["map_saved"]
+
+
+def test_save_with_service_unavailable_emits_save_failed(node):
+    node.serialize_client.wait_for_service = MagicMock(return_value=False)
+    node.save_map_async()
+    assert emitted_events(node) == ["map_save_failed"]
+
+
+def test_fresh_map_emits_map_fresh(node, tmp_path):
+    node.map_persist_path = str(tmp_path / "nothing_here")
+    node.load_map_if_exists()
+    assert emitted_events(node) == ["map_fresh"]
+
+
+def test_load_done_emits_loaded_or_failed(node):
+    ok_future, failed_future = MagicMock(), MagicMock()
+    failed_future.result.return_value = None
+    node.on_load_done(ok_future)
+    node.on_load_done(failed_future)
+    assert emitted_events(node) == ["map_loaded", "map_load_failed"]
+
+
+def test_map_name_is_persist_path_basename(node):
+    assert node.map_name == node.map_persist_path.rsplit("/", 1)[-1]
 
 
 def test_on_save_done_triggers_legacy_export(node):
@@ -158,7 +205,7 @@ def test_legacy_save_service_unavailable_logs_warning(node):
 
 
 def test_legacy_save_uses_correct_path(node):
-    from slam_toolbox.srv import SaveMap
+
     node.save_map_client.wait_for_service = MagicMock(return_value=True)
     node.save_map_client.call_async = MagicMock(return_value=MagicMock())
     node.export_legacy_map_async()
@@ -167,6 +214,7 @@ def test_legacy_save_uses_correct_path(node):
 
 
 # --- shutdown persistence: regression for I01 (map must be saved on shutdown) ---
+
 
 def test_shutdown_saves_when_map_ready(node):
     node.map_ready = True

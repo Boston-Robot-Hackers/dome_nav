@@ -1,57 +1,84 @@
 #!/usr/bin/env python3
-# test_telemetry.py — pure unit tests for explore_telemetry filename logic
+# test_telemetry.py — unit tests for explore_telemetry names, rows and writer
 # Author: Pito Salas and Claude Code
+# Version: 1
+# Created: 2026-11-24
+# Updated: 2026-11-24
 # Open Source Under MIT license
 
-import pytest
+import json
+import os
 from datetime import datetime
 from unittest.mock import patch
-from dome_nav.explore_telemetry import build_telemetry_filename
+
+from dome_nav.explore_telemetry import (
+    TelemetryWriter,
+    build_row,
+    build_telemetry_filename,
+)
+
+FIXED_NOW = datetime(2026, 7, 10, 14, 5, 9)
+TELEMETRY_DIR = "/fake/.dome/telemetry"
 
 
-FIXED_NOW = datetime(2026, 7, 10)
+def build_name(source, map_name, existing=()):
+    existing_paths = {f"{TELEMETRY_DIR}/{name}" for name in existing}
+    with (
+        patch("dome_nav.explore_telemetry.os.path.expanduser", return_value="/fake"),
+        patch(
+            "dome_nav.explore_telemetry.os.path.exists",
+            side_effect=lambda path: path in existing_paths,
+        ),
+    ):
+        return build_telemetry_filename(source, map_name, now=FIXED_NOW)
 
 
-def _build(map_name, existing=(), now=FIXED_NOW):
-    fake_home = "/fake"
-    telemetry_dir = "/fake/.dome/telemetry"
-    existing_paths = {f"{telemetry_dir}/{f}" for f in existing}
-    with patch("dome_nav.explore_telemetry.os.path.expanduser", return_value=fake_home), \
-         patch("dome_nav.explore_telemetry.os.path.exists", side_effect=lambda p: p in existing_paths):
-        return build_telemetry_filename(map_name, now=now)
+def test_filename_has_source_iso_date_and_map():
+    assert build_name("explore", "basement1") == "explore-2026-07-10-basement1.jsonl"
 
 
-def test_basic_filename():
-    assert _build("basement1") == "ebasement110-jul.json"
+def test_filename_without_map_omits_map_part():
+    assert build_name("slam", "") == "slam-2026-07-10.jsonl"
 
 
-def test_date_format():
-    assert _build("test", now=datetime(2026, 12, 1)) == "etest01-dec.json"
+def test_map_name_unsafe_chars_replaced():
+    name = build_name("explore", "my map/run-2")
+    assert name == "explore-2026-07-10-my_map_run_2.jsonl"
 
 
-def test_invalid_chars_replaced():
-    name = _build("my map/run")
-    assert "/" not in name
-    assert " " not in name
-    assert name.startswith("e")
-    assert name.endswith(".json")
-
-
-def test_name_truncated_at_32_chars():
-    name = _build("a" * 50)
-    safe_part = name[1:name.index("10-jul")]
-    assert len(safe_part) <= 32
-
-
-def test_default_session_fallback():
-    assert _build("session") == "esession10-jul.json"
+def test_map_name_truncated_at_32_chars():
+    name = build_name("explore", "a" * 50)
+    assert name == f"explore-2026-07-10-{'a' * 32}.jsonl"
 
 
 def test_collision_adds_suffix():
-    existing = ["etest10-jul.json"]
-    assert _build("test", existing=existing) == "etest10-jul-2.json"
+    existing = ["explore-2026-07-10-test.jsonl"]
+    assert build_name("explore", "test", existing) == "explore-2026-07-10-test-2.jsonl"
 
 
 def test_collision_increments_to_three():
-    existing = ["etest10-jul.json", "etest10-jul-2.json"]
-    assert _build("test", existing=existing) == "etest10-jul-3.json"
+    existing = ["explore-2026-07-10-test.jsonl", "explore-2026-07-10-test-2.jsonl"]
+    assert build_name("explore", "test", existing) == "explore-2026-07-10-test-3.jsonl"
+
+
+def test_row_has_required_fields_first_then_event_fields():
+    row = build_row("explore", "goal_sent", {"goal_num": 3}, now=FIXED_NOW)
+    assert list(row)[:4] == ["source", "event", "stamp", "ts"]
+    assert row["source"] == "explore"
+    assert row["event"] == "goal_sent"
+    assert row["stamp"] == "2026-07-10T14:05:09.000"
+    assert isinstance(row["ts"], float)
+    assert row["goal_num"] == 3
+
+
+def test_writer_appends_json_lines(tmp_path):
+    with patch("dome_nav.explore_telemetry.telemetry_dir", return_value=str(tmp_path)):
+        writer = TelemetryWriter(source="explore", map_name="m1")
+        first = build_row("explore", "session_start", {"map_name": "m1"})
+        writer.write_row(first)
+        writer.write_row(build_row("explore", "session_end", {"reason": "DONE"}))
+        writer.close()
+    assert os.path.dirname(writer.path) == str(tmp_path)
+    lines = [json.loads(line) for line in open(writer.path)]
+    assert [line["event"] for line in lines] == ["session_start", "session_end"]
+    assert lines[0] == first

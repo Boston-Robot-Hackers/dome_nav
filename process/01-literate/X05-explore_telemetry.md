@@ -1,76 +1,118 @@
 ---
-version: "1.0"
-generated: "2026-07-24"
+version: "2.0"
+generated: "2026-11-24"
 ---
 
-# Appendix — `explore_telemetry.py`
+# Session Telemetry — `explore_telemetry.py`
 
-A small, self-contained JSONL telemetry writer for exploration sessions. It is an
-appendix because there is nothing algorithmically deep here: it opens a file and
-appends one JSON object per line per event. But it is the record the
-`explorer_manager_node` leaves behind, and the analysis notebooks read, so it is
-worth documenting the two decisions that give it its shape.
+`explore_telemetry.py` writes one **JSON-lines** file per session under
+`~/.dome/telemetry/`. Each line is one event row. The explorer writes
+`explore-…` files and slam_manager writes `slam-…` files.
 
-## One event per line
+Since F38 the module follows the **DOME telemetry convention**, which every
+package's telemetry writer is meant to share (see `notes.md`, *Telemetry
+convention*):
 
-Telemetry is written as **JSON Lines** — one self-contained JSON object per line —
-rather than a single JSON array. This is the right format for append-only event
-logs: a run that crashes mid-session still leaves a valid, parseable file up to
-the last flushed line, whereas a truncated JSON array is unparseable. Every row
-gets its event name and a monotonic timestamp merged with the caller's fields:
+- **Name:** `<source>-<YYYY-MM-DD>[-<map>][-N].jsonl`
+- **Rows:** start with `source`, `event`, `stamp`, `ts`, then the event's own
+  fields.
+
+The module is small and has no ROS imports. It builds rows and file names and
+appends rows to the file. Deciding *which* rows are important (logged, spoken)
+is `explore_events.py`'s job.
+
+## Why JSON lines
+
+JSONL is the right format for *append-only event logs*:
+
+- A run killed mid-session still leaves a **valid file** up to the last
+  flushed line. A truncated JSON array would be unparseable.
+- `tail -f` and `jq` work line by line, with no framing.
+- `.jsonl` (not `.json`, as before F38) tells tools what the content is.
+
+## Building a row
+
+`build_row` is a pure function: the four convention fields first, then the
+caller's fields. Python dicts keep insertion order, so `json.dumps` writes
+them in that order too, and a raw file reads naturally.
 
 ```python
-def write(self, event: str, **kwargs):
-    row = {"event": event, "ts": round(time.monotonic(), 3), **kwargs}
-    self.file.write(json.dumps(row) + "\n")
-    self.file.flush()
+def build_row(source, event, fields, now=None):
+    stamp = (now or datetime.now()).isoformat(timespec="milliseconds")
+    return {
+        "source": source,
+        "event": event,
+        "stamp": stamp,
+        "ts": round(time.monotonic(), 3),
+        **fields,
+    }
 ```
 
-The `flush()` after every write is deliberate: it trades a little throughput for
-the guarantee that a killed process loses at most the in-flight line. For a 1 Hz
-exploration loop the cost is irrelevant and the durability is worth it.
+Each row carries **two clocks**, for different jobs:
 
-`time.monotonic()` (not wall-clock) is used so timestamps are immune to NTP steps
-and system-clock changes during a run — you can always compute a correct *elapsed*
-between two rows.
+- **`stamp`** is local wall time, so you can match a row to what you saw while
+  following the robot, or to another package's log. Before F38 rows had no
+  wall time at all.
+- **`ts`** is monotonic, unaffected by NTP steps, so the gap between two rows
+  is always a correct elapsed time.
 
-## Collision-safe filenames
+Rows are built *outside* the writer so `EventEmitter` can publish the exact
+same dict it wrote. This also lets tests mock the writer and still check real
+rows.
 
-Each session opens a fresh file named for the map and the date, and the naming
-guards against overwriting an earlier run from the same day. It sanitizes the map
-name to filesystem-safe characters, caps its length, and appends `-2`, `-3`, …
-until it finds an unused name:
+## Collision-safe file names
 
 ```python
-def build_telemetry_filename(map_name, now=None) -> str:
-    date_str = (now or datetime.now()).strftime("%d-%b").lower()
-    safe_name = re.sub(r"[^a-zA-Z0-9_-]", "_", map_name)[:32]
-    base = f"e{safe_name}{date_str}.json"
-    if not os.path.exists(os.path.join(telemetry_dir(), base)):
-        return base
+def build_telemetry_filename(source, map_name, now=None) -> str:
+    date_str = (now or datetime.now()).strftime("%Y-%m-%d")
+    safe_map = re.sub(r"[^a-zA-Z0-9_]", "_", map_name)[:32]
+    stem = f"{source}-{date_str}" + (f"-{safe_map}" if safe_map else "")
+    candidate = f"{stem}.jsonl"
     suffix = 2
-    while True:
-        candidate = f"e{safe_name}{date_str}-{suffix}.json"
-        if not os.path.exists(os.path.join(telemetry_dir(), candidate)):
-            return candidate
+    while os.path.exists(os.path.join(telemetry_dir(), candidate)):
+        candidate = f"{stem}-{suffix}.jsonl"
         suffix += 1
+    return candidate
 ```
 
-Files land under `~/.dome/telemetry/`. Factoring `now` as an injectable parameter
-(defaulting to `datetime.now()`) is a small testability win — the collision logic
-can be unit-tested deterministically.
+Notable choices:
+
+- **ISO date.** Files sort by date and never alias across years. The old
+  `dd-mon` stamp did both.
+- **`-` is not allowed in the map part.** It becomes `_`, so `-` only ever
+  separates source, date, map and suffix, and a name splits unambiguously.
+- **An empty map name drops the map part**, rather than writing `-session` or
+  similar.
+- **Linear probing for `-N`.** It's fine at a handful of runs per day.
+
+## The writer
+
+```python
+class TelemetryWriter:
+    def __init__(self, source, map_name=""):
+        ...
+        self.file = open(self.path, "w")
+
+    def write_row(self, row):
+        self.file.write(json.dumps(row) + "\n")
+        self.file.flush()
+```
+
+The `flush()` after each row trades a little throughput for losing at most
+the in-flight line on a kill. At a few events per goal, that cost doesn't
+matter. `path` is public so the explorer can name the file in its
+`session_start` log line.
 
 ## Observations and possible improvements
 
-- **The date format has no year.** `e<map>24-jul.json` collides across years
-  unless the `-N` suffix logic happens to save you; an ISO `YYYY-MM-DD` stamp
-  would sort correctly and never alias.
-- **`flush()` per line, no `fsync`.** Data survives a process kill but not a power
-  loss (it may sit in the OS page cache). For a Pi that can lose power abruptly, a
-  periodic `os.fsync` would harden the log — at a real throughput cost, so only if
-  power-loss durability matters.
-- **No context manager.** The writer is opened in a constructor and closed by an
-  explicit `close()` in the node's `finally`. Making it a context manager (or
-  registering `atexit`) would make a leaked file handle harder to cause.
-- **The `.json` extension is a slight misnomer** — the content is JSONL, not JSON.
-  `.jsonl` would signal the format to tooling.
+- **`flush()` without `fsync`.** The data survives a process kill but not a
+  power loss, because it may still sit in the page cache. A periodic
+  `os.fsync` would harden it if the Pi loses power abruptly.
+- **No context manager.** The file is opened in the constructor and closed
+  from each node's `finally`. A context manager, or `weakref.finalize`, would
+  make a leaked handle harder to cause.
+- **The other two writers aren't on the convention yet.** `dome_control`'s
+  CSV writer and `dome_telemetry`'s battery log have chores in their own
+  repos. Until then, `~/.dome/telemetry/` holds three formats.
+- **The file is opened at node start, not session start.** A long-lived
+  explorer serving several sessions writes them all to one file.

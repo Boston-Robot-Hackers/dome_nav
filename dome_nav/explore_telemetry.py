@@ -1,7 +1,16 @@
 #!/usr/bin/env python3
-# explore_telemetry.py — JSONL telemetry writer for exploration sessions
+# explore_telemetry.py — JSONL telemetry writer for dome_nav sessions
 # Author: Pito Salas and Claude Code
+# Version: 1
+# Created: 2026-11-24
+# Updated: 2026-11-24
 # Open Source Under MIT license
+"""JSON-lines telemetry under ``~/.dome/telemetry/`` (DOME convention, F38).
+
+File name: ``<source>-<YYYY-MM-DD>[-<map>][-N].jsonl``; ``-N`` only on
+collision. Every row carries ``source``, ``event``, ``stamp`` (ISO local wall
+time) and ``ts`` (monotonic seconds), then the event's own fields.
+"""
 
 import json
 import os
@@ -15,14 +24,15 @@ def telemetry_dir() -> str:
 
 
 class TelemetryWriter:
-    def __init__(self, log_fn, map_name: str = "session"):
+    def __init__(self, source: str, map_name: str = ""):
         os.makedirs(telemetry_dir(), exist_ok=True)
-        path = os.path.join(telemetry_dir(), build_telemetry_filename(map_name))
-        self.file = open(path, "w")
-        log_fn(f"Telemetry: {path}")
+        self.source = source
+        filename = build_telemetry_filename(source, map_name)
+        self.path = os.path.join(telemetry_dir(), filename)
+        self.file = open(self.path, "w")
 
-    def write(self, event: str, **kwargs):
-        row = {"event": event, "ts": round(time.monotonic(), 3), **kwargs}
+    def write_row(self, row: dict):
+        """Append one row built by build_row (see explore_events.EventEmitter)."""
         self.file.write(json.dumps(row) + "\n")
         self.file.flush()
 
@@ -30,18 +40,27 @@ class TelemetryWriter:
         self.file.close()
 
 
-def build_telemetry_filename(map_name: str, now: datetime | None = None) -> str:
-    """Return a unique e<map><dd-mmm>.json name, appending -2, -3, ... on collision."""
-    if now is None:
-        now = datetime.now()
-    date_str = now.strftime("%d-%b").lower()
-    safe_name = re.sub(r"[^a-zA-Z0-9_-]", "_", map_name)[:32]
-    base = f"e{safe_name}{date_str}.json"
-    if not os.path.exists(os.path.join(telemetry_dir(), base)):
-        return base
+def build_row(source: str, event: str, fields: dict, now: datetime | None = None):
+    stamp = (now or datetime.now()).isoformat(timespec="milliseconds")
+    return {
+        "source": source,
+        "event": event,
+        "stamp": stamp,
+        "ts": round(time.monotonic(), 3),
+        **fields,
+    }
+
+
+def build_telemetry_filename(
+    source: str, map_name: str, now: datetime | None = None
+) -> str:
+    """Return a unique ``<source>-<date>[-<map>][-N].jsonl`` name in telemetry_dir."""
+    date_str = (now or datetime.now()).strftime("%Y-%m-%d")
+    safe_map = re.sub(r"[^a-zA-Z0-9_]", "_", map_name)[:32]
+    stem = f"{source}-{date_str}" + (f"-{safe_map}" if safe_map else "")
+    candidate = f"{stem}.jsonl"
     suffix = 2
-    while True:
-        candidate = f"e{safe_name}{date_str}-{suffix}.json"
-        if not os.path.exists(os.path.join(telemetry_dir(), candidate)):
-            return candidate
+    while os.path.exists(os.path.join(telemetry_dir(), candidate)):
+        candidate = f"{stem}-{suffix}.jsonl"
         suffix += 1
+    return candidate

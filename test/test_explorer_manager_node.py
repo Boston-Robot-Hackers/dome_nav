@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_explorer_manager_node.py — unit tests for ExplorerManagerNode
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-23
-# Updated: 2026-11-23
+# Updated: 2026-11-24
 # Open Source Under MIT license
 
 import json
@@ -62,7 +62,8 @@ def node(ros):
         patch("tf2_ros.TransformListener"),
         patch("rclpy.action.ActionClient"),
         patch(
-            "dome_nav.explorer_manager_node.TelemetryWriter", return_value=MagicMock()
+            "dome_nav.explorer_manager_node.TelemetryWriter",
+            return_value=MagicMock(source="explore", path="/fake.jsonl"),
         ),
     ):
         n = ExplorerManagerNode(algorithm=MockAlgorithm())
@@ -80,7 +81,8 @@ def frontier_node(ros):
         patch("tf2_ros.TransformListener"),
         patch("rclpy.action.ActionClient"),
         patch(
-            "dome_nav.explorer_manager_node.TelemetryWriter", return_value=MagicMock()
+            "dome_nav.explorer_manager_node.TelemetryWriter",
+            return_value=MagicMock(source="explore", path="/fake.jsonl"),
         ),
     ):
         n = ExplorerManagerNode(algorithm=FrontierAlgorithm())
@@ -335,13 +337,61 @@ def test_handle_no_target_writes_telemetry_without_cluster_state(node):
     node.state = "EXPL"
     node.no_target_count = 0
     node.blacklist = set()
-    node.telemetry.write = MagicMock()
+    node.telemetry.write_row = MagicMock()
     node.handle_no_target((0.0, 0.0))
     assert node.no_target_count == 1
-    node.telemetry.write.assert_called_once()
-    kwargs = node.telemetry.write.call_args.kwargs
-    assert kwargs["reason"] == "filtered"
-    assert "raw_clusters" not in kwargs  # only present if the algorithm supplies it
+    node.telemetry.write_row.assert_called_once()
+    row = node.telemetry.write_row.call_args.args[0]
+    assert row["reason"] == "filtered"
+    assert "raw_clusters" not in row  # only present if the algorithm supplies it
+
+
+# --- F38: important events reach /dome_nav/events; routine ones don't ---
+
+
+def published_events(node):
+    return [
+        json.loads(c.args[0].data)["event"]
+        for c in node.events_pub.publisher.publish.call_args_list
+    ]
+
+
+def test_no_frontier_streak_publishes_first_tick_only(node):
+    node.state = "EXPL"
+    node.no_target_count = 0
+    node.events_pub.publisher.publish = MagicMock()
+    node.telemetry.write_row = MagicMock()
+    for _ in range(3):
+        node.handle_no_target((0.0, 0.0))
+    assert published_events(node) == ["no_frontier"]
+    assert node.telemetry.write_row.call_count == 3
+
+
+def test_goal_sent_and_result_are_published(node):
+    node.events_pub.publisher.publish = MagicMock()
+    node.nav_client.server_is_ready = MagicMock(return_value=True)
+    node.nav_client.send_goal_async = MagicMock()
+    node.robot_xy_in_map = MagicMock(return_value=(0.0, 0.0))
+    node.send_nav_goal((1.0, 0.0))
+    node.write_goal_result((1.0, 0.0), (1.0, 0.0), "reached", 3.0)
+    assert published_events(node) == ["goal_sent", "goal_result"]
+
+
+def test_session_end_carries_outcome(node):
+    node.events_pub.publisher.publish = MagicMock()
+    node.session_outcome = ExploreArea.Result.NO_TARGETS_BLOCKED
+    node.stop_exploring("DONE")
+    row = json.loads(node.events_pub.publisher.publish.call_args.args[0].data)
+    assert row["event"] == "session_end"
+    assert row["outcome"] == "NO_TARGETS_BLOCKED"
+    assert row["reason"] == "DONE"
+
+
+def test_publish_event_skipped_after_shutdown(node):
+    node.events_pub.publisher.publish = MagicMock()
+    with patch("dome_nav.explore_events.rclpy.ok", return_value=False):
+        node.events_pub("{}")
+    node.events_pub.publisher.publish.assert_not_called()
 
 
 def test_marker_hook_payload_published_verbatim(node):
@@ -515,7 +565,8 @@ def test_blacklist_radius_override_reaches_explore_params(ros):
         patch("tf2_ros.TransformListener"),
         patch("rclpy.action.ActionClient"),
         patch(
-            "dome_nav.explorer_manager_node.TelemetryWriter", return_value=MagicMock()
+            "dome_nav.explorer_manager_node.TelemetryWriter",
+            return_value=MagicMock(source="explore", path="/fake.jsonl"),
         ),
         patch.object(Node, "declare_parameter", declare_with_radius_override),
     ):
@@ -730,7 +781,8 @@ def test_unknown_explore_algorithm_param_falls_back_to_frontier(ros):
         patch("tf2_ros.TransformListener"),
         patch("rclpy.action.ActionClient"),
         patch(
-            "dome_nav.explorer_manager_node.TelemetryWriter", return_value=MagicMock()
+            "dome_nav.explorer_manager_node.TelemetryWriter",
+            return_value=MagicMock(source="explore", path="/fake.jsonl"),
         ),
         patch.object(Node, "declare_parameter", declare_with_bogus_algorithm),
         patch.object(ExplorerManagerNode, "get_logger") as mock_get_logger,
@@ -1012,7 +1064,8 @@ def test_explore_tick_survives_concurrent_executor_spin(ros):
         patch("tf2_ros.TransformListener"),
         patch("rclpy.action.ActionClient"),
         patch(
-            "dome_nav.explorer_manager_node.TelemetryWriter", return_value=MagicMock()
+            "dome_nav.explorer_manager_node.TelemetryWriter",
+            return_value=MagicMock(source="explore", path="/fake.jsonl"),
         ),
         patch.object(ExplorerManagerNode, "EXPLORE_HZ", 200.0),
     ):
@@ -1049,3 +1102,28 @@ def test_explore_tick_survives_concurrent_executor_spin(ros):
             node.destroy_node()
 
     assert errors.empty(), f"executor thread crashed: {errors.get()!r}"
+
+
+def test_cancel_records_stopped_outcome_in_session_end(node):
+    # Regression (F38): cancel used to log session_end with the default
+    # EXPLORED_DONE outcome, so "stopped" was indistinguishable from "done".
+    node.events_pub.publisher.publish = MagicMock()
+    goal_handle = MagicMock()
+    goal_handle.request.map_name = ""
+    goal_handle.is_cancel_requested = True
+    with patch.object(node, "start_session", side_effect=lambda _name: None):
+        node.state = "EXPL"
+        node.execute_explore(goal_handle)
+    row = json.loads(node.events_pub.publisher.publish.call_args.args[0].data)
+    assert row["outcome"] == "STOPPED"
+
+
+def test_blacklist_clear_is_an_important_event(node):
+    node.state = "EXPL"
+    node.events_pub.publisher.publish = MagicMock()
+    node.blacklist = {(1.0, 1.0)}
+    node.blacklist_cleared_once = False
+    node.no_target_count = node.NO_TARGET_PATIENCE - 1
+    node.handle_no_target((0.0, 0.0))
+    assert published_events(node)[-1] == "blacklist_cleared"
+    assert node.blacklist == set()

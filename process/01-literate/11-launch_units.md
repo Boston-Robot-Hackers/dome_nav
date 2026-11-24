@@ -1,6 +1,6 @@
 ---
-version: "1.0"
-generated: "2026-11-23"
+version: "1.1"
+generated: "2026-11-24"
 ---
 
 # `launch_units.py` — dome_nav's placeable launch units
@@ -46,6 +46,7 @@ exactly one unit: dome2, not dome_nav, decides the combination.
 | `slam` | slam_toolbox (upstream include) + `slam_manager_node` | either |
 | `nav2` | upstream `navigation_launch.py`, whole | robot only, for now |
 | `explorer` | `explorer_manager_node` | either |
+| `announcer` | `event_announcer_node` (speaks `/dome_nav/events`) | robot, next to `speech_output` |
 
 **Why `nav2` is robot-only.** Upstream `navigation_launch.py` starts the
 planner and controller *together with* `velocity_smoother` and
@@ -66,7 +67,17 @@ class UnitArgs:
     sim_time: bool
     max_explore_radius: float
     blacklist_radius: float
+    log_level: str = "warn"
+
+    def __post_init__(self):
+        if self.log_level not in LOG_LEVELS:
+            raise ValueError(...)
 ```
+
+`log_level` (F38) is the only argument with a default, so the existing
+positional calls keep working. It is validated **once, at the boundary**,
+when the bundle is built, so a typo fails the launch instead of reaching
+Nav2.
 
 This keeps `UNITS` a *uniform dispatch table* — every value has the shape
 `(bl, unit_args) -> None` — which is what lets `start_unit` look a unit up by
@@ -103,8 +114,14 @@ def start_nav2(bl, unit_args: UnitArgs) -> None:
         "navigation_launch.py",
         params_file=bl.find("dome_nav", NAV2_EXPLORE_CONFIG),
         use_sim_time=str(unit_args.sim_time).lower(),
+        log_level=unit_args.log_level,
     )
 ```
+
+`log_level` goes to upstream `navigation_launch.py`, which turns it into
+`--ros-args --log-level` on every Nav2 node. The default `warn` is what keeps
+the terminal down to dome_nav's own events. slam_toolbox's upstream launch has
+no such argument, so the `slam` unit can't quiet it the same way.
 
 That makes the module a *pure adapter boundary*: `test_launch_units.py`
 passes a small recording fake and checks each unit's exact includes, nodes

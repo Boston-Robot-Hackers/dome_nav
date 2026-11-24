@@ -1,6 +1,7 @@
-from setuptools import find_packages, setup
-from glob import glob
 import os
+from glob import glob
+
+from setuptools import find_packages, setup
 
 package_name = "dome_nav"
 
@@ -25,6 +26,7 @@ setup(
         "console_scripts": [
             "slam_manager_node = dome_nav.slam_manager_node:main",
             "explorer_manager_node = dome_nav.explorer_manager_node:main",
+            "event_announcer_node = dome_nav.event_announcer_node:main",
         ],
     },
 )

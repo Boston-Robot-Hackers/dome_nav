@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # robot.launch.py — dome_nav on the physical robot: one launch unit per include
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-17
-# Updated: 2026-11-23
+# Updated: 2026-11-24
 # Open Source Under MIT license
 #
 # Usage:
@@ -31,7 +31,7 @@ from better_launch import BetterLaunch, launch_this
 
 from dome_nav.launch_units import UnitArgs, start_unit
 
-ROBOT_UNITS = ("slam", "nav2", "explorer")
+ROBOT_UNITS = ("slam", "nav2", "explorer", "announcer")
 
 
 @launch_this(ui=True)
@@ -41,13 +41,14 @@ def robot_launch(
     sim_time: bool = False,
     max_explore_radius: float = 0.0,
     blacklist_radius: float = 0.5,
+    log_level: str = "warn",
 ):
     """Start one robot-side unit.
 
     Parameters
     ----------
     unit : str
-        The unit to start: "slam", "nav2" or "explorer".
+        The unit to start: "slam", "nav2", "explorer" or "announcer".
     map_name : str
         Name of the map slam_manager saves and reloads, and the explorer
         records. Required by "slam" and "explorer".
@@ -58,10 +59,14 @@ def robot_launch(
         pose. 0.0 means unlimited.
     blacklist_radius : float
         Explorer only: radius (m) around a failed goal to exclude.
+    log_level : str
+        nav2 only: ROS log level for the Nav2 nodes ("debug", "info", "warn",
+        "error", "fatal"). Default "warn" keeps the log to dome_nav's events;
+        use "info" or "debug" when debugging Nav2.
     """
     start_unit(
         BetterLaunch(),
         unit,
         ROBOT_UNITS,
-        UnitArgs(map_name, sim_time, max_explore_radius, blacklist_radius),
+        UnitArgs(map_name, sim_time, max_explore_radius, blacklist_radius, log_level),
     )

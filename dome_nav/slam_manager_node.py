@@ -1,15 +1,22 @@
 #!/usr/bin/env python3
 # slam_manager_node.py — lifecycle node: watches /map, persists slam_toolbox pose graph
 # Author: Pito Salas and Claude Code
+# Version: 1
+# Created: 2026-11-24
+# Updated: 2026-11-24
 # Open Source Under MIT license
 
 import os
+
 import rclpy
+from nav_msgs.msg import OccupancyGrid
 from rclpy.executors import ExternalShutdownException
 from rclpy.lifecycle import LifecycleNode, LifecycleState, TransitionCallbackReturn
+from slam_toolbox.srv import DeserializePoseGraph, SaveMap, SerializePoseGraph
 from std_msgs.msg import String
-from nav_msgs.msg import OccupancyGrid
-from slam_toolbox.srv import SerializePoseGraph, SaveMap, DeserializePoseGraph
+
+from dome_nav.explore_events import EventEmitter, EventPublisher
+from dome_nav.explore_telemetry import TelemetryWriter
 from dome_nav.utils import dome_home
 
 
@@ -28,6 +35,13 @@ class SlamManagerNode(LifecycleNode):
         self.export_legacy_map: bool = (
             self.get_parameter("export_legacy_map").get_parameter_value().bool_value
         )
+        self.map_name = os.path.basename(self.map_persist_path)
+        # Plain (non-lifecycle) publisher: map events must go out in any
+        # lifecycle state, including the final save in on_shutdown.
+        self.telemetry = TelemetryWriter(source="slam", map_name=self.map_name)
+        self.events = EventEmitter(
+            self.telemetry, self.get_logger(), EventPublisher(self)
+        )
         self.map_ready = False
         self.map_sub = None
         self.status_pub = None
@@ -43,13 +57,11 @@ class SlamManagerNode(LifecycleNode):
         self.serialize_client = self.create_client(
             SerializePoseGraph, "/slam_toolbox/serialize_map"
         )
-        self.save_map_client = self.create_client(
-            SaveMap, "/slam_toolbox/save_map"
-        )
+        self.save_map_client = self.create_client(SaveMap, "/slam_toolbox/save_map")
         self.deserialize_client = self.create_client(
             DeserializePoseGraph, "/slam_toolbox/deserialize_map"
         )
-        self.get_logger().info(f"Configured. path={self.map_persist_path}")
+        self.get_logger().debug(f"Configured. path={self.map_persist_path}")
         return TransitionCallbackReturn.SUCCESS
 
     def on_activate(self, state: LifecycleState) -> TransitionCallbackReturn:
@@ -62,12 +74,14 @@ class SlamManagerNode(LifecycleNode):
     def load_map_if_exists(self):
         posegraph = f"{self.map_persist_path}.posegraph"
         if not os.path.exists(posegraph):
-            self.get_logger().info(f"No saved map at {posegraph} — starting fresh.")
+            self.events.emit(
+                "map_fresh",
+                f"No saved map at {posegraph} — starting map {self.map_name} fresh.",
+                map_name=self.map_name,
+            )
             return
         if not self.deserialize_client.wait_for_service(timeout_sec=5.0):
-            self.get_logger().warning(
-                "deserialize_map service unavailable — starting fresh."
-            )
+            self.emit_load_failed("deserialize_map service unavailable")
             return
         req = DeserializePoseGraph.Request()
         req.filename = self.map_persist_path
@@ -79,9 +93,22 @@ class SlamManagerNode(LifecycleNode):
 
     def on_load_done(self, future):
         if future.result() is None:
-            self.get_logger().error("Failed to deserialize pose graph.")
-        else:
-            self.get_logger().info(f"Loaded saved map from {self.map_persist_path}")
+            self.emit_load_failed("deserialize_map returned no result")
+            return
+        self.events.emit(
+            "map_loaded",
+            f"Loaded saved map from {self.map_persist_path}",
+            map_name=self.map_name,
+        )
+
+    def emit_load_failed(self, reason: str):
+        self.events.emit(
+            "map_load_failed",
+            f"Map {self.map_name} not loaded ({reason}) — starting fresh.",
+            level="error",
+            map_name=self.map_name,
+            reason=reason,
+        )
 
     def on_cleanup(self, state: LifecycleState) -> TransitionCallbackReturn:
         self.destroy_entities()
@@ -119,7 +146,7 @@ class SlamManagerNode(LifecycleNode):
         first_map = not self.map_ready
         if first_map:
             self.map_ready = True
-            self.get_logger().info("Map received — slam_toolbox is mapping.")
+            self.get_logger().debug("Map received — slam_toolbox is mapping.")
         status = String()
         status.data = "mapping"
         self.status_pub.publish(status)
@@ -142,9 +169,18 @@ class SlamManagerNode(LifecycleNode):
     def prepare_save(self) -> bool:
         self.ensure_map_dir()
         if not self.serialize_client.wait_for_service(timeout_sec=5.0):
-            self.get_logger().warning("serialize_map service unavailable — not saved.")
+            self.emit_save_failed("serialize_map service unavailable")
             return False
         return True
+
+    def emit_save_failed(self, reason: str):
+        self.events.emit(
+            "map_save_failed",
+            f"Map {self.map_name} not saved ({reason}).",
+            level="error",
+            map_name=self.map_name,
+            reason=reason,
+        )
 
     def serialize_request(self) -> SerializePoseGraph.Request:
         req = SerializePoseGraph.Request()
@@ -153,9 +189,13 @@ class SlamManagerNode(LifecycleNode):
 
     def on_save_done(self, future):
         if future.result() is None:
-            self.get_logger().error("Failed to serialize pose graph.")
+            self.emit_save_failed("serialize_map returned no result")
             return
-        self.get_logger().info(f"Pose graph saved to {self.map_persist_path}")
+        self.events.emit(
+            "map_saved",
+            f"Pose graph saved to {self.map_persist_path}",
+            map_name=self.map_name,
+        )
         if self.export_legacy_map:
             self.export_legacy_map_async()
 
@@ -176,7 +216,7 @@ class SlamManagerNode(LifecycleNode):
             code = result.result if result else None
             self.get_logger().warning(f"Legacy map export failed (result={code}).")
         else:
-            self.get_logger().info(
+            self.get_logger().debug(
                 f"Exported legacy map to {self.map_persist_path}.pgm/.yaml"
             )
 
@@ -195,6 +235,7 @@ def main():
             node.trigger_shutdown()
         except Exception as e:
             node.get_logger().warning(f"trigger_shutdown failed on exit: {e}")
+        node.telemetry.close()
         node.destroy_node()
         rclpy.try_shutdown()
 

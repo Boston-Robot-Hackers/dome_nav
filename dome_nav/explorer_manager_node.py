@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # explorer_manager_node.py — Nav2 exploration session manager, pluggable algorithm
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-23
-# Updated: 2026-11-23
+# Updated: 2026-11-24
 # Open Source Under MIT license
 
 import functools
@@ -46,6 +46,7 @@ from dome_nav.explore_diagnostics import (
     costmap_cell_cost,
     format_failure_diagnostics,
 )
+from dome_nav.explore_events import EventEmitter, EventPublisher
 from dome_nav.explore_telemetry import TelemetryWriter
 from dome_nav.frontier_algorithm import FrontierAlgorithm
 from dome_nav.hello_world_algorithm import HelloWorldAlgorithm
@@ -62,6 +63,12 @@ ALGORITHM_REGISTRY: dict[str, type[ExplorationAlgorithm]] = {
 }
 
 GOAL_STATUS_NAMES = {5: "canceled", 6: "aborted"}
+
+OUTCOME_NAMES = {
+    ExploreArea.Result.EXPLORED_DONE: "EXPLORED_DONE",
+    ExploreArea.Result.STOPPED: "STOPPED",
+    ExploreArea.Result.NO_TARGETS_BLOCKED: "NO_TARGETS_BLOCKED",
+}
 
 
 def dist(xy_a: XY, xy_b: XY) -> float:
@@ -104,6 +111,7 @@ class ExplorerManagerNode(Node):
         self.nav_client = ActionClient(self, NavigateToPose, "navigate_to_pose")
         self.status_pub = self.create_publisher(String, "/explore/status", 10)
         self.marker_pub = self.create_publisher(MarkerArray, "/explore/markers", 10)
+        self.events_pub = EventPublisher(self)
         # Explore is exposed as a cancellable primitive (F35): dome_mission drives
         # it via the ExploreArea action, not /intent. Timer + action share a
         # reentrant group so the blocking execute callback and the 1Hz tick run
@@ -152,7 +160,8 @@ class ExplorerManagerNode(Node):
         self.declare_parameter("map_name", "unknown")
         self.map_name: str = self.get_parameter("map_name").value
 
-        self.telemetry = TelemetryWriter(self.get_logger().info, map_name=self.map_name)
+        self.telemetry = TelemetryWriter(source="explore", map_name=self.map_name)
+        self.events = EventEmitter(self.telemetry, self.get_logger(), self.events_pub)
 
         self.params = declare_dataclass_params(self, ExploreParams)
         if algorithm is not None:
@@ -175,7 +184,7 @@ class ExplorerManagerNode(Node):
         self.paused_on_failure = False
         self.reset_session()
         self.clear_active_goal()
-        self.get_logger().info("ExplorerManagerNode ready.")
+        self.get_logger().debug("ExplorerManagerNode ready.")
 
     def goal_within_costmap_bounds(self, xy: XY) -> bool:
         """True if xy maps inside the global costmap (None costmap ⇒ True).
@@ -196,7 +205,7 @@ class ExplorerManagerNode(Node):
         cost = costmap_cell_cost(self.latest_global_costmap, xy)
         is_lethal = cost is not None and cost >= LETHAL_THRESHOLD
         if is_lethal:
-            self.get_logger().warning(
+            self.get_logger().debug(
                 f"Goal ({xy[0]:.3f}, {xy[1]:.3f}) on lethal costmap cell (cost={cost})."
             )
         return is_lethal
@@ -221,7 +230,7 @@ class ExplorerManagerNode(Node):
     def dump_exhaustion(self, robot_xy: XY):
         report = self.call_hook("exhaustion_report", self.render_context(robot_xy))
         if report is not None:
-            self.get_logger().info(report)
+            self.get_logger().debug(report)
 
     def session_start_params(self) -> dict:
         """Node shared params merged with the algorithm's opaque session_params."""
@@ -281,9 +290,10 @@ class ExplorerManagerNode(Node):
             if self.params.max_explore_radius > 0
             else ""
         )
-        self.get_logger().info(f"Exploration started{radius_note}.")
-        self.telemetry.write(
+        self.events.emit(
             "session_start",
+            f"Exploration started, map {self.map_name}{radius_note}. "
+            f"Telemetry: {self.telemetry.path}",
             map_name=self.map_name,
             start_xy=None,
             params=self.session_start_params(),
@@ -309,6 +319,7 @@ class ExplorerManagerNode(Node):
         try:
             while rclpy.ok():
                 if goal_handle.is_cancel_requested:
+                    self.session_outcome = ExploreArea.Result.STOPPED
                     self.stop_exploring("IDLE")
                     goal_handle.canceled()
                     return ExploreArea.Result(outcome=ExploreArea.Result.STOPPED)
@@ -333,7 +344,7 @@ class ExplorerManagerNode(Node):
         try:
             goal_handle.abort()
         except RCLError:
-            self.get_logger().info(
+            self.get_logger().debug(
                 "ExploreArea goal aborted at shutdown; status not broadcast."
             )
 
@@ -405,11 +416,14 @@ class ExplorerManagerNode(Node):
         if (time.monotonic() - self.last_progress_time) <= self.STUCK_T_S:
             return
         elapsed = round(time.monotonic() - self.goal_start_time, 1)
-        self.get_logger().warning(
-            f"No progress for {self.STUCK_T_S}s — abandoning goal, blacklisting."
-        )
         self.goals_failed += 1
-        self.write_goal_result(self.current_goal_xy, robot_xy, "stuck", elapsed)
+        self.write_goal_result(
+            self.current_goal_xy,
+            robot_xy,
+            "stuck",
+            elapsed,
+            f"no progress for {self.STUCK_T_S}s — abandoning, blacklisting",
+        )
         self.abandon_active_goal()
         self.note_stuck(robot_xy)
 
@@ -424,12 +438,11 @@ class ExplorerManagerNode(Node):
         self.stuck_streak_xy = robot_xy
         if self.stuck_streak < self.WEDGED_STUCK_LIMIT:
             return
-        self.get_logger().error(
-            f"Robot wedged: {self.stuck_streak} consecutive stuck goals from "
-            f"({robot_xy[0]:.2f}, {robot_xy[1]:.2f}) — stopping exploration."
-        )
-        self.telemetry.write(
+        self.events.emit(
             "wedged",
+            f"Robot wedged: {self.stuck_streak} consecutive stuck goals from "
+            f"({robot_xy[0]:.2f}, {robot_xy[1]:.2f}) — stopping exploration.",
+            level="error",
             robot_xy=rounded(robot_xy),
             stuck_streak=self.stuck_streak,
             goals_sent=self.goal_count,
@@ -444,21 +457,23 @@ class ExplorerManagerNode(Node):
         if (time.monotonic() - self.goal_start_time) <= self.GOAL_TIMEOUT_S:
             return
         elapsed = round(time.monotonic() - self.goal_start_time, 1)
-        self.get_logger().warning(
-            f"Goal timed out after {elapsed}s — cancelling and blacklisting."
-        )
         self.goals_failed += 1
-        self.write_goal_result(self.current_goal_xy, None, "timeout", elapsed)
+        self.write_goal_result(
+            self.current_goal_xy, None, "timeout", elapsed, "cancelling, blacklisting"
+        )
         self.abandon_active_goal()
 
     def find_and_send_goal(self):
         if self.latest_map is None:
-            self.telemetry.write("no_frontier", reason="no_map")
+            self.events.emit("no_frontier", reason="no_map")
             return
         robot_xy = self.robot_xy_in_map()
         if robot_xy is None:
-            self.get_logger().warning("TF map→base_footprint unavailable — waiting.")
-            self.telemetry.write("no_frontier", reason="no_tf")
+            self.get_logger().warning(
+                "TF map→base_footprint unavailable — waiting.",
+                throttle_duration_sec=10.0,
+            )
+            self.events.emit("no_frontier", reason="no_tf")
             return
         grid = self.latest_map
         info = MapInfo(
@@ -492,7 +507,7 @@ class ExplorerManagerNode(Node):
                 break
             candidate = decision.xy
             if not self.goal_within_costmap_bounds(candidate):
-                self.get_logger().warning(
+                self.get_logger().debug(
                     f"Goal candidate ({candidate[0]:.3f}, {candidate[1]:.3f}) is "
                     "outside the global costmap — skipping to next candidate."
                 )
@@ -509,7 +524,6 @@ class ExplorerManagerNode(Node):
             return
         # No goal: EXPLORED_DONE ends the session; anything else debounces.
         if decision is not None and decision.outcome is GoalOutcome.EXPLORED_DONE:
-            self.get_logger().info("Algorithm reports exploration complete.")
             self.dump_exhaustion(robot_xy)
             self.session_outcome = ExploreArea.Result.EXPLORED_DONE
             self.stop_exploring("DONE")
@@ -518,13 +532,16 @@ class ExplorerManagerNode(Node):
 
     def handle_no_target(self, robot_xy: XY):
         self.no_target_count += 1
-        self.get_logger().info(
-            f"No usable goal this tick "
-            f"(tick {self.no_target_count}/{self.NO_TARGET_PATIENCE})."
+        # Only the first tick of a streak is important; the rest are telemetry.
+        summary = (
+            f"No usable frontier — waiting up to {self.NO_TARGET_PATIENCE} ticks."
+            if self.no_target_count == 1
+            else None
         )
         # "no_frontier" kept as a telemetry wire contract; rename is a migration.
-        self.telemetry.write(
+        self.events.emit(
             "no_frontier",
+            summary,
             reason="filtered",
             tick=self.no_target_count,
             patience=self.NO_TARGET_PATIENCE,
@@ -535,15 +552,16 @@ class ExplorerManagerNode(Node):
             # Blocked, not done (done comes via EXPLORED_DONE). Clear the blacklist
             # once in case the growing map reopened stale entries; then give up.
             if not self.blacklist_cleared_once:
-                self.get_logger().info(
+                self.events.emit(
+                    "blacklist_cleared",
                     "Blocked: targets exist but all filtered — "
-                    "clearing blacklist once and retrying."
+                    "clearing blacklist once and retrying.",
+                    cleared=len(self.blacklist),
                 )
                 self.blacklist.clear()
                 self.blacklist_cleared_once = True
                 self.no_target_count = 0
                 return
-            self.get_logger().info("No-target patience exhausted — exploration done.")
             self.dump_exhaustion(robot_xy)
             self.session_outcome = ExploreArea.Result.NO_TARGETS_BLOCKED
             self.stop_exploring("DONE")
@@ -580,10 +598,22 @@ class ExplorerManagerNode(Node):
         self.clear_active_goal()
 
     def write_goal_result(
-        self, xy: XY | None, robot_xy: XY | None, status: str, elapsed: float
+        self,
+        xy: XY | None,
+        robot_xy: XY | None,
+        status: str,
+        elapsed: float,
+        consequence: str = "",
     ):
-        self.telemetry.write(
+        """Emit goal_result; anything but "reached" logs at WARN with consequence."""
+        is_reached = status == "reached"
+        summary = f"Goal #{self.goal_count} {status.upper()} after {elapsed}s" + (
+            "." if is_reached else f" — {consequence}."
+        )
+        self.events.emit(
             "goal_result",
+            summary,
+            level="info" if is_reached else "warning",
             goal_num=self.goal_count,
             goal_xy=rounded(xy),
             status=status,
@@ -594,7 +624,10 @@ class ExplorerManagerNode(Node):
 
     def send_nav_goal(self, xy: XY):
         if not self.nav_client.server_is_ready():
-            self.get_logger().warning("NavigateToPose server not ready — will retry.")
+            self.get_logger().warning(
+                "NavigateToPose server not ready — will retry.",
+                throttle_duration_sec=10.0,
+            )
             return
         goal = NavigateToPose.Goal()
         goal.pose = PoseStamped()
@@ -613,15 +646,13 @@ class ExplorerManagerNode(Node):
         self.best_dist_to_goal = goal_dist if goal_dist >= 0.0 else None
         self.last_progress_xy = robot_xy
         self.last_progress_time = time.monotonic()
-        self.get_logger().info(
-            f"Goal #{self.goal_count}: ({xy[0]:.2f},{xy[1]:.2f})"
-            f" dist={goal_dist:.2f}m blacklisted={len(self.blacklist)}"
-        )
         # telemetry_extra rides along so per-goal algorithm state (e.g.
         # novelty_score) is visible on the goals themselves, not only on
         # no_frontier ticks.
-        self.telemetry.write(
+        self.events.emit(
             "goal_sent",
+            f"Goal #{self.goal_count}: ({xy[0]:.2f},{xy[1]:.2f})"
+            f" dist={goal_dist:.2f}m blacklisted={len(self.blacklist)}",
             goal_num=self.goal_count,
             goal_xy=rounded(xy),
             dist_m=round(goal_dist, 3),
@@ -667,10 +698,6 @@ class ExplorerManagerNode(Node):
             self.goals_reached += 1
             self.stuck_streak = 0
             self.stuck_streak_xy = None
-            self.get_logger().info(
-                f"Goal #{self.goal_count} REACHED"
-                f" ({xy[0]:.2f},{xy[1]:.2f}) in {elapsed}s."
-            )
             self.write_goal_result(xy, robot_xy, "reached", elapsed)
             return
         self.goals_failed += 1
@@ -678,7 +705,10 @@ class ExplorerManagerNode(Node):
         is_start_occupied = self.report_goal_failure(
             result, xy, robot_xy, status_name, elapsed
         )
-        self.write_goal_result(xy, robot_xy, status_name, elapsed)
+        consequence = (
+            "start occupied, not blacklisting" if is_start_occupied else "blacklisting"
+        )
+        self.write_goal_result(xy, robot_xy, status_name, elapsed, consequence)
         if not is_start_occupied:
             # Blacklist failures only: blacklisting reached goals killed live
             # frontier cells around each success and ended sessions early.
@@ -691,19 +721,12 @@ class ExplorerManagerNode(Node):
     def report_goal_failure(
         self, result, xy: XY, robot_xy: XY | None, status_name: str, elapsed: float
     ) -> bool:
-        """Log a failed goal and dump diagnostics; return whether Nav2 reported
+        """Dump diagnostics for a failed goal; return whether Nav2 reported
         START_OCCUPIED (the robot's start cell, not the goal, is the problem)."""
         is_aborted = result.status == GoalStatus.STATUS_ABORTED
         is_start_occupied = (
             is_aborted
             and result.result.error_code == ComputePathToPose.Result.START_OCCUPIED
-        )
-        consequence = (
-            "start occupied, not blacklisting" if is_start_occupied else "blacklisting"
-        )
-        self.get_logger().warning(
-            f"Goal #{self.goal_count} FAILED ({xy[0]:.2f},{xy[1]:.2f})"
-            f" status={status_name} after {elapsed}s — {consequence}."
         )
         if is_aborted:
             self.dump_failure_diagnostics(
@@ -725,10 +748,16 @@ class ExplorerManagerNode(Node):
         self.stop_tf()
         self.stop_grids()
         self.publish_status(new_state)
-        self.get_logger().info(f"Exploration stopped → {new_state}.")
-        self.telemetry.write(
+        self.write_session_end(new_state)
+
+    def write_session_end(self, reason: str):
+        outcome = OUTCOME_NAMES[self.session_outcome]
+        self.events.emit(
             "session_end",
-            reason=new_state,
+            f"Exploration ended: {outcome}, {self.goals_reached} of "
+            f"{self.goal_count} goals reached ({reason}).",
+            reason=reason,
+            outcome=outcome,
             goals_sent=self.goal_count,
             reached=self.goals_reached,
             failed=self.goals_failed,
@@ -862,13 +891,8 @@ def main():
         # stop_exploring owns session_end for normally-ended sessions; only an
         # interrupted active session needs the shutdown record here.
         if node.state == "EXPL":
-            node.telemetry.write(
-                "session_end",
-                reason="shutdown",
-                goals_sent=node.goal_count,
-                reached=node.goals_reached,
-                failed=node.goals_failed,
-            )
+            node.session_outcome = ExploreArea.Result.STOPPED
+            node.write_session_end("shutdown")
         node.telemetry.close()
         node.destroy_node()
         rclpy.try_shutdown()

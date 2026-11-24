@@ -1,6 +1,6 @@
 ---
-version: "1.1"
-generated: "2026-07-24"
+version: "1.2"
+generated: "2026-11-24"
 ---
 
 # The SLAM Manager — persisting the map at the right moment
@@ -154,6 +154,32 @@ flowchart TD
     F --> G["on_legacy_save_done<br/>warn-only on failure"]
 ```
 
+## Map events (F38)
+
+Each outcome that matters for persistence is now an **event**, emitted
+through the shared `EventEmitter` (`X09-explore_events.md`). It goes to a
+`slam-<date>-<map>.jsonl` telemetry file, one log line, and
+`/dome_nav/events`, where `event_announcer` speaks it.
+
+| Event | When | Level |
+|---|---|---|
+| `map_fresh` | no saved posegraph for this name | INFO |
+| `map_loaded` | deserialize succeeded | INFO |
+| `map_load_failed` | service missing or no result | ERROR |
+| `map_saved` | serialize succeeded | INFO |
+| `map_save_failed` | service missing or no result | ERROR |
+
+The two failure kinds go through `emit_load_failed` / `emit_save_failed`,
+which carry a `reason`. `map_name` is the persist path's basename.
+
+The events publisher is a **plain publisher, not a lifecycle one**: the final
+save runs inside `on_shutdown`, where a lifecycle publisher would already be
+inactive. After SIGTERM the context may be gone too; `EventPublisher` then
+skips the publish, and the row still reaches telemetry and the log.
+
+Startup chatter ("Configured", "Map received", legacy PNG export) dropped to
+DEBUG.
+
 ## The unusual `main`
 
 Because this is a lifecycle node driven without an external lifecycle manager,
@@ -176,6 +202,7 @@ def main():
             node.trigger_shutdown()
         except Exception as e:
             node.get_logger().warning(f"trigger_shutdown failed on exit: {e}")
+        node.telemetry.close()
         node.destroy_node()
         rclpy.try_shutdown()
 ```

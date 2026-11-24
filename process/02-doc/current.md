@@ -6,38 +6,39 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Pick up here (2026-11-23)
+### Pick up here (2026-11-23, late) — start with the wifi test
 
-**Placement + launch units landed (code, tests, docs) — needs a robot + VM run.**
+**Two problems found on the robot tonight; fix/measure these before the next
+exploration run.**
 
-- **Spec rewritten** for all of dome_nav (`spec.md`): stays on Kilted; node
-  placement (robot only / remote only / either) is architecture; modes are
-  named `slam` / `explore` / `nav` (letters A/E/B retired);
-  middleware-agnostic.
-- **F36 launch units** (here) + **dome2 F10 per-entry launch args**: dome_nav
-  nodes are units `slam`, `nav2`, `explorer` (`dome_nav/launch_units.py`);
-  `robot.launch.py --unit` and a new `remote.launch.py`. dome2's launchers
-  offer every unit that *can* run on their side; a mode is an `--options`
-  set. `nav2` is robot-only while it includes the safety stop.
-- **`--mode` is gone** — `bl dome_nav robot.launch.py --unit slam` (the
-  default) replaces `--mode slam`.
-- Tests: dome_nav 261 pass (4 known live-stack `test_map_validation`);
-  dome2 150 pass, 9 skipped. All four launch files parse with `--help`.
+1. **I18 — maps are not saved on shutdown.** Every run keeps only the
+   first-map save (seconds after launch); `n2302`'s 56 m² exploration is
+   lost. slam_manager logs `Unable to start transition 7 from current state
+   (12, 'shuttingdown')`. Likely the same SIGTERM/context ordering as I15.
+   Reproduce on an isolated domain, then fix (save at session end, or before
+   the context goes) with a regression test.
+2. **I19 — the Pi went unreachable for minutes** (SSH + VS Code) during the
+   split runs. Not a crash/power/memory/wifi-carrier problem; wifi packet
+   rate quadrupled to ~4,400 pkt/s and CPU load hit 9–19. **First thing
+   tomorrow: the wifi test** — exact commands in
+   `process/05-issues/open/I19-*.md`: with `d sl n p` (robot) + `e` (VM) up,
+   run `sar -n DEV 1 | grep wlan0` on the robot and `ros2 topic bw` on the
+   three grids, `/tf`, `/scan`; then compare with the explorer on the robot
+   (`d sl n e`).
 
-**First robot + VM run (2026-11-23, `n2301`):** placement passed (dome2
-TF10.6). Exploration failed: a phantom cell under the robot made every plan
-`START_OCCUPIED` (I17), and the explorer blacklisted 25 frontiers (I14).
-**I14 and I15 are fixed** (committed with this checkpoint).
+**Tonight's runs:** `n2302` explored (3 goals reached, ~56 m²), then wedged
+on an obstacle below the lidar plane → F37 written, deferred. The I14 wedge
+stop worked (3 start-occupied failures → `NO_TARGETS_BLOCKED`). Later
+relaunches `n2303`–`n2305` were short.
 
-**Do next (TF36.5 re-run):** on the VM `git pull` + `colcon build
---packages-select dome_nav` (the explorer runs there). Relaunch robot
-`--options "d sl n"` and VM `--options "e"`, **teleop the robot ~0.5 m**,
-then send the `ExploreArea` goal. Cross-machine CLI checks need
-`ros2 node list --no-daemon --spin-time 10` (default spin is too short).
+**Also open from today:** `frontiers_remaining` feedback is always 0 (no
+algorithm implements the `frontier_count` hook); goals keep returning to the
+same hard frontier area; fixed 25 s goal timeout; stale "To resume: /intent"
+advice in the failure dump. Not yet filed.
 
-**Watch out: `uv` is not installed here** — ruff-on-edit is silently off;
-run `ruff` by hand and use `python3 -m pytest` (dome2:
-`/usr/bin/python3 -m pytest`).
+**Watch out:** `uv` is not installed here — run `ruff` by hand, use
+`python3 -m pytest` (dome2: `/usr/bin/python3 -m pytest`). Cross-machine
+CLI checks need `ros2 node list --no-daemon --spin-time 10`.
 
 ### Decisions pending
 
@@ -83,9 +84,14 @@ run `ruff` by hand and use `python3 -m pytest` (dome2:
 - **F15** novelty scoring — code done; T05 live verify pending.
 - **F36** launch units — code done; robot + VM run pending; TF36.3 blocked on
   I13.
+- **F38** spoken events, quiet logs, telemetry convention — TF38.0–.8 done
+  2026-11-24 (314 pass). **TF38.9 live verify next:** `dome_voice_msgs` on the
+  VM, re-source, `speech_output` + `--unit announcer` on the robot.
 
 ### Deferred (`process/03-features/deferred/`)
 
+- **F37** low obstacles from OAK-D depth (written 2026-11-23, TF37 exists) —
+  the lidar can't see below ~0.1 m; caused the `n2302` wedge.
 - F26 survey-algorithms paper (TF26 exists), F28 reason-tagged exclusion,
   F29 BackUp escape (start-wedge cure), F30 path-distance ranking, F32
   candidate-source abstraction.
@@ -106,6 +112,8 @@ run `ruff` by hand and use `python3 -m pytest` (dome2:
   copy is out of step too. See `process/05-issues/open/I13-*.md`.
 - **I16** the `.pgm`/`.yaml` map export fails (`map_saver_cli`: "Failed to
   spin map subscription"); only the posegraph is saved.
+- **I18** map not saved on shutdown — only the first-map save survives.
+- **I19** Pi unreachable for minutes during split runs; wifi test planned.
 - **I17** a phantom obstacle under a stopped robot never clears (global
   costmap is static-only). **Decision needed:** obstacle layer back, or keep
   the teleop-nudge workaround.

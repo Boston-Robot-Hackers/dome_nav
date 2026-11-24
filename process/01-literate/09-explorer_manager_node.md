@@ -1,6 +1,6 @@
 ---
-version: "2.1"
-generated: "2026-11-23"
+version: "2.2"
+generated: "2026-11-24"
 ---
 
 # The Exploration Session Manager — `explorer_manager_node.py`
@@ -92,7 +92,7 @@ def abort_at_shutdown(self, goal_handle):
     try:
         goal_handle.abort()
     except RCLError:
-        self.get_logger().info(
+        self.get_logger().debug(
             "ExploreArea goal aborted at shutdown; status not broadcast."
         )
 ```
@@ -342,15 +342,41 @@ sequenceDiagram
     end
 ```
 
-## Telemetry and diagnostics
+## Events, telemetry and diagnostics
 
-Throughout, the node writes JSONL telemetry (`TelemetryWriter`, see
-`X05-explore_telemetry.md`) at every meaningful event — session start/end, goal
-sent/result, no-frontier ticks, wedged — and merges the algorithm's opaque
-`telemetry_extra()` so per-goal strategy state (e.g. novelty score) lands on the
-goals themselves. On an aborted goal it dumps rich failure diagnostics including
-costmap costs and the algorithm's own `failure_report`. The `call_hook` helper is
-the uniform way it invokes any optional algorithm hook:
+Every meaningful moment goes through **one call**, `self.events.emit(...)`
+(`EventEmitter`, see `X09-explore_events.md`). Each call writes the telemetry
+row, and when it carries a **summary** it also logs that line once and
+publishes the row on `/dome_nav/events` for `event_announcer` to speak.
+
+| Event | Important? | Level |
+|---|---|---|
+| `session_start`, `goal_sent`, reached `goal_result` | always | INFO |
+| failed/stuck/timeout `goal_result` | always | WARN |
+| `wedged` | always | ERROR |
+| `no_frontier` (filtered) | **first tick of a streak only** | INFO |
+| `no_frontier` (`no_map`, `no_tf`) | never — telemetry only | — |
+| `blacklist_cleared`, `session_end` | always | INFO |
+
+A few consequences worth knowing:
+
+- **INFO means "event".** No other INFO call is left in the package; a test
+  (`test_info_logging_only_through_the_emitter`) keeps it that way. Chatty
+  lines moved to DEBUG, and per-tick warnings (`TF unavailable`, `server not
+  ready`) use `throttle_duration_sec=10.0`.
+- **One line per goal result.** The failure consequence ("blacklisting", "start
+  occupied, not blacklisting") is folded into the `goal_result` summary by
+  `write_goal_result`, rather than logged separately.
+- **`session_end` carries `outcome`.** `write_session_end` maps
+  `session_outcome` to its name via `OUTCOME_NAMES`. Cancel now sets `STOPPED`
+  *before* stopping; it used to record the default `EXPLORED_DONE`.
+
+The algorithm's opaque `telemetry_extra()` still rides on `goal_sent` and
+`no_frontier`, so per-goal strategy state (e.g. novelty score) lands on the
+goals themselves. On an aborted goal the node still dumps rich failure
+diagnostics at WARN, including costmap costs and the algorithm's own
+`failure_report`. The `call_hook` helper is the uniform way it invokes any
+optional algorithm hook:
 
 ```python
 def call_hook(self, hook, *args, default=None):
@@ -379,6 +405,10 @@ def call_hook(self, hook, *args, default=None):
   telemetry/status keys even though the concept generalized to "no target." The
   comments flag these as pending renames — a migration worth scheduling so the
   wire vocabulary matches the code.
+- **Telemetry file is named at construction.** The file takes the launch-time
+  `map_name`; an `ExploreArea` goal naming a different map still writes into
+  it. Opening the file per session would make one file per map, at the cost of
+  more files.
 - **Watchdog thresholds are constants tuned to Nav2's defaults.** If Nav2's
   `progress_checker` is reconfigured, `STUCK_T_S`/`GOAL_TIMEOUT_S` silently fall
   out of their intended ordering. Deriving them from the Nav2 params (or at least

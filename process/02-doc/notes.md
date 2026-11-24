@@ -63,6 +63,8 @@ bl dome_nav robot_nav.launch.py                                  # nav: AMCL (un
 
 # One unit on its own:
 bl dome_nav robot.launch.py --unit nav2
+bl dome_nav robot.launch.py --unit nav2 --log_level info   # full Nav2 output (default warn, F38)
+bl dome_nav robot.launch.py --unit announcer               # speak /dome_nav/events (needs dome_voice speech_output)
 
 # Sim — single command:
 bl dome_nav sim_nav_full.launch.py --map_name <name> --world_name multi_room
@@ -88,12 +90,27 @@ Exploration is the `ExploreArea` action (`dome_nav_msgs`) served at
 ros2 action send_goal --feedback /explore_area dome_nav_msgs/action/ExploreArea "{map_name: ''}"
 # Ctrl-C cancels the goal = "explore stop" (outcome STOPPED)
 ros2 topic echo /explore/status
-tail -f ~/.dome/telemetry/e*.json       # e<mapname><dd-mmm>.json (F17)
+tail -f ~/.dome/telemetry/explore-*.jsonl   # see Telemetry convention (F38)
+ros2 topic echo /dome_nav/events           # same rows, live
 ```
 
 Empty `map_name` means the running session's map. Result `outcome`:
 `EXPLORED_DONE`, `STOPPED`, `NO_TARGETS_BLOCKED`. `/explore/markers`:
 frontiers yellow, blacklist red, goal cyan.
+
+## Telemetry convention (F38, all DOME packages)
+
+Every telemetry writer under `~/.dome/telemetry/` follows one shape:
+
+- **File name:** `<source>-<YYYY-MM-DD>[-<map>][-N].jsonl`, e.g.
+  `explore-2026-11-24-n2402.jsonl`. `-N` (2, 3, ...) only on collision.
+- **Format:** JSON lines, one object per line.
+- **Required fields:** `source` (writer, e.g. `explore`, `slam`, `battery`),
+  `event`, `stamp` (ISO-8601 local wall time), `ts` (monotonic seconds).
+  Event-specific fields follow.
+
+dome_nav's writer migrated in F38. `dome_control` (`telemetryDDMMYY.csv`) and
+`dome_telemetry` (`MM-DD-telemetry`) have chores in their own repos.
 
 ## Collision monitor probe commands (F29 investigation, deferred)
 
@@ -261,6 +278,15 @@ full deserialization; no QoS throttles by time. Cut it only by not subscribing
   used for a circular robot. It fires on every configure regardless of the
   costmap; our global inflation (0.2 m > `robot_radius` 0.17 m) is fine.
   Verified against the `kilted` branch source, 2026-11-23.
+
+## Hazard: obstacles below the lidar plane are invisible
+
+The 2D lidar sees one slice at ~0.105 m. Anything lower (a book, a low step,
+a toy) is missing from `/map` and both costmaps, so Nav2 plans straight into
+it and the robot wedges. Live 2026-11-23 (`n2302`): wedged at `(-5.6, 3.7)`;
+the explorer's wedge stop (I14) ended the session as `NO_TARGETS_BLOCKED`.
+The fix is a depth source for the local costmap — F37 (deferred). Until then,
+clear low obstacles from the area before exploring.
 
 ## Known risks
 
