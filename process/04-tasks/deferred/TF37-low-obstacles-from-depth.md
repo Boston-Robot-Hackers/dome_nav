@@ -1,0 +1,79 @@
+# TF37 Low obstacles from OAK-D depth, for Feature F37
+
+**Date Created:** 2026-11-23
+
+Task file name must be `TFNN-<slug>.md` where `NN` matches the feature number.
+
+Each step is numbered `TFNN.N`, matching this file's own `TFNN` (e.g. `TF03.0`,
+`TF03.1`, ...), starting at `.0`.
+
+For each task step, add a test when feasible. If not feasible, note why.
+
+**Deferred 2026-11-23** by the user: written, not started.
+
+## TF37.0 — Survey the depth stream on the robot
+
+**Status**: not done
+
+**Description**: With `--options "d vi"` running, record:
+
+- `/oak/depth` rate, encoding and resolution; whether depth is aligned to RGB.
+- Which `CameraInfo` matches the depth image (`/oak/camera_info` or another).
+- The depth image's `frame_id` and its TF to `base_link`.
+- Pi CPU with vision alone, as the baseline.
+
+Record findings in `process/02-doc/notes.md`.
+
+**Test**: manual — needs the robot and the OAK-D.
+
+## TF37.1 — Depth → point cloud
+
+**Status**: not done
+
+**Description**: Start `depth_image_proc` `point_cloud_xyz` (outside package)
+from a dome_nav launch unit, remapped to the depth topic and camera info
+found in TF37.0. Downsample to keep CPU in check.
+
+**Test**: a launch-unit test with the fake `BetterLaunch` (as
+`test_launch_units.py`): the unit starts the converter with the expected
+remaps. Manual: `ros2 topic hz` on the cloud.
+
+## TF37.2 — Cloud as a local-costmap observation source
+
+**Status**: not done
+
+**Description**: Add the cloud to the local costmap's `voxel_layer`
+`observation_sources` in `nav2_params_explore_real.yaml` (and the other real
+configs as they're migrated in I13), marking and clearing, with
+`min_obstacle_height` set above the floor.
+
+**Test**: manual — a low obstacle is marked and clears when removed.
+Config-only; no Python to unit-test.
+
+## TF37.3 — Optional `collision_monitor` source
+
+**Status**: not done
+
+**Description**: Decide with the user whether the cloud also feeds
+`collision_monitor`. If yes, add it as a `pointcloud` source with matching
+height limits.
+
+**Test**: manual — the robot slows/stops before a low obstacle.
+
+## TF37.4 — Test-writing pass
+
+**Status**: not done
+
+**Description**: Make sure the launch-unit changes are covered and the suite
+passes with `python3 -m pytest test/`.
+
+**Test**: the suite itself.
+
+## TF37.5 — Verify on the robot
+
+**Status**: not done
+
+**Description**: Run the F37 demo: a low obstacle in the path, the robot
+plans around it. Record CPU before and after.
+
+**Test**: manual only — launching moves the robot.

@@ -99,7 +99,8 @@ followed, with the drivers up.
   - `Failed to publish log message to rosout`
 
   `slam_manager` tries a lifecycle transition while the launch is shutting it
-  down. That is a separate, harmless problem.
+  down. That is a separate problem — **not harmless**: the shutdown map save
+  doesn't happen (I18, 2026-11-23).
 - **Four starts can't show a fix.** The failure rate before was about 1 in
   10.
 
