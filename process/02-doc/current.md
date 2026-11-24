@@ -24,9 +24,16 @@ facts (architecture, params, launch, commands) → `notes.md`.
 - Tests: dome_nav 261 pass (4 known live-stack `test_map_validation`);
   dome2 150 pass, 9 skipped. All four launch files parse with `--help`.
 
-**Do next:** robot `bl dome2 robot.launch.py --options "d sl n" --map_name
-<name>`, VM `bl dome2 remote.launch.py --options "e" --map_name <name>`, send
-an `ExploreArea` goal, check `ros2 node list` on both (TF36.5 / TF10.6).
+**First robot + VM run (2026-11-23, `n2301`):** placement passed (dome2
+TF10.6). Exploration failed: a phantom cell under the robot made every plan
+`START_OCCUPIED` (I17), and the explorer blacklisted 25 frontiers (I14).
+**I14 and I15 are fixed** (committed with this checkpoint).
+
+**Do next (TF36.5 re-run):** on the VM `git pull` + `colcon build
+--packages-select dome_nav` (the explorer runs there). Relaunch robot
+`--options "d sl n"` and VM `--options "e"`, **teleop the robot ~0.5 m**,
+then send the `ExploreArea` goal. Cross-machine CLI checks need
+`ros2 node list --no-daemon --spin-time 10` (default spin is too short).
 
 **Watch out: `uv` is not installed here** — ruff-on-edit is silently off;
 run `ruff` by hand and use `python3 -m pytest` (dome2:
@@ -41,7 +48,9 @@ run `ruff` by hand and use `python3 -m pytest` (dome2:
 
 ### Next
 
-0. **TF36.5 / TF10.6** — the robot + VM run above, then retire
+0. **Re-run TF36.5 on the robot** (TF10.6 passed 2026-11-23: units placed
+   and talking across machines). First run failed on a phantom start
+   obstacle (I17): nudge the robot before sending the goal. Then retire
    `robot_explore.launch.py` (list deletions for approval first).
 1. **I13** — migrate the real Nav2 params to Kilted
    (`nav2_params_real.yaml`, `nav2_params_localization_real.yaml`,
@@ -95,3 +104,12 @@ run `ruff` by hand and use `python3 -m pytest` (dome2:
 
 - **I13** real-robot Nav2 params not migrated to Kilted; the SLAM params
   copy is out of step too. See `process/05-issues/open/I13-*.md`.
+- **I16** the `.pgm`/`.yaml` map export fails (`map_saver_cli`: "Failed to
+  spin map subscription"); only the posegraph is saved.
+- **I17** a phantom obstacle under a stopped robot never clears (global
+  costmap is static-only). **Decision needed:** obstacle layer back, or keep
+  the teleop-nudge workaround.
+
+Fixed 2026-11-23, live re-run pending: **I14** (START_OCCUPIED blacklisted
+every goal; wedge reported EXPLORED_DONE) and **I15** (traceback on stop
+during a session) — both in `closed/`.

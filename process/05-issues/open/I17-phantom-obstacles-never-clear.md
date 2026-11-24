@@ -1,0 +1,39 @@
+# I17 A phantom obstacle under a stopped robot never clears
+
+## Symptom
+
+Live run 2026-11-23 (map `n2301`). After one move the robot stopped at
+`(0.32, -0.53)`. `/map` held a single occupied cell (100) at `(0.29, -0.57)`,
+7 cm from the robot centre, inside its 0.17 m footprint. The global costmap
+inflated it, the start cell became lethal (99), and every plan failed with
+`START_OCCUPIED` (I14).
+
+## What was checked
+
+- **No real obstacle:** `/scan` had no return closer than 0.625 m. The scan
+  filters (`laser_filter.yaml`, `box_laser_filter.yaml`) don't cut by range,
+  so that minimum is real.
+- **Not a resumed map:** `n2301.posegraph` was first written 15 s after
+  launch.
+- **Why it persists:** slam_toolbox only adds a scan after the robot moves
+  0.5 m or turns 0.5 rad (`minimum_travel_*`), so a stopped robot never
+  updates `/map`. The global costmap in `nav2_params_explore_real.yaml` is
+  `static_layer` + `inflation_layer` only — its `obstacle_layer` was dropped
+  (Pi CPU), so nothing raytraces the cell clear from live scans.
+
+## Theory and options
+
+Where the phantom came from is unknown: a stray return, a foot near the
+robot as it started, or scan-matching drift during its first move.
+
+Options, a decision for the user:
+
+1. **Put an obstacle layer (with clearing) back into the global costmap.**
+   Live scans would clear phantoms. Costs CPU on the robot, where Nav2 runs
+   while it includes the safety stop (F36).
+2. **Operator workaround** (current): teleop the robot ~0.5 m or turn it
+   > 30° so slam_toolbox adds a scan, then resend the goal.
+3. **An escape recovery** that backs out of an occupied start — F29,
+   deferred.
+
+Related: I13 (Kilted params rework) touches the same configs.

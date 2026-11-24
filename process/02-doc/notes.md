@@ -250,6 +250,18 @@ Rule of thumb from C1/C2/C4: an ACTIVE ROS node's standing subscription always p
 full deserialization; no QoS throttles by time. Cut it only by not subscribing
 (lazy/on-demand `wait_for_message`) or dropping the node from the launch.
 
+## Harmless log noise
+
+- **`planner_server`: "Inflation layer either not found or inflation is not
+  set sufficiently for optimized non-circular collision checking..."** — a
+  false alarm with `SmacPlanner2D` on Kilted (Nav2 1.4.2). `SmacPlanner2D::configure`
+  passes a hard-coded collision cost of `0.0` to
+  `GridCollisionChecker::setFootprint`, which logs this whenever the cost is
+  `<= 0`, before it checks the circular-footprint flag. The value is never
+  used for a circular robot. It fires on every configure regardless of the
+  costmap; our global inflation (0.2 m > `robot_radius` 0.17 m) is fine.
+  Verified against the `kilted` branch source, 2026-11-23.
+
 ## Known risks
 
 - First traversal of any new area has no loop closure — deduplication in WorldTracker

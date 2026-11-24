@@ -1,6 +1,6 @@
 ---
-version: "2.0"
-generated: "2026-07-31"
+version: "2.1"
+generated: "2026-11-23"
 ---
 
 # The Exploration Session Manager — `explorer_manager_node.py`
@@ -72,6 +72,29 @@ def execute_explore(self, goal_handle):
             return ExploreArea.Result(outcome=self.session_outcome)
         goal_handle.publish_feedback(self.explore_feedback())
         time.sleep(0.5)
+    self.abort_at_shutdown(goal_handle)     # rclpy.ok() went false
+    return ExploreArea.Result(outcome=self.session_outcome)
+```
+
+**Shutdown is the awkward exit** (I15). On SIGTERM or Ctrl-C, rclpy's signal
+handler shuts the context down *before* this loop notices. A plain
+`goal_handle.abort()` then fails: its status broadcast needs the dead context
+and raises `RCLError`, which printed a traceback on every stop mid-session.
+
+Simply not aborting doesn't help — rclpy aborts any goal left active itself,
+and hits the same error. The way out is an ordering detail inside rclpy:
+`_update_state` marks the goal terminal *before* broadcasting. So
+`abort_at_shutdown` calls `abort()` and catches only `RCLError`; the goal is
+already aborted locally, rclpy has nothing left to do, and the stop is clean.
+
+```python
+def abort_at_shutdown(self, goal_handle):
+    try:
+        goal_handle.abort()
+    except RCLError:
+        self.get_logger().info(
+            "ExploreArea goal aborted at shutdown; status not broadcast."
+        )
 ```
 
 Session *start* is factored into `start_session(map_name)` — reset counters,
@@ -213,8 +236,10 @@ if self.no_target_count >= self.NO_TARGET_PATIENCE:
 ```
 
 **Wedge detection.** If the robot suffers `WEDGED_STUCK_LIMIT` (3) consecutive
-"stuck" failures *from the same pose*, no amount of goal reselection will help —
-the robot physically cannot move — so it stops cleanly rather than thrashing:
+failures *from the same pose*, no amount of goal reselection will help — the
+robot physically cannot move — so it stops cleanly rather than thrashing. Two
+kinds of failure feed the streak: a goal abandoned for no progress, and a plan
+that Nav2 rejects with `START_OCCUPIED` (see the goal lifecycle below).
 
 ```python
 def note_stuck(self, robot_xy):
@@ -222,9 +247,16 @@ def note_stuck(self, robot_xy):
                  and dist(robot_xy, self.stuck_streak_xy) <= self.STUCK_MOVE_EPS)
     self.stuck_streak = self.stuck_streak + 1 if same_pose else 1
     self.stuck_streak_xy = robot_xy
-    if self.stuck_streak >= self.WEDGED_STUCK_LIMIT:
-        self.stop_exploring("idle")
+    if self.stuck_streak < self.WEDGED_STUCK_LIMIT:
+        return
+    ...
+    self.session_outcome = ExploreArea.Result.NO_TARGETS_BLOCKED
+    self.stop_exploring("IDLE")
 ```
+
+Setting `session_outcome` matters: until I14 a wedge left the default
+`EXPLORED_DONE`, so a robot that couldn't move told dome_mission the space was
+fully explored. "Blocked" is the closest truthful outcome the action offers.
 
 **Genuine exhaustion.** `EXPLORED_DONE` from the algorithm — no frontiers remain.
 
@@ -268,9 +300,25 @@ def on_goal_result(self, future, xy):
     ...
 ```
 
-The success/failure branching also encodes a hard-won lesson: **only failures are
-blacklisted, never reached goals.** Blacklisting a reached goal killed the live
-frontier cells around each success and ended sessions early.
+The success/failure branching also encodes two hard-won lessons:
+
+- **Only failures are blacklisted, never reached goals.** Blacklisting a reached
+  goal killed the live frontier cells around each success and ended sessions
+  early.
+- **Not every failure is the goal's fault** (I14). When Nav2 aborts with
+  `ComputePathToPose.Result.START_OCCUPIED` (205), the robot's *own* cell is
+  lethal in the global costmap; any goal would fail. Blacklisting the goal
+  there burned 25 good frontiers in 25 s on a live run. Such a failure feeds
+  the wedge streak instead:
+
+```python
+is_start_occupied = self.report_goal_failure(result, xy, robot_xy, status_name, elapsed)
+self.write_goal_result(xy, robot_xy, status_name, elapsed)
+if not is_start_occupied:
+    self.blacklist.add(xy)
+elif robot_xy is not None:
+    self.note_stuck(robot_xy)
+```
 
 ```mermaid
 sequenceDiagram
@@ -286,7 +334,9 @@ sequenceDiagram
         Nav2-->>N: on_goal_result
         alt SUCCEEDED
             N->>N: reached++, reset stuck streak
-        else aborted/canceled
+        else START_OCCUPIED
+            N->>N: failed++, wedge streak, diagnostics
+        else other aborted/canceled
             N->>N: failed++, blacklist, diagnostics
         end
     end
@@ -310,11 +360,13 @@ def call_hook(self, hook, *args, default=None):
 
 ## Observations and possible improvements
 
-- **Two overlapping "stop" vocabularies.** `stop_exploring("idle")` (wedged, or
-  stop intent) vs `stop_exploring("done")` (exhausted, patience). A wedged robot
-  ending in `idle` rather than `done` is a subtle choice; a reader has to trace
-  every caller to learn the convention. Naming the reason explicitly in telemetry
-  helps, but the state names alone under-describe it.
+- **Two overlapping "stop" vocabularies.** `stop_exploring("IDLE")` (wedged, or
+  cancel) vs `stop_exploring("DONE")` (exhausted, patience). A wedged robot
+  ending in `IDLE` rather than `DONE` is a subtle choice; `session_outcome` now
+  carries the truthful result, but the state names alone under-describe it.
+- **No `WEDGED` outcome on the wire.** `NO_TARGETS_BLOCKED` covers both "every
+  frontier is unreachable" and "the robot can't move". dome_mission can't tell
+  them apart; a dedicated outcome would change the `dome_nav_msgs` interface.
 - **On-demand fetch blocks the executor briefly.** `fetch_grid` waits up to 1s;
   three fetches per goal-picking tick can stall other callbacks for a beat. A
   short-lived subscription primed just before picking, torn down after, would

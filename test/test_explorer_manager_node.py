@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # test_explorer_manager_node.py — unit tests for ExplorerManagerNode
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-23
 # Updated: 2026-11-23
 # Open Source Under MIT license
@@ -17,7 +17,10 @@ import pytest
 import rclpy
 import rclpy.task
 from action_msgs.msg import GoalStatus
+from dome_nav_msgs.action import ExploreArea
+from nav2_msgs.action import ComputePathToPose
 from nav_msgs.msg import OccupancyGrid
+from rclpy.action.server import RCLError
 from rclpy.executors import MultiThreadedExecutor
 
 from dome_nav.explore_context import ExploreParams, GoalDecision
@@ -786,6 +789,8 @@ def test_wedge_same_pose_stucks_stop_session(node):
         make_stuck(node, (5.0 + i, 0.0), (1.0, 1.0))
     assert node.state == "IDLE"
     assert node.stuck_streak == node.WEDGED_STUCK_LIMIT
+    # Regression (I14): a wedge used to leave the default EXPLORED_DONE outcome.
+    assert node.session_outcome == ExploreArea.Result.NO_TARGETS_BLOCKED
 
 
 def test_wedge_streak_resets_when_pose_changes(node):
@@ -884,6 +889,75 @@ def test_on_goal_result_failure_still_blacklisted(node):
     node.on_goal_result(goal_result_future(GoalStatus.STATUS_CANCELED), xy=(1.0, 2.0))
     assert node.goals_failed == 1
     assert (1.0, 2.0) in node.blacklist
+
+
+# --- I14: START_OCCUPIED blames the robot's pose, not the goal ---
+
+
+def aborted_result_future(error_code: int) -> MagicMock:
+    future = goal_result_future(GoalStatus.STATUS_ABORTED)
+    future.result.return_value.result.error_code = error_code
+    future.result.return_value.result.error_msg = "planner failed"
+    return future
+
+
+def fail_active_goal(node, goal_xy, robot_xy, error_code):
+    node.state = "EXPL"
+    node.has_active_goal = True
+    node.current_goal_xy = goal_xy
+    node.goal_start_time = time.monotonic()
+    node.latest_global_costmap = None
+    node.latest_local_costmap = None
+    node.robot_xy_in_map = lambda: robot_xy
+    node.on_goal_result(aborted_result_future(error_code), xy=goal_xy)
+
+
+START_OCCUPIED = ComputePathToPose.Result.START_OCCUPIED
+
+
+def test_start_occupied_does_not_blacklist_the_goal(node):
+    # Regression (I14, live 2026-11-23): a phantom cell under the robot made every
+    # plan fail with START_OCCUPIED, and the explorer blacklisted 25 good
+    # frontiers in 25 s.
+    fail_active_goal(node, (2.0, 2.0), (0.32, -0.53), START_OCCUPIED)
+    assert (2.0, 2.0) not in node.blacklist
+    assert node.goals_failed == 1
+    assert node.state == "EXPL"
+
+
+def test_repeated_start_occupied_stops_as_blocked(node):
+    for i in range(node.WEDGED_STUCK_LIMIT):
+        fail_active_goal(node, (2.0 + i, 2.0), (0.32, -0.53), START_OCCUPIED)
+    assert node.state == "IDLE"
+    assert node.blacklist == set()
+    assert node.session_outcome == ExploreArea.Result.NO_TARGETS_BLOCKED
+
+
+def test_other_planner_failures_still_blacklist(node):
+    no_path = ComputePathToPose.Result.NO_VALID_PATH
+    fail_active_goal(node, (2.0, 2.0), (0.32, -0.53), no_path)
+    assert (2.0, 2.0) in node.blacklist
+    assert node.stuck_streak == 0
+
+
+# --- I15: aborting the ExploreArea goal after shutdown must not raise ---
+
+
+def test_execute_explore_survives_abort_after_shutdown(node):
+    # Regression (I15, live 2026-11-23): on SIGTERM the context shuts down first,
+    # so abort()'s status broadcast raised RCLError and printed a traceback.
+    goal_handle = MagicMock()
+    goal_handle.request.map_name = ""
+    goal_handle.is_cancel_requested = False
+    goal_handle.abort.side_effect = RCLError("feedback publisher is invalid")
+    with (
+        patch("dome_nav.explorer_manager_node.rclpy.ok", return_value=False),
+        patch.object(node, "start_session"),
+    ):
+        result = node.execute_explore(goal_handle)
+    goal_handle.abort.assert_called_once()
+    assert result.outcome == node.session_outcome
+    assert node.active_goal_handle is None
 
 
 # --- I01 (dome_mission issue tracker): explore_tick's on-demand grid fetch

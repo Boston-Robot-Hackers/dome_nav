@@ -83,7 +83,12 @@ full suite passes with `python3 -m pytest test/` (the 4 live-stack
 
 ## TF36.5 — Verify, then retire the old files
 
-**Status**: not done — after dome2 TF10.4
+**Status**: not done — first attempt 2026-11-23 failed
+
+**Attempt 1 (2026-11-23, `n2301`):** placement worked (dome2 TF10.6). The
+robot made one move, then every goal failed with `START_OCCUPIED` on a
+phantom cell under it (I17), and the explorer blacklisted 25 frontiers (I14,
+now fixed). Re-run after nudging the robot.
 
 **Description**: Run the F36 demo by hand (explorer on the VM). Once
 `explore` through units is demonstrated, delete `robot_explore.launch.py`

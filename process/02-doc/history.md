@@ -23,6 +23,13 @@ are the source of truth; this is a narrative supplement.
   `{"unit": ...}`. A better_launch spike confirmed double includes and
   per-include precedence. Pre-existing ruff findings in
   `robot_explore.launch.py` fixed.
+- **First robot + VM run** (`n2301`): placement worked (dome2 TF10.6);
+  exploration stuck on a phantom start obstacle. Fixed **I14** (START_OCCUPIED
+  no longer blacklists goals; it feeds the wedge stop, which now reports
+  `NO_TARGETS_BLOCKED`) and **I15** (clean stop mid-session via
+  `abort_at_shutdown`). Filed **I16** (map export fails) and **I17** (phantom
+  obstacles never clear). Noted the Smac "inflation layer" error as a
+  harmless false alarm in `notes.md`.
 
 ## 2026-11-12 to 2026-11-19 — Kilted follow-ups and dome2 F05 launch cleanup
 
