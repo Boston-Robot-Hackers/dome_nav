@@ -4,6 +4,15 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-11-27 — exploration and sensor brainstorm
+
+- Wrote `design-skeleton-exploration.md`: depth-first exploration along a
+  skeleton graph of the free space (cold start, islands, offline probe plan),
+  plus other brainstorm ideas in its §11.
+- Wrote `design-ultrasonic-sensing.md`, **parked**: sonar only pays off if
+  glass-caused frontiers show up in stage A data. If ever built, it goes on a
+  separate microcontroller; the Waveshare ESP32 base board is left alone.
+
 ## 2026-11-27 — exploration design review and proposal
 
 - Reviewed the room and camera designs (`design-exploration-review.md`):

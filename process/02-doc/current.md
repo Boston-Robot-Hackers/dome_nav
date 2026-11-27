@@ -8,14 +8,19 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ### Pick up here (2026-11-27) — decide the exploration proposal
 
-**Exploration redesign proposal written:**
-`process/02-doc/design-exploration-proposal.md`. It follows the review
-(`design-exploration-review.md`) of the room and camera designs. Main
-hypothesis, unverified: min-max normalisation lets the clearance term beat
-distance in large maps, causing P1. Stages: A measure and replay, B path
-distance + metre cost + sealed-pocket filter, C interface, D parking and final
-sweep. Rooms and the camera judge are dropped. **Next:** the user answers its
-§9 decisions; then file F40 (stage A) first. No features filed yet.
+**Brainstorm this session, two design notes, nothing filed:**
+
+- `process/02-doc/design-skeleton-exploration.md` — explore depth-first along
+  a skeleton graph of the free space. Next step, if pursued: an offline probe
+  on saved maps (§10). Its §12 has open questions.
+- `process/02-doc/design-ultrasonic-sensing.md` — **parked** until stage A
+  shows glass-caused frontiers.
+
+**Still next:** the user answers §9 of
+`process/02-doc/design-exploration-proposal.md` (staged plan: A measure and
+replay, B scorer fixes, C interface, D parking). Then file F40 (stage A)
+first. Its main hypothesis, still unverified: min-max normalisation lets
+clearance beat distance in large maps, causing P1.
 
 **Still first on the VM or dome2: run the F39 ROS tests.** Pull,
 `colcon build --packages-select dome_nav`, `/usr/bin/python3 -m pytest test/`
