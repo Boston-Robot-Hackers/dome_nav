@@ -4,6 +4,15 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-11-26 — F39 code (unverified), camera exploration design
+
+- **F39 code:** the algorithm and its contract import without ROS. New
+  `ros_params.py` and `costmap_diagnostics.py`; `marker_spec` returns plain
+  points; `frontier_count` implemented, so `frontiers_remaining` is no longer
+  hard-wired to 0. 174 tests pass on the Mac; ROS-side tests not run.
+- Changed Python files reformatted with `ruff format`.
+- Wrote two design proposals: room-by-room and camera-advised exploration.
+
 ## 2026-11-26 — literate docs audit (exploration)
 
 - Checked `04`, `06`, `07`, `08`, `09` against the code. `09` had the most

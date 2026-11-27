@@ -1,5 +1,5 @@
 ---
-version: "1.2"
+version: "1.3"
 generated: "2026-11-26"
 ---
 
@@ -20,7 +20,7 @@ so we cover both here: the algorithm, and the parameter plumbing that feeds it.
 The class holds a `FrontierParams` (its tuning) and some *latest-tick* state used
 only by the optional viz/diagnostic hooks — `latest_clusters`, `latest_diag`,
 `latest_novelty`. None of that state is protocol surface; the node never touches
-it directly. It exists so that `render_markers` and `telemetry_extra` can report
+it directly. It exists so that `marker_spec` and `telemetry_extra` can report
 on the decision `next_goal` just made.
 
 ```python
@@ -116,13 +116,15 @@ def select_target(
 
 ## The optional hooks
 
-The remaining methods are the opaque hooks the node calls *if present* (via
-`getattr`). Each delegates to a formatting or marker-building helper and returns
-something the node treats as a black box:
+The remaining methods are the hooks the node calls *if present* (via
+`getattr`). All return plain data:
 
 ```python
-def render_markers(self, rc: RenderContext) -> MarkerArray:        # -> RViz
-    return build_explore_markers(...)
+def marker_spec(self, rc: RenderContext) -> MarkerSpec:            # points
+    ...
+
+def frontier_count(self, rc: RenderContext) -> int:                # feedback
+    return len(self.usable_clusters())   # clusters >= min_frontier_size
 
 def exhaustion_report(self, rc: RenderContext) -> str:             # why ended
     tuning = merge_tuning(rc.params, self.frontier_params)
@@ -218,28 +220,17 @@ class FrontierParams:
 
 ### Declaring the params
 
-`declare_frontier_params` keeps every frontier name in one place and is driven by
-`dataclasses.fields()` (F34 T01) — it delegates to the generic
-`declare_dataclass_params`, so adding a field to `FrontierParams` auto-declares,
-auto-reads, and auto-merges with no edits here:
+The class sets `tuning_cls = FrontierParams`. The node declares those fields
+and returns them through `apply_params`:
 
 ```python
-def declare_frontier_params(node) -> FrontierParams:
-    return declare_dataclass_params(node, FrontierParams)
+def apply_params(self, params: FrontierParams):
+    self.frontier_params = params
 ```
 
-The node calls it once at startup via the protocol's `declare_params` hook. The
-full machinery — type discipline, metadata descriptors, the `fields()` loop, and
-the two-field shared overlay in `merge_tuning` — is documented in
-[07-frontier_params.md](07-frontier_params.md); this module just consumes the
-merged `FrontierTuning`.
+See [07-frontier_params.md](07-frontier_params.md) for the declaration loop.
 
 ## Observations and possible improvements
-
-- **No `frontier_count` hook.** The node's `ExploreArea` feedback asks the
-  algorithm for `frontier_count` via `getattr`; `FrontierAlgorithm` does not
-  implement it, so `frontiers_remaining` is always 0. `self.latest_clusters`
-  already holds the number.
 
 - **The deprecated `prefer_farthest` / `novelty_top_n` wires are gone**
   (2026-07-30) — the field, the `merge_tuning` mapping shim, and the

@@ -1,0 +1,110 @@
+# TF39 Tasks for Feature F39 — ROS-free exploration algorithm interface
+
+**Date Created:** 2026-11-26
+
+Task file name must be `TFNN-<slug>.md` where `NN` matches the feature number.
+
+Each step is numbered `TFNN.N`, starting at `.0`. Tests that need ROS run on
+the VM or dome2 (`/usr/bin/python3 -m pytest`); this Mac has no ROS, which is
+the point of the feature.
+
+## TF39.0 — Guard test, written first
+
+**Status**: done
+
+**Description**: Add `test/test_ros_free_modules.py`. For each pure module
+(`explore_context`, `frontier_explorer`, `frontier_params`, `frontier_algorithm`,
+`hello_world_algorithm`, `explore_diagnostics`) import it in a subprocess whose
+`sys.modules` blocks `rclpy` and every `*_msgs` / `builtin_interfaces` /
+`rcl_interfaces` package. It fails today for all six; it is the acceptance test
+for TF39.1–.4.
+
+**Test**: this is the test.
+
+## TF39.1 — Split the ROS param machinery
+
+**Status**: done
+
+**Description**: Create `ros_params.py` holding `ros_descriptor_for` and
+`declare_dataclass_params`. `tuning_field` stays in `explore_context.py`.
+Replace the protocol's `declare_params(node)` with a `tuning_cls` attribute and
+`apply_params(params)`; the node declares and applies. Update `frontier_params`
+(drop `declare_frontier_params`), `FrontierAlgorithm`, `HelloWorldAlgorithm`.
+
+**Test**: existing `test_frontier_params.py` / `test_algorithm_registry.py`
+round-trip tests updated to the new entry points; `declare_dataclass_params`
+tests move to a ROS-side test file.
+
+## TF39.2 — Plain-data viz hook and RenderContext without ROS Time
+
+**Status**: done
+
+**Description**: Remove `RenderContext.now`. Replace `render_markers(rc) ->
+MarkerArray` with a pure hook returning a small dataclass of world points
+(frontier cells, blacklist, goal, exploring flag). Keep `explore_markers.py` as
+the node-side adapter that builds the `MarkerArray` and stamps it. Remove the
+`visualization_msgs` import from `frontier_algorithm.py`.
+
+**Test**: the algorithm hook test asserts the returned points on a small grid
+(no ROS); a node-side test asserts the adapter's marker counts and namespaces
+for the same input.
+
+## TF39.3 — Split `explore_diagnostics.py`
+
+**Status**: done
+
+**Description**: Keep the plain-data formatters (`cluster_centroid`,
+`format_frontier_exhaustion`, its helpers, `format_cluster_summary`) in
+`explore_diagnostics.py`. Move `costmap_cell_cost`, `costmap_radius_costs`,
+`format_failure_diagnostics`, `failure_costmap_lines` and the lethal-cost
+constants that need `OccupancyGrid` to `costmap_diagnostics.py`. Fix imports in
+the node and `tools/algo_demo.py`.
+
+**Test**: `test_explore_diagnostics.py` splits along the same line; the pure half
+runs without ROS.
+
+## TF39.4 — `frontier_count` in the protocol and the frontier algorithm
+
+**Status**: done
+
+**Description**: Add `frontier_count(rc) -> int` to the protocol docstring and to
+`FrontierAlgorithm` (count of clusters passing the size filter, from
+`latest_clusters`). The node's feedback already calls it.
+
+**Test**: unit test on a fixed grid for the count; node test that feedback
+`frontiers_remaining` is non-zero for an algorithm with clusters and 0 for
+`HelloWorldAlgorithm`.
+
+## TF39.5 — Update the node, tools and spec
+
+**Status**: code done 2026-11-26; node tests written but not run (need ROS: VM or dome2)
+
+**Description**: Wire the node to the new declaration path and marker adapter;
+update `tools/algo_demo.py` imports; correct the spec's *Testability* section so
+it lists exactly the modules the guard test covers.
+
+**Test**: `test_explorer_manager_node.py` updated and passing on the VM.
+
+## TF39.6 — Write the remaining tests
+
+**Status**: partly done 2026-11-26; ROS-side tests (`test_ros_params.py`, `test_costmap_diagnostics.py`, node tests) not yet run.
+Committed 2026-11-26 **unverified** on ROS: Mac run was 174 passed, 9 files not
+loadable without ROS
+
+**Description**: Dedicated test-writing task: review coverage across TF39.0–.5,
+add edge cases (empty clusters, unknown algorithm name still falls back, an
+algorithm with no optional hooks runs a full tick, a `tuning_cls`-less
+algorithm declares nothing), and confirm the guard test fails when a ROS import
+is deliberately added.
+
+**Test**: the suite itself.
+
+## TF39.7 — Verify on the VM and in sim
+
+**Status**: not done
+
+**Description**: Full `python3 -m pytest test/` on the VM; one sim exploration
+run checking RViz markers and `frontiers_remaining`. Then ruff on changed files
+and close the feature.
+
+**Test**: manual live run; record the command and observed result here.

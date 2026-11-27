@@ -1,6 +1,6 @@
 ---
-version: "1.0"
-generated: "2026-07-24"
+version: "1.1"
+generated: "2026-11-26"
 ---
 
 # Appendix — `explore_markers.py`
@@ -9,22 +9,35 @@ This module builds the RViz `MarkerArray` that visualizes an exploration session
 the yellow frontier points, the red blacklisted goals, and the cyan sphere at the
 current goal. It is an appendix because it is pure presentation — no decisions,
 no algorithm, just translating session state into `visualization_msgs` geometry.
-`FrontierAlgorithm.render_markers` calls it; the node publishes the result
-verbatim on `/explore/markers`.
+It is the **ROS side** of the `marker_spec` hook: the algorithm returns points,
+the node turns them into messages on `/explore/markers`.
+
+## The visualization adapter
+
+```mermaid
+flowchart LR
+    A["algorithm.marker_spec(rc)"] --> S["MarkerSpec<br/>(world points)"]
+    S --> M["build_explore_markers(now, spec)"]
+    M --> F["frontiers (yellow points)"]
+    M --> B["blacklist (red points)"]
+    M --> G["goal (cyan sphere)"]
+    F & B & G --> R["/explore/markers"]
+```
 
 ## Three markers, one array
 
-`build_explore_markers` assembles exactly three markers, each in its own
-namespace so RViz can toggle them independently:
+The node calls `build_explore_markers` with its own timestamp and the
+algorithm's plain-data `MarkerSpec`. Each marker has its own namespace so RViz
+can toggle them independently.
 
 ```python
-def build_explore_markers(now, is_exploring, clusters, min_frontier_size,
-                          map_info, blacklist, goal_xy) -> MarkerArray:
+def build_explore_markers(now: Time, spec: MarkerSpec) -> MarkerArray:
     markers = MarkerArray()
-    markers.markers.append(build_frontier_marker(now, is_exploring, clusters,
-                                                 min_frontier_size, map_info))
-    markers.markers.append(build_blacklist_marker(now, blacklist))
-    markers.markers.append(build_goal_marker(now, is_exploring, goal_xy))
+    markers.markers.append(
+        build_frontier_marker(now, spec.is_exploring, spec.frontier_points)
+    )
+    markers.markers.append(build_blacklist_marker(now, spec.blacklist_points))
+    markers.markers.append(build_goal_marker(now, spec.is_exploring, spec.goal_xy))
     return markers
 ```
 
@@ -66,18 +79,8 @@ def build_goal_marker(now, is_exploring, goal_xy) -> Marker:
     return marker
 ```
 
-The frontier marker also re-applies the `min_frontier_size` filter when drawing,
-so RViz shows only the clusters the algorithm would actually consider — the
-visualization matches the decision, not the raw detection.
-
-```mermaid
-flowchart LR
-    S["session state<br/>(clusters, blacklist, goal_xy)"] --> M["build_explore_markers"]
-    M --> F["frontiers (yellow points)"]
-    M --> B["blacklist (red points)"]
-    M --> G["goal (cyan sphere)"]
-    F & B & G --> R["/explore/markers → RViz"]
-```
+The `min_frontier_size` filter is applied **by the algorithm** before the
+points arrive, so the adapter draws exactly what it is given.
 
 ## Observations and possible improvements
 

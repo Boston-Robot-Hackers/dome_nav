@@ -23,8 +23,8 @@
   no `/intent` — that's dome_mission's.
 - **F23 decoupling:** node knows nothing about frontiers. Protocol =
   `next_goal(ctx) -> GoalDecision` (`NEW_GOAL/NO_TARGETS_BLOCKED/EXPLORED_DONE`);
-  viz/diag/telemetry are optional opaque hooks via `getattr`. Frontier params
-  self-declared by the algorithm (`frontier_params.FrontierParams`).
+  viz/diag/telemetry are optional hooks via `getattr`. The algorithm side is
+  ROS-free (F39): it names a `tuning_cls`, and the node declares those params.
 - **No YAML patching.** `config/` holds standalone commented copies of upstream
   defaults; launch files load them verbatim. Derived configs mark deltas with
   `# UPSTREAM <val>: why`.
@@ -37,8 +37,8 @@
 
 ## Key params (real default / sim override)
 
-Frontier params owned + self-declared by `FrontierAlgorithm`; node declares only
-the shared set.
+Frontier params are owned by `FrontierAlgorithm` (`tuning_cls`) and declared by
+the node, alongside the shared set.
 
 - `min_frontier_dist`: 0.5 / **0.9** m; `max_frontier_dist`: 0.0 / **15.0** m
 - `min_frontier_size`: 15 default / **5** sim / 10 real (launch)

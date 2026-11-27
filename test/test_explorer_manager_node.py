@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_explorer_manager_node.py — unit tests for ExplorerManagerNode
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-11-23
-# Updated: 2026-11-24
+# Updated: 2026-11-26
 # Open Source Under MIT license
 
 import json
@@ -23,13 +23,13 @@ from nav_msgs.msg import OccupancyGrid
 from rclpy.action.server import RCLError
 from rclpy.executors import MultiThreadedExecutor
 
-from dome_nav.explore_context import ExploreParams, GoalDecision
+from dome_nav.explore_context import ExploreParams, GoalDecision, MarkerSpec
 from dome_nav.frontier_algorithm import FrontierAlgorithm
 from dome_nav.frontier_params import FrontierParams
 
 
 class MockAlgorithm:
-    # Minimal stub: implements next_goal + declare_params only. It exposes NO
+    # Minimal stub: implements next_goal only (no tuning_cls, so no params declared). It exposes NO
     # clusters, no diag, and none of the optional render/diagnostics hooks —
     # proving the node no longer requires latest_clusters/latest_diag or any
     # visualization surface (F23 T02). frontier_params is None: it needs only the
@@ -39,9 +39,6 @@ class MockAlgorithm:
     def __init__(self, decision=None):
         # Default: a benign block so no-op ticks debounce without crashing.
         self.decision = decision if decision is not None else GoalDecision.blocked()
-
-    def declare_params(self, node):
-        pass
 
     def next_goal(self, ctx):
         return self.decision
@@ -326,7 +323,7 @@ def test_protocol_no_longer_requires_cluster_state():
 
 
 def test_publish_markers_no_hook_does_not_publish(node):
-    # Stub has no render_markers hook -> nothing published, no error.
+    # Stub has no marker_spec hook -> nothing published, no error.
     node.marker_pub.publish = MagicMock()
     node.publish_markers()
     node.marker_pub.publish.assert_not_called()
@@ -394,17 +391,37 @@ def test_publish_event_skipped_after_shutdown(node):
     node.events_pub.publisher.publish.assert_not_called()
 
 
-def test_marker_hook_payload_published_verbatim(node):
-    # When an algorithm supplies render_markers, the node publishes its opaque
-    # payload without inspecting it.
+def test_marker_spec_hook_published_as_marker_array(node):
+    # The node adapts the algorithm's plain-data MarkerSpec into RViz markers.
     from unittest.mock import MagicMock as MM
 
-    sentinel = object()
     node.algorithm = MockAlgorithm()
-    node.algorithm.render_markers = MM(return_value=sentinel)
+    node.algorithm.marker_spec = MM(
+        return_value=MarkerSpec(
+            is_exploring=True,
+            frontier_points=[(1.0, 2.0), (1.5, 2.0)],
+            blacklist_points=[(3.0, 4.0)],
+            goal_xy=(5.0, 6.0),
+        )
+    )
     node.marker_pub.publish = MM()
     node.publish_markers()
-    node.marker_pub.publish.assert_called_once_with(sentinel)
+    (published,) = node.marker_pub.publish.call_args.args
+    by_ns = {m.ns: m for m in published.markers}
+    assert len(by_ns["frontiers"].points) == 2
+    assert len(by_ns["blacklist"].points) == 1
+    assert by_ns["goal"].pose.position.x == 5.0
+
+
+def test_feedback_frontiers_remaining_comes_from_frontier_count_hook(node):
+    node.algorithm = MockAlgorithm()
+    node.algorithm.frontier_count = MagicMock(return_value=4)
+    assert node.explore_feedback().frontiers_remaining == 4
+
+
+def test_feedback_frontiers_remaining_zero_without_hook(node):
+    node.algorithm = MockAlgorithm()
+    assert node.explore_feedback().frontiers_remaining == 0
 
 
 # --- check_goal_timeout ---
@@ -626,7 +643,7 @@ def test_shared_only_plugin_ticks_without_frontier_params(node):
     node.robot_xy_in_map = MagicMock(return_value=(0.0, 0.0))
     node.send_nav_goal = MagicMock()
     node.algorithm = MockAlgorithm(GoalDecision.new_goal((1.0, 2.0)))
-    node.publish_markers()  # no render_markers hook -> must not raise
+    node.publish_markers()  # no marker_spec hook -> must not raise
     node.find_and_send_goal()
     node.send_nav_goal.assert_called_once()
 
@@ -682,9 +699,6 @@ class SequenceAlgorithm:
 
     def __init__(self, decisions):
         self.decisions = list(decisions)
-
-    def declare_params(self, node):
-        pass
 
     def next_goal(self, ctx):
         return self.decisions.pop(0) if self.decisions else GoalDecision.blocked()

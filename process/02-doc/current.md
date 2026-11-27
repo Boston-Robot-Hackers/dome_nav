@@ -6,35 +6,39 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Pick up here (2026-11-26) — still start with the wifi test
+### Pick up here (2026-11-26) — run the ROS tests for F39
 
-**Session 2026-11-26 was docs only** (no robot): the exploration literate docs
-(04, 06, 08, 09) were checked against the code and corrected; one stale
-`CellCtx` comment fixed. Nothing else changed since 2026-11-23.
+**F39 (ROS-free algorithm interface) was committed unverified.** On the Mac 174
+tests pass and ruff is clean, but 9 test files can't load without ROS, among
+them the F39 node, `ros_params` and costmap tests, which **have never run**.
 
-**Still first: I19, the wifi test.** Pi unreachable for minutes during split
-runs; wifi packet rate ~4,400 pkt/s, CPU load 9–19. With `d sl n p` (robot) +
-`e` (VM) up, run `sar -n DEV 1 | grep wlan0` on the robot and `ros2 topic bw`
-on the three grids, `/tf`, `/scan`; then compare with the explorer on the robot
-(`d sl n e`). Commands: `process/05-issues/open/I19-*.md`.
+On the VM or dome2: pull, `colcon build --packages-select dome_nav`, then
+`/usr/bin/python3 -m pytest test/`. Then TF39.7 (sim run: markers and
+`frontiers_remaining`) and close F39.
 
-**Then I18** (no robot needed): maps are not saved on shutdown; only the
-first-map save survives. slam_manager logs `Unable to start transition 7 from
-current state (12, 'shuttingdown')`; likely the same SIGTERM/context ordering as
-I15. Reproduce on an isolated domain, fix with a regression test.
+**Camera exploration design** is a proposal only:
+`process/02-doc/design-camera-exploration.md`, to be critiqued by another model.
+It builds on `design-room-exploration.md`. No feature filed.
 
-**Found this session, not yet filed:**
-- `frontiers_remaining` feedback is always 0: the node calls a `frontier_count`
-  hook that no algorithm implements, and the protocol docstring omits it.
-- Goals keep returning to the same hard frontier area; fixed 25 s goal timeout;
-  stale "To resume: /intent" advice in the failure dump.
-- No staleness check on the cached `/map` and costmaps (standing subscriptions).
+**Then I19, the wifi test** (robot + VM): `sar -n DEV 1 | grep wlan0` on the
+robot and `ros2 topic bw` on the grids, `/tf`, `/scan` with `d sl n p` + `e`;
+compare with `d sl n e`. Commands: `process/05-issues/open/I19-*.md`.
 
-**Watch out:** this Mac has no ROS, so `python3 -m pytest test/` fails at
-collection (12 files need `rclpy`; 45 other tests pass). Run the full suite on
-the VM or dome2 (`/usr/bin/python3 -m pytest`). `uv` is not installed — run
-`ruff` by hand. Cross-machine CLI checks need `ros2 node list --no-daemon
---spin-time 10`.
+**Then I18** (no robot needed): maps are not saved on shutdown. slam_manager
+logs `Unable to start transition 7 from current state (12, 'shuttingdown')`;
+likely the same SIGTERM ordering as I15. Reproduce on an isolated domain.
+
+**Found, not yet filed:**
+- The 25 s goal timeout is fixed whatever the distance, so far goals can time
+  out and be blacklisted (from the code; not confirmed in logs).
+- Goals keep returning to the same hard frontier area; the failure dump still
+  advises resuming through `/intent`.
+- No staleness check on the cached `/map` and costmaps.
+
+**Watch out:** Mac runs of `python3 -m pytest test/` need
+`--continue-on-collection-errors`. `uv` and `ruff` are now on this Mac's PATH
+(CLAUDE.md still says `uv` is not installed). Cross-machine CLI checks need
+`ros2 node list --no-daemon --spin-time 10`.
 
 ### Decisions pending
 
@@ -78,6 +82,7 @@ the VM or dome2 (`/usr/bin/python3 -m pytest`). `uv` is not installed — run
 - **F10** exploration — only live verify T06/T07 is open. It is parked behind
   the start-wedge, whose cure F29 is deferred.
 - **F15** novelty scoring — code done; T05 live verify pending.
+- **F39** ROS-free algorithm interface — code done; TF39.5–.7 open (above).
 - **F36** launch units — code done; robot + VM run pending; TF36.3 blocked on
   I13.
 - **F38** spoken events, quiet logs, telemetry convention — TF38.0–.8 done
@@ -87,7 +92,8 @@ the VM or dome2 (`/usr/bin/python3 -m pytest`). `uv` is not installed — run
 ### Deferred (`process/03-features/deferred/`)
 
 - **F37** low obstacles from OAK-D depth (written 2026-11-23, TF37 exists) —
-  the lidar can't see below ~0.1 m; caused the `n2302` wedge.
+  the lidar can't see below ~0.1 m; caused the `n2302` wedge. Worth reviving;
+  it covers the local costmap only.
 - F26 survey-algorithms paper (TF26 exists), F28 reason-tagged exclusion,
   F29 BackUp escape (start-wedge cure), F30 path-distance ranking, F32
   candidate-source abstraction.

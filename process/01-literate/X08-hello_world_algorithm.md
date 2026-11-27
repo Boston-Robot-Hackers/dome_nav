@@ -1,6 +1,6 @@
 ---
-version: "1.0"
-generated: "2026-07-24"
+version: "1.1"
+generated: "2026-11-26"
 ---
 
 # Appendix — `hello_world_algorithm.py`
@@ -18,16 +18,20 @@ is intentionally useless as a real strategy but perfect as a reference: it shows
 the protocol's shape with nothing else in the way.
 
 ```python
+@dataclass
+class HelloParams:
+    preferred_goal_distance: float = tuning_field(1.0, "...", ...)
+
+
 class HelloWorldAlgorithm:
-    """Emits ONE goal a step ahead of the robot (map +x), then done. Ignores the map."""
+    tuning_cls = HelloParams
 
     def __init__(self):
         self.emitted = False
-        self.step_distance_m = 1.0
+        self.step_distance_m = HelloParams().preferred_goal_distance
 
-    def declare_params(self, node):
-        node.declare_parameter("preferred_goal_distance", self.step_distance_m)
-        self.step_distance_m = node.get_parameter("preferred_goal_distance").value
+    def apply_params(self, params: HelloParams):
+        self.step_distance_m = params.preferred_goal_distance
 
     def next_goal(self, ctx: ExplorationContext) -> GoalDecision:
         if self.emitted:
@@ -43,15 +47,12 @@ Reading it against the protocol in `04-explore_context.md` makes three things
 concrete:
 
 - **Only `next_goal` is required.** The optional viz/diagnostic hooks
-  (`render_markers`, `telemetry_extra`, and friends) are simply *absent*. The node
+  (`marker_spec`, `telemetry_extra`, and friends) are simply *absent*. The node
   calls them via `getattr` and falls back to a default when they are missing, so
   omitting them costs nothing — no stubs, no `NotImplementedError`.
-- **`declare_params` declares one knob of its own.** Since F34 T03 moved
-  `preferred_goal_distance` out of the shared `ExploreParams`, HelloWorld — a
-  second reader — declares its own same-named step param (default `1.0`) rather
-  than borrowing the node's. Contrast with `FrontierAlgorithm`, whose
-  `declare_params` registers a dozen ROS parameters; a truly tuning-free
-  algorithm could still leave the body `pass`.
+- **`tuning_cls` + `apply_params` give it one knob.** The node declares
+  `HelloParams` as ROS parameters and hands the values back. A tuning-free
+  algorithm omits both.
 - **`GoalDecision` is how you speak to the node.** One goal, then
   `GoalDecision.done()` — the same `done` the node interprets as "session
   complete." A minimal algorithm never needs `GoalDecision.blocked()`; that

@@ -1,5 +1,5 @@
 ---
-version: "2.3"
+version: "2.4"
 generated: "2026-11-26"
 ---
 
@@ -46,9 +46,8 @@ A session is one action goal. The goal's `map_name` names the SLAM map (empty
 keeps the current one); the result `outcome` mirrors the internal
 `GoalDecision` (`EXPLORED_DONE` / `STOPPED` / `NO_TARGETS_BLOCKED`); feedback
 carries `frontiers_remaining`, `explored_area_m2`, and the `current_goal`.
-`frontiers_remaining` is currently **always 0**: the node asks the algorithm's
-optional `frontier_count` hook for it, and `FrontierAlgorithm` does not
-implement that hook.
+`frontiers_remaining` comes from the algorithm's optional `frontier_count`
+hook, and is 0 for an algorithm without one.
 
 The subtlety is that exploration is *timer-driven*, not a blocking loop, yet an
 action `execute_callback` must block until the result is ready. The node
@@ -158,11 +157,15 @@ else:
     if chosen not in ALGORITHM_REGISTRY:
         chosen = DEFAULT_ALGORITHM      # warn + fall back
     self.algorithm = ALGORITHM_REGISTRY[chosen]()
-self.algorithm.declare_params(self)     # algorithm declares its own ROS params
+tuning_cls = getattr(self.algorithm, "tuning_cls", None)
+if tuning_cls is not None:      # node declares the algorithm's params
+    self.algorithm.apply_params(declare_dataclass_params(self, tuning_cls))
 ```
 
-The node declares only *shared* params; the algorithm declares its own via the
-protocol hook. That is how `min_frontier_size` gets to be settable from YAML
+The node declares the shared params, then the algorithm's `tuning_cls` fields.
+It never names an algorithm's field. Markers work the same way: the node turns
+the `marker_spec` hook's plain points into a stamped `MarkerArray`.
+ That is how `min_frontier_size` gets to be settable from YAML
 without the node ever naming it.
 
 ## The tick loop

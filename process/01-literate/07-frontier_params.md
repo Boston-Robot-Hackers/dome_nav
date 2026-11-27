@@ -1,6 +1,6 @@
 ---
-version: "1.1"
-generated: "2026-07-30"
+version: "1.2"
+generated: "2026-11-26"
 ---
 
 # Frontier Params — one dataclass as the single source of truth
@@ -8,9 +8,9 @@ generated: "2026-07-30"
 `frontier_params.py` owns the frontier algorithm's tuning knobs and the per-tick
 merge with the node's shared params. The *machinery* that moves any tuning
 dataclass across the ROS boundary — declaration on the node, descriptors,
-read-back with launch/yaml overrides applied — lives one level down in
-`explore_context.py` (`tuning_field`, `ros_descriptor_for`,
-`declare_dataclass_params`), because it is generic: the node's own shared
+read-back with launch/yaml overrides applied — lives in `ros_params.py`
+(`ros_descriptor_for`, `declare_dataclass_params`), while the field helper
+`tuning_field` stays ROS-free in `explore_context.py`. It is generic: the node's own shared
 `ExploreParams` and each algorithm's private params (here `FrontierParams`) are
 declared by exactly the same code. This module is the answer to a specific
 maintenance failure: before F34, each knob was hand-transcribed about four
@@ -159,10 +159,9 @@ the project's report-don't-guess rule.
 
 ## Declaration: fields in, parameters out
 
-At startup the algorithm calls `declare_frontier_params(node)`, which delegates
-to the generic `declare_dataclass_params()`; the node does the same for its own
-shared set with `declare_dataclass_params(self, ExploreParams)`. One function,
-both sides of the seam. Three things happen per field:
+At startup the node reads the algorithm's `tuning_cls`, calls
+`declare_dataclass_params(self, tuning_cls)` and passes the result to
+`apply_params`. It uses the same function for its own `ExploreParams`. Three things happen per field:
 
 ```python
 for field_def in fields(params_cls):
@@ -193,8 +192,8 @@ for field_def in fields(params_cls):
   what makes launch/yaml overrides land in the returned instance: the value
   that comes back from `get_parameter()` is the overridden one, and the
   dataclass is rebuilt from those values. The node itself never names a
-  frontier parameter — the algorithm declares into the node's namespace,
-  keeping the plugin self-contained.
+  frontier parameter — it only knows the dataclass the algorithm names, and
+  the algorithm never sees the node.
 
 ## Programmer's guide
 
@@ -211,7 +210,7 @@ lookahead_s: float = tuning_field(
 ```
 
 That is the whole change. The field is declared on the node at startup —
-by the algorithm for `FrontierParams`, by the node itself for `ExploreParams` —
+by the node, for both dataclasses —
 readable as a launch/yaml override by its field name, and covered by the
 existing round-trip and metadata tests, which iterate `fields()` and therefore
 see it automatically. Frontier knobs additionally flow into `FrontierTuning`

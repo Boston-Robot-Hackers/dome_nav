@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
 # explore_context.py — data types and protocol for pluggable exploration algorithms
 # Author: Pito Salas and Claude Code
+# Version: 1
+# Created: 2026-11-26
+# Updated: 2026-11-26
 # Open Source Under MIT license
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import Protocol
 
-from builtin_interfaces.msg import Time
-from rcl_interfaces.msg import FloatingPointRange, ParameterDescriptor
-
 
 def tuning_field(
-    default, desc: str, important: bool, dynamic: bool,
+    default,
+    desc: str,
+    important: bool,
+    dynamic: bool,
     min_value: float | None = None,
 ):
     """One tunable field: default value plus its ROS declaration metadata.
@@ -35,56 +38,10 @@ def tuning_field(
     return field(default=default, metadata=metadata)
 
 
-# ROS infers the parameter type from the default's Python type, so the allowed
-# field types are pinned deliberately rather than inferred from whatever lands
-# in the dataclass.
-DECLARABLE_TYPES = (bool, int, float)
-
-
-def ros_descriptor_for(field_def) -> ParameterDescriptor:
-    descriptor = ParameterDescriptor(
-        description=field_def.metadata["ros_description"],
-    )
-    if "ros_min" in field_def.metadata:
-        descriptor.floating_point_range = [
-            FloatingPointRange(
-                from_value=float(field_def.metadata["ros_min"]),
-                to_value=float("inf"),
-                step=0.0,
-            )
-        ]
-    return descriptor
-
-
-def declare_dataclass_params(node, params_cls):
-    """Declare every field of a tuning dataclass as a ROS param and read it back.
-
-    Each field must be a plain bool/int/float whose default matches its
-    annotation and must carry the tuning_field() metadata; violations raise
-    loudly at startup rather than declaring a mistyped param.
-    """
-    values = {}
-    for field_def in fields(params_cls):
-        is_declarable = (
-            field_def.type in DECLARABLE_TYPES
-            and isinstance(field_def.default, field_def.type)
-        )
-        if not is_declarable:
-            raise TypeError(
-                f"{params_cls.__name__}.{field_def.name}: only plain "
-                f"bool/int/float fields with matching defaults are "
-                f"declarable, got {field_def.type!r}"
-            )
-        node.declare_parameter(
-            field_def.name, field_def.default, ros_descriptor_for(field_def),
-        )
-        values[field_def.name] = node.get_parameter(field_def.name).value
-    return params_cls(**values)
-
-
 @dataclass
 class MapInfo:
     """Occupancy-grid geometry; lives in the shared contract module, not a strategy."""
+
     width: int
     height: int
     resolution: float
@@ -94,9 +51,10 @@ class MapInfo:
 
 class GoalOutcome(Enum):
     """Names why next_goal returned no goal, so the node needn't peek at internals."""
+
     NEW_GOAL = auto()
     NO_TARGETS_BLOCKED = auto()  # targets exist but all filtered/blacklisted
-    EXPLORED_DONE = auto()       # algorithm finished — end the session
+    EXPLORED_DONE = auto()  # algorithm finished — end the session
 
 
 @dataclass(frozen=True)
@@ -125,22 +83,29 @@ class ExploreParams:
     its own policy — radius gating (max_explore_radius) or blacklist reselection
     (blacklist_radius). Tuning only an algorithm's scorer reads lives in that
     algorithm (e.g. frontier_params.FrontierParams.preferred_goal_distance).
-    Declared on the node via declare_dataclass_params — adding a field here
-    auto-declares and auto-reads with no node edits.
+    Declared on the node via ros_params.declare_dataclass_params; adding a field
+    here auto-declares and auto-reads with no node edits.
     """
+
     max_explore_radius: float = tuning_field(
-        0.0, "Maximum exploration radius (m) from the start pose; 0 = unlimited",
-        important=True, dynamic=False)
+        0.0,
+        "Maximum exploration radius (m) from the start pose; 0 = unlimited",
+        important=True,
+        dynamic=False,
+    )
     blacklist_radius: float = tuning_field(
         0.5,
         "Radius (m) around a failed goal suppressed from reselection; "
         "must exceed goal_inset_m",
-        important=True, dynamic=False)
+        important=True,
+        dynamic=False,
+    )
 
 
 @dataclass
 class ExplorationContext:
     """Read-only view; the node passes the OccupancyGrid's array.array uncopied."""
+
     map_data: Sequence[int]
     map_info: MapInfo
     robot_xy: tuple[float, float]
@@ -153,9 +118,10 @@ class ExplorationContext:
 class RenderContext:
     """Session state handed to an algorithm's optional viz/diagnostic hooks.
 
-    The node treats whatever the hook returns as opaque.
+    The node reads only marker_spec's MarkerSpec and frontier_count's int; other
+    hook results pass through to logs and telemetry unread.
     """
-    now: Time
+
     is_exploring: bool
     map_info: MapInfo | None
     robot_xy: tuple[float, float] | None
@@ -165,22 +131,33 @@ class RenderContext:
     patience: int  # node's no-target debounce threshold, for report labels
 
 
+@dataclass
+class MarkerSpec:
+    """Plain-data picture of the exploration state for the node's viz adapter.
+
+    Points are world metres; the node turns this into RViz markers.
+    """
+
+    is_exploring: bool
+    frontier_points: list[tuple[float, float]]
+    blacklist_points: list[tuple[float, float]]
+    goal_xy: tuple[float, float] | None
+
+
 class ExplorationAlgorithm(Protocol):
-    """Pluggable exploration strategy contract.
+    """Pluggable exploration strategy contract; free of ROS imports.
 
     next_goal is the only required method. These optional hooks are called via
-    getattr and treated as opaque; a plugin omits any it doesn't need:
-        render_markers(rc) -> MarkerArray | None
+    getattr; a plugin omits any it doesn't need:
+        marker_spec(rc) -> MarkerSpec | None
+        frontier_count(rc) -> int   (feeds ExploreArea feedback)
         exhaustion_report(rc) -> str | None
         failure_report(rc) -> str | None
         telemetry_extra() -> dict
         session_params() -> dict
+    Tuning params are declared by the node, not the algorithm: an algorithm with
+    params sets a `tuning_cls` dataclass attribute (fields built with
+    tuning_field) and implements apply_params(params) to receive the values.
     """
+
     def next_goal(self, ctx: ExplorationContext) -> GoalDecision: ...
-
-    def declare_params(self, node) -> None:
-        """Optional: declare/read the algorithm's ROS params in the node namespace.
-
-        Must be node-declared to be yaml/launch-settable. No-op if the plugin has none.
-        """
-        ...

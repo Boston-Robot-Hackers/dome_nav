@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # explorer_manager_node.py — Nav2 exploration session manager, pluggable algorithm
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-23
-# Updated: 2026-11-24
+# Updated: 2026-11-26
 # Open Source Under MIT license
 
 import functools
@@ -39,17 +39,18 @@ from dome_nav.explore_context import (
     GoalOutcome,
     MapInfo,
     RenderContext,
-    declare_dataclass_params,
 )
-from dome_nav.explore_diagnostics import (
+from dome_nav.costmap_diagnostics import (
     LETHAL_THRESHOLD,
     costmap_cell_cost,
     format_failure_diagnostics,
 )
+from dome_nav.explore_markers import build_explore_markers
 from dome_nav.explore_events import EventEmitter, EventPublisher
 from dome_nav.explore_telemetry import TelemetryWriter
 from dome_nav.frontier_algorithm import FrontierAlgorithm
 from dome_nav.hello_world_algorithm import HelloWorldAlgorithm
+from dome_nav.ros_params import declare_dataclass_params
 
 XY = tuple[float, float]
 
@@ -154,7 +155,7 @@ class ExplorerManagerNode(Node):
         )
 
         # Shared params only; algorithm-specific tuning is declared by the
-        # algorithm itself (declare_params below). The shared set is declared
+        # algorithm (tuning_cls, declared below). The shared set is declared
         # and read back generically from the ExploreParams dataclass.
         self.declare_parameter("explore_algorithm", DEFAULT_ALGORITHM)
         self.declare_parameter("map_name", "unknown")
@@ -175,7 +176,9 @@ class ExplorerManagerNode(Node):
                 )
                 chosen = DEFAULT_ALGORITHM
             self.algorithm = ALGORITHM_REGISTRY[chosen]()
-        self.algorithm.declare_params(self)  # algorithm declares its own ROS params
+        tuning_cls = getattr(self.algorithm, "tuning_cls", None)
+        if tuning_cls is not None:  # node declares the algorithm's params for it
+            self.algorithm.apply_params(declare_dataclass_params(self, tuning_cls))
 
         self.latest_map: OccupancyGrid | None = None
         self.latest_map_info: MapInfo | None = None
@@ -212,7 +215,6 @@ class ExplorerManagerNode(Node):
 
     def render_context(self, robot_xy: XY | None = None) -> RenderContext:
         return RenderContext(
-            now=self.get_clock().now().to_msg(),
             is_exploring=self.state == "EXPL",
             map_info=self.latest_map_info,
             robot_xy=robot_xy if robot_xy is not None else self.robot_xy_in_map(),
@@ -845,10 +847,11 @@ class ExplorerManagerNode(Node):
             return None
 
     def publish_markers(self):
-        """Optional opaque hook: publish the algorithm's MarkerArray verbatim."""
-        markers = self.call_hook("render_markers", self.render_context())
-        if markers is not None:
-            self.marker_pub.publish(markers)
+        """Optional hook: turn the algorithm's MarkerSpec into RViz markers."""
+        spec = self.call_hook("marker_spec", self.render_context())
+        if spec is not None:
+            now = self.get_clock().now().to_msg()
+            self.marker_pub.publish(build_explore_markers(now, spec))
 
     def publish_status(self, status: str):
         robot_xy = self.robot_xy_in_map()

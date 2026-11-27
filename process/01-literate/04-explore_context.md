@@ -1,5 +1,5 @@
 ---
-version: "1.1"
+version: "1.2"
 generated: "2026-11-26"
 ---
 
@@ -10,10 +10,10 @@ design question: *how does the session manager talk to an exploration algorithm
 without knowing which algorithm it is?* `explore_context.py` is that answer. Its
 core is the **data types and the protocol** that define the seam between the node (`explorer_manager_node.py`) and
 any pluggable strategy (`frontier_algorithm.py`, `hello_world_algorithm.py`).
-The one piece of behavior it also hosts is the generic tuning-parameter
-machinery (`tuning_field`, `declare_dataclass_params`), covered in
-[07-frontier_params.md](07-frontier_params.md); it imports ROS message types
-(`Time`, `ParameterDescriptor`) for that and for `RenderContext`.
+The one helper it hosts is `tuning_field`, covered in
+[07-frontier_params.md](07-frontier_params.md). The module imports **nothing
+from ROS** (F39): a guard test imports it, and every other pure module, with
+ROS blocked. ROS-side param declaration lives in `ros_params.py`.
 
 Reading this file first is like reading an interface header: everything
 downstream makes sense once you know the shapes that cross the boundary. This is
@@ -22,7 +22,9 @@ exploration algorithm can be dropped in by satisfying one small protocol.
 
 ## The shapes that cross the boundary
 
-Five dataclasses (`MapInfo`, `GoalDecision`, `ExploreParams`, `ExplorationContext`, `RenderContext`) and one enum carry all the information. The organizing principle
+Six dataclasses (`MapInfo`, `GoalDecision`, `ExploreParams`,
+`ExplorationContext`, `RenderContext`, `MarkerSpec`) and one enum carry all the
+information. The organizing principle
 is **who owns what**: geometry and session state the node owns; tuning is split
 between shared (node-owned) and strategy-specific (algorithm-owned).
 
@@ -129,25 +131,22 @@ method (see `hello_world_algorithm.py`).
 ```python
 class ExplorationAlgorithm(Protocol):
     def next_goal(self, ctx: ExplorationContext) -> GoalDecision: ...
-
-    def declare_params(self, node) -> None:
-        """Optional: declare/read the algorithm's ROS params in the node namespace."""
-        ...
 ```
 
-The docstring enumerates the opaque hooks the node will *try* to call if present:
-`render_markers`, `exhaustion_report`, `failure_report`, `telemetry_extra`,
-`session_params`. The node also calls a sixth, `frontier_count(rc)`, to fill the
-`ExploreArea` feedback's `frontiers_remaining`; it is **not** listed in the
-protocol docstring and no algorithm implements it, so that field is always 0. "Opaque" means the node treats whatever comes back as a black
-box — it publishes the `MarkerArray`, logs the string, merges the dict — without
-understanding it. `RenderContext` is the read-only session snapshot handed to
-those viz/diagnostic hooks:
+The docstring lists the optional hooks the node calls if present:
+`marker_spec`, `frontier_count`, `exhaustion_report`, `failure_report`,
+`telemetry_extra`, `session_params`.
+
+**Params are declared for the algorithm, not by it.** An algorithm with tuning
+sets a `tuning_cls` dataclass attribute and implements `apply_params`. The node
+does the ROS declaration, so the algorithm never touches a node object.
+
+`RenderContext` is the read-only session snapshot handed to the
+viz/diagnostic hooks. It carries no timestamp; the node stamps its own messages.
 
 ```python
 @dataclass
 class RenderContext:
-    now: Time
     is_exploring: bool
     map_info: MapInfo | None
     robot_xy: tuple[float, float] | None
@@ -155,6 +154,18 @@ class RenderContext:
     goal_xy: tuple[float, float] | None
     params: ExploreParams
     patience: int  # node's no-target debounce threshold, for report labels
+```
+
+`MarkerSpec` is the visualization hook's answer: world points in metres, which
+the node's adapter turns into RViz markers.
+
+```python
+@dataclass
+class MarkerSpec:
+    is_exploring: bool
+    frontier_points: list[tuple[float, float]]
+    blacklist_points: list[tuple[float, float]]
+    goal_xy: tuple[float, float] | None
 ```
 
 ## Why this design pays off
@@ -172,7 +183,7 @@ behavior-free module.
   and one is nullable where the other is not, so the duplication is defensible —
   but a shared base or a note explaining the split would save a reader from
   wondering.
-- **Optional hooks are stringly-typed.** `getattr(algo, "render_markers", None)`
+- **Optional hooks are stringly-typed.** `getattr(algo, "marker_spec", None)`
   has no static guarantee the signature matches. A set of `Protocol`s (one per
   hook) or `runtime_checkable` checks would catch a mis-typed hook at load time
   rather than at first call.

@@ -316,9 +316,12 @@ unchanged either way.
 
 ## Testability
 
-- **Unit (no ROS):** pure modules — `frontier_explorer.py`,
-  `frontier_params.py`, `frontier_algorithm.py`, `explore_context.py`,
-  `explore_diagnostics.py`, `launch_units.py` — tested without rclpy. Launch
+- **Unit (no ROS):** pure modules — `explore_context.py`,
+  `frontier_explorer.py`, `frontier_params.py`, `frontier_algorithm.py`,
+  `hello_world_algorithm.py`, `explore_diagnostics.py`, `launch_units.py` —
+  tested without rclpy; `test_ros_free_modules.py` fails if a ROS import
+  creeps into the first six. ROS-side adapters (`ros_params.py`,
+  `costmap_diagnostics.py`, `explore_markers.py`) are tested where ROS exists. Launch
   files are tested with a stub better_launch (`test_launch_files.py`). Node tests mock ROS
   interfaces. Run with `python3 -m pytest test/`.
 - **Live-stack tests** (`test_map_validation.py`) need a running robot or sim
