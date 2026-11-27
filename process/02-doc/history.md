@@ -4,6 +4,14 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-11-27 — exploration design review and proposal
+
+- Reviewed the room and camera designs (`design-exploration-review.md`):
+  build neither as written.
+- Wrote `design-exploration-proposal.md`: staged plan (measure, memoryless
+  scorer, interface, parking), with a disposition table for every idea in the
+  two earlier designs.
+
 ## 2026-11-26 — F39 code (unverified), camera exploration design
 
 - **F39 code:** the algorithm and its contract import without ROS. New

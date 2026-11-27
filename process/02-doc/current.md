@@ -6,39 +6,32 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Pick up here (2026-11-26) — run the ROS tests for F39
+### Pick up here (2026-11-27) — decide the exploration proposal
 
-**F39 (ROS-free algorithm interface) was committed unverified.** On the Mac 174
-tests pass and ruff is clean, but 9 test files can't load without ROS, among
-them the F39 node, `ros_params` and costmap tests, which **have never run**.
+**Exploration redesign proposal written:**
+`process/02-doc/design-exploration-proposal.md`. It follows the review
+(`design-exploration-review.md`) of the room and camera designs. Main
+hypothesis, unverified: min-max normalisation lets the clearance term beat
+distance in large maps, causing P1. Stages: A measure and replay, B path
+distance + metre cost + sealed-pocket filter, C interface, D parking and final
+sweep. Rooms and the camera judge are dropped. **Next:** the user answers its
+§9 decisions; then file F40 (stage A) first. No features filed yet.
 
-On the VM or dome2: pull, `colcon build --packages-select dome_nav`, then
-`/usr/bin/python3 -m pytest test/`. Then TF39.7 (sim run: markers and
-`frontiers_remaining`) and close F39.
+**Still first on the VM or dome2: run the F39 ROS tests.** Pull,
+`colcon build --packages-select dome_nav`, `/usr/bin/python3 -m pytest test/`
+(9 files have never run). Then TF39.7 (sim: markers, `frontiers_remaining`) and
+close F39.
 
-**Camera exploration design** is a proposal only:
-`process/02-doc/design-camera-exploration.md`, to be critiqued by another model.
-It builds on `design-room-exploration.md`. No feature filed.
+**Then I19** wifi test (commands in `process/05-issues/open/I19-*.md`), **then
+I18** (map not saved on shutdown; likely I15's SIGTERM ordering).
 
-**Then I19, the wifi test** (robot + VM): `sar -n DEV 1 | grep wlan0` on the
-robot and `ros2 topic bw` on the grids, `/tf`, `/scan` with `d sl n p` + `e`;
-compare with `d sl n e`. Commands: `process/05-issues/open/I19-*.md`.
+**Found, not yet filed:** the failure dump still advises resuming through
+`/intent`; no staleness check on cached `/map` and costmaps. (The fixed 25 s
+timeout is now proposal stage C3.)
 
-**Then I18** (no robot needed): maps are not saved on shutdown. slam_manager
-logs `Unable to start transition 7 from current state (12, 'shuttingdown')`;
-likely the same SIGTERM ordering as I15. Reproduce on an isolated domain.
-
-**Found, not yet filed:**
-- The 25 s goal timeout is fixed whatever the distance, so far goals can time
-  out and be blacklisted (from the code; not confirmed in logs).
-- Goals keep returning to the same hard frontier area; the failure dump still
-  advises resuming through `/intent`.
-- No staleness check on the cached `/map` and costmaps.
-
-**Watch out:** Mac runs of `python3 -m pytest test/` need
-`--continue-on-collection-errors`. `uv` and `ruff` are now on this Mac's PATH
-(CLAUDE.md still says `uv` is not installed). Cross-machine CLI checks need
-`ros2 node list --no-daemon --spin-time 10`.
+**Watch out:** Mac runs need `--continue-on-collection-errors`. `uv` and `ruff`
+are on this Mac's PATH (CLAUDE.md still says `uv` is not installed).
+Cross-machine CLI checks need `ros2 node list --no-daemon --spin-time 10`.
 
 ### Decisions pending
 
