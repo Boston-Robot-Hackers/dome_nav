@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # frontier_explorer.py — pure Python frontier detection from OccupancyGrid data
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-23
-# Updated: 2026-11-23
+# Updated: 2026-11-26
 # Open Source Under MIT license
 
 import math
@@ -199,7 +199,7 @@ class CellCtx:
     world_xy: tuple[float, float]  # goal point in world meters
     cell_index: int  # flat offset into map_data
     dist_to_robot_m: float  # euclidean today; path distance when F30 lands
-    clearance_cells: float  # to nearest occupied cell; inf until F31 T04
+    clearance_cells: float  # to nearest occupied cell; inf when clearance is off
     map_data: Sequence[int]  # OccupancyGrid: -1 unknown, 0 free, >=lethal occupied
     map_info: MapInfo
     robot_world_xy: tuple[float, float]

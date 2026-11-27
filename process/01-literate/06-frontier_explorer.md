@@ -1,6 +1,6 @@
 ---
-version: "1.2"
-generated: "2026-07-29"
+version: "1.3"
+generated: "2026-11-26"
 ---
 
 # Frontier Detection and Goal Scoring — `frontier_explorer.py`
@@ -290,7 +290,7 @@ def score_clearance_bonus(ctx: CellCtx) -> float:
 > **F15 migration note:** Path novelty used to be a two-stage
 > short-list-then-re-rank special case in `FrontierAlgorithm.select_target`. With
 > the F31 pipeline it is simply one weighted scorer among others; `novelty_top_n`
-> is retired as a deprecated no-op.
+> has been removed outright (2026-07-30).
 
 ### The key trick: per-scorer normalization
 

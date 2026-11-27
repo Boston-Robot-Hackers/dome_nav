@@ -6,39 +6,35 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Pick up here (2026-11-23, late) — start with the wifi test
+### Pick up here (2026-11-26) — still start with the wifi test
 
-**Two problems found on the robot tonight; fix/measure these before the next
-exploration run.**
+**Session 2026-11-26 was docs only** (no robot): the exploration literate docs
+(04, 06, 08, 09) were checked against the code and corrected; one stale
+`CellCtx` comment fixed. Nothing else changed since 2026-11-23.
 
-1. **I18 — maps are not saved on shutdown.** Every run keeps only the
-   first-map save (seconds after launch); `n2302`'s 56 m² exploration is
-   lost. slam_manager logs `Unable to start transition 7 from current state
-   (12, 'shuttingdown')`. Likely the same SIGTERM/context ordering as I15.
-   Reproduce on an isolated domain, then fix (save at session end, or before
-   the context goes) with a regression test.
-2. **I19 — the Pi went unreachable for minutes** (SSH + VS Code) during the
-   split runs. Not a crash/power/memory/wifi-carrier problem; wifi packet
-   rate quadrupled to ~4,400 pkt/s and CPU load hit 9–19. **First thing
-   tomorrow: the wifi test** — exact commands in
-   `process/05-issues/open/I19-*.md`: with `d sl n p` (robot) + `e` (VM) up,
-   run `sar -n DEV 1 | grep wlan0` on the robot and `ros2 topic bw` on the
-   three grids, `/tf`, `/scan`; then compare with the explorer on the robot
-   (`d sl n e`).
+**Still first: I19, the wifi test.** Pi unreachable for minutes during split
+runs; wifi packet rate ~4,400 pkt/s, CPU load 9–19. With `d sl n p` (robot) +
+`e` (VM) up, run `sar -n DEV 1 | grep wlan0` on the robot and `ros2 topic bw`
+on the three grids, `/tf`, `/scan`; then compare with the explorer on the robot
+(`d sl n e`). Commands: `process/05-issues/open/I19-*.md`.
 
-**Tonight's runs:** `n2302` explored (3 goals reached, ~56 m²), then wedged
-on an obstacle below the lidar plane → F37 written, deferred. The I14 wedge
-stop worked (3 start-occupied failures → `NO_TARGETS_BLOCKED`). Later
-relaunches `n2303`–`n2305` were short.
+**Then I18** (no robot needed): maps are not saved on shutdown; only the
+first-map save survives. slam_manager logs `Unable to start transition 7 from
+current state (12, 'shuttingdown')`; likely the same SIGTERM/context ordering as
+I15. Reproduce on an isolated domain, fix with a regression test.
 
-**Also open from today:** `frontiers_remaining` feedback is always 0 (no
-algorithm implements the `frontier_count` hook); goals keep returning to the
-same hard frontier area; fixed 25 s goal timeout; stale "To resume: /intent"
-advice in the failure dump. Not yet filed.
+**Found this session, not yet filed:**
+- `frontiers_remaining` feedback is always 0: the node calls a `frontier_count`
+  hook that no algorithm implements, and the protocol docstring omits it.
+- Goals keep returning to the same hard frontier area; fixed 25 s goal timeout;
+  stale "To resume: /intent" advice in the failure dump.
+- No staleness check on the cached `/map` and costmaps (standing subscriptions).
 
-**Watch out:** `uv` is not installed here — run `ruff` by hand, use
-`python3 -m pytest` (dome2: `/usr/bin/python3 -m pytest`). Cross-machine
-CLI checks need `ros2 node list --no-daemon --spin-time 10`.
+**Watch out:** this Mac has no ROS, so `python3 -m pytest test/` fails at
+collection (12 files need `rclpy`; 45 other tests pass). Run the full suite on
+the VM or dome2 (`/usr/bin/python3 -m pytest`). `uv` is not installed — run
+`ruff` by hand. Cross-machine CLI checks need `ros2 node list --no-daemon
+--spin-time 10`.
 
 ### Decisions pending
 

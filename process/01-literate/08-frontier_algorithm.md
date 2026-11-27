@@ -1,6 +1,6 @@
 ---
-version: "1.1"
-generated: "2026-07-29"
+version: "1.2"
+generated: "2026-11-26"
 ---
 
 # The Frontier Algorithm — wrapping the pure core in a protocol
@@ -146,6 +146,7 @@ def session_params(self) -> dict:                                  # logged at s
         "goal_inset": fp.goal_inset_m,
         "min_frontier_size": fp.min_frontier_size,
         "use_novelty_scoring": fp.use_novelty_scoring,
+        "preferred_goal_distance": fp.preferred_goal_distance,
     }
 ```
 
@@ -234,6 +235,11 @@ the two-field shared overlay in `merge_tuning` — is documented in
 merged `FrontierTuning`.
 
 ## Observations and possible improvements
+
+- **No `frontier_count` hook.** The node's `ExploreArea` feedback asks the
+  algorithm for `frontier_count` via `getattr`; `FrontierAlgorithm` does not
+  implement it, so `frontiers_remaining` is always 0. `self.latest_clusters`
+  already holds the number.
 
 - **The deprecated `prefer_farthest` / `novelty_top_n` wires are gone**
   (2026-07-30) — the field, the `merge_tuning` mapping shim, and the

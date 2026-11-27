@@ -1,16 +1,19 @@
 ---
-version: "1.0"
-generated: "2026-07-24"
+version: "1.1"
+generated: "2026-11-26"
 ---
 
 # The Exploration Contract — `explore_context.py`
 
 Before a single frontier is detected, the exploration subsystem has to answer a
 design question: *how does the session manager talk to an exploration algorithm
-without knowing which algorithm it is?* `explore_context.py` is that answer. It
-contains no behavior — no loops, no ROS, no math — only the **data types and the
-protocol** that define the seam between the node (`explorer_manager_node.py`) and
+without knowing which algorithm it is?* `explore_context.py` is that answer. Its
+core is the **data types and the protocol** that define the seam between the node (`explorer_manager_node.py`) and
 any pluggable strategy (`frontier_algorithm.py`, `hello_world_algorithm.py`).
+The one piece of behavior it also hosts is the generic tuning-parameter
+machinery (`tuning_field`, `declare_dataclass_params`), covered in
+[07-frontier_params.md](07-frontier_params.md); it imports ROS message types
+(`Time`, `ParameterDescriptor`) for that and for `RenderContext`.
 
 Reading this file first is like reading an interface header: everything
 downstream makes sense once you know the shapes that cross the boundary. This is
@@ -19,7 +22,7 @@ exploration algorithm can be dropped in by satisfying one small protocol.
 
 ## The shapes that cross the boundary
 
-Four dataclasses and one enum carry all the information. The organizing principle
+Five dataclasses (`MapInfo`, `GoalDecision`, `ExploreParams`, `ExplorationContext`, `RenderContext`) and one enum carry all the information. The organizing principle
 is **who owns what**: geometry and session state the node owns; tuning is split
 between shared (node-owned) and strategy-specific (algorithm-owned).
 
@@ -104,9 +107,11 @@ a field is shared iff the *node itself* reads it. Only two qualify:
 ```python
 @dataclass
 class ExploreParams:
-    max_explore_radius: float = 0.0
-    blacklist_radius: float = 0.5
+    max_explore_radius: float = tuning_field(0.0, "...", important=True, dynamic=False)
+    blacklist_radius: float = tuning_field(0.5, "...", important=True, dynamic=False)
 ```
+
+(Descriptions elided; `tuning_field` is explained in `07-frontier_params.md`.)
 
 Keeping strategy tuning *out* of this shared struct is what stops the contract
 from bloating every time a new algorithm needs a new knob. `preferred_goal_distance`
@@ -132,7 +137,9 @@ class ExplorationAlgorithm(Protocol):
 
 The docstring enumerates the opaque hooks the node will *try* to call if present:
 `render_markers`, `exhaustion_report`, `failure_report`, `telemetry_extra`,
-`session_params`. "Opaque" means the node treats whatever comes back as a black
+`session_params`. The node also calls a sixth, `frontier_count(rc)`, to fill the
+`ExploreArea` feedback's `frontiers_remaining`; it is **not** listed in the
+protocol docstring and no algorithm implements it, so that field is always 0. "Opaque" means the node treats whatever comes back as a black
 box — it publishes the `MarkerArray`, logs the string, merges the dict — without
 understanding it. `RenderContext` is the read-only session snapshot handed to
 those viz/diagnostic hooks:

@@ -4,6 +4,15 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-11-26 — literate docs audit (exploration)
+
+- Checked `04`, `06`, `07`, `08`, `09` against the code. `09` had the most
+  drift: grids are session-scoped standing subscriptions (I01), not on-demand
+  fetches; states are `IDLE`/`EXPL`/`DONE`; patience exhaustion reports
+  `NO_TARGETS_BLOCKED`; `execute_explore` has `try/finally` and sets
+  `STOPPED`. `04` and `08` also corrected; `07` was accurate.
+- Fixed the stale `CellCtx.clearance_cells` comment in `frontier_explorer.py`.
+
 ## 2026-11-23 — j3 kit sync, spec rewrite, launch units (F36)
 
 - **Process kit:** `.claude/` synced to j3 (not `settings.local.json`);
