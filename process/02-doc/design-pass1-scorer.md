@@ -1,10 +1,17 @@
-# Proposal: a better exploration algorithm, in measured stages
+# Design: fixing the pass 1 frontier scorer, in measured stages
 
-Date: 2026-11-27
+Date: 2026-11-27, trimmed 2026-11-28
 
-Status: **proposal**. Nothing filed, nothing built. It builds on
-`design-room-exploration.md`, `design-camera-exploration.md` and
-`design-exploration-review.md`, and on a reading of the current code.
+Status: **proposal**. Nothing filed, nothing built. This is the pass 1 part of
+`design-survey.md`: lidar frontier exploration that gets walls and openings.
+
+**On hold:** stages B3, C and D, until pass 1 is shown to need them. Stage A
+can start at any time; B1 and B2 follow if A's replay supports them.
+
+"The review", "the room design" and "the camera design" below are notes
+deleted on 2026-11-28. Their conclusions are in `design-survey.md` §9, their
+verified facts in `notes.md` (*Exploration facts*), and the originals in git
+(`2c494e9`).
 
 ## 1. Summary
 
@@ -27,8 +34,8 @@ before the next starts:
   scaled by path length, and an optional goal heading.
 - **D. Small memory.** Park stubborn frontiers with a freshness guard, so they
   are never lost, only put off. A final sweep retries them.
-- **E. Not built.** Room segmentation, perimeter and interior phases, a camera
-  judge, a global depth layer.
+- **E. Not built here.** Room-led driving on a partial map, a camera judge, a
+  global depth layer. Rooms are found after pass 1 instead (`design-survey.md`).
 
 ## 2. The tradeoffs
 
@@ -280,13 +287,12 @@ replay after B still shows straggler returns. The review's objection to the
 - Tests: the viewpoint has line of sight; it avoids earlier goals; no
   viewpoint found means the frontier is reported, not retried.
 
-### Stage E — Not to be built
+### Stage E — Not built in pass 1
 
-- **Room segmentation, perimeter and interior phases.** Highest risk on a
-  partial map, and a 10 m lidar makes perimeter driving slow. Path distance
-  plus parking gives most of the "finish here first" behaviour.
-- **A camera judge in goal ordering.** At most, save one image per arrival to
-  the robot's disk for a later offline study, if the user allows it.
+- **Room-led driving on a partial map** (segmentation, perimeter and interior
+  phases during exploration). Rooms are found after pass 1, on the finished
+  map, and the coverage drive is pass 2 (`design-survey.md` §3).
+- **A camera judge in goal ordering.**
 - **A global depth obstacle layer.** It risks I17. F37 stays local-costmap
   only, done separately, after measuring sensor heights on the robot.
 
@@ -324,42 +330,7 @@ F37 (low obstacles) runs in parallel and is unchanged. I19 (wifi) and I18
 (map save) don't block any of this; A1 needs only the telemetry files from
 the robot.
 
-## 7. Disposition of the earlier proposals
-
-How each idea in the two design notes is treated here. *Room* is
-`design-room-exploration.md`; *camera* is `design-camera-exploration.md`.
-
-### From the camera design
-
-| Idea | Disposition |
-|---|---|
-| Path length, not straight-line distance (§6.1) | **Adopted**, B1 (F30) |
-| Parking, reopen on change, final retry, report (§6.3) | **Adopted**, D1, with the freshness guard and set thresholds |
-| Goal timeout scaled with path length (§6.5) | **Adopted**, C3 |
-| Memory, goal-result hook, goal heading (§6.5) | **Adopted**, C2 and C4 |
-| Stage 0 baseline before any camera (§7) | **Adopted**: stages B to D are that baseline |
-| Run metrics (§7) | **Adopted**, with time to 95% coverage as the main metric |
-| Viewpoint per candidate (§6.1) | **Narrowed** to final-sweep retries, D3 |
-| No minimum goal distance (§6.1) | **Not adopted**; 0.5 m kept (below) |
-| Continuity `k * c` (§6.2) | **Replaced** by the travel-direction term D2 |
-| Depth obstacles in the local costmap (§6.0) | **Kept separate** as F37 |
-| Persistent global depth layer (§6.0) | **Rejected**: risks I17, drifts on loop closure |
-| Camera multiplier on ordering (§6.2) | **Rejected**: the judge only sees gaps the lidar already failed on |
-| Live camera judge (§6.4) | **Rejected**; arrival images at most, for offline study |
-
-### From the room design
-
-| Idea | Disposition |
-|---|---|
-| Continuity ordering (§7, high value) | **Mostly covered** by path distance; D2 for the rest |
-| Close a gap seen from close range, permanently (§5.2) | **Replaced** by parking, which never deletes |
-| Ignore small unknown pockets (§5.2) | **Adopted and tightened**, B3: only pockets sealed on all sides |
-| Gaps narrower than the robot are not doors (§5.2) | **Covered** by B1: the path pass needs clearance of at least `robot_radius` |
-| Memory and goal-result hook (§5.3) | **Adopted**, C2 and D1 |
-| Pose trail (§5.3) | **Not adopted**: nothing here needs it; goal results suffice |
-| Offline closed-loop simulator (§8 Q9) | **Replaced** by decision replay (A2) plus Gazebo and robot runs |
-| Door detection by gap width (§5.1) | **Rejected**: same ambiguity as P2 from inside a room; B3 and parking handle narrow gaps |
-| Room segmentation, perimeter and interior phases (§5.1) | **Rejected**: highest risk, and slow with a 10 m 360° lidar |
+## 7. Two choices explained
 
 ### Why the minimum goal distance stays at 0.5 m
 
@@ -380,20 +351,6 @@ How each idea in the two design notes is treated here. *Room* is
   path pass, on the Pi, at every decision.
 - Where it pays is the stubborn gap the normal goal already failed on. D3
   uses it there.
-
-### The camera-driven algorithm
-
-The camera design asked for its retreat from a camera-driven algorithm to be
-challenged. This proposal **accepts the retreat**:
-
-- A missed door loses a room silently; geometry can't miss a frontier the map
-  shows.
-- The camera is below the lidar plane (review §2), so it can't see over
-  anything that blocks the lidar.
-- A hosted model depends on the wifi link that I19 shows is strained.
-
-Arrival images, if allowed (decision 5), are the cheap way to revisit this
-with data.
 
 ## 8. Risks
 

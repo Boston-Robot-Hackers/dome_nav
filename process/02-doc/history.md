@@ -4,6 +4,24 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-11-28 — survey goal redefined, design notes consolidated
+
+- New goal: a hierarchical map (rooms, doors, all obstacles). Agreed a
+  three-layer map product and a two-pass survey, built offline first.
+- Consolidated the design notes into `design-survey.md` and
+  `design-pass1-scorer.md`. The filenames in the entries below no longer
+  exist; `design-survey.md` §12 gives the commits that hold them.
+- Pruned `process/02-doc/` from 15 files to 7. Deleted `brainstorm.md`
+  (2026-06), `analysis.md` (2026-07-29), `architecture_critique_explore.md`
+  (2026-07-16) and `simhowto.md`; older entries and done feature files still
+  cite them, and git keeps them (last in `2c494e9`).
+- `notes.md` trimmed: *Key params* now points to `tunable_parameters.md`; the
+  two *Future* sections and *Known risks* removed. The mid-navigation
+  redirect that notes described as implemented (`check_goal_redirect`) is no
+  longer in the code.
+- Moved the review's verified facts to `notes.md` (*Exploration facts*) and
+  corrected the lidar height there (0.175 m above the floor, not 0.105 m).
+
 ## 2026-11-27 — exploration and sensor brainstorm
 
 - Wrote `design-skeleton-exploration.md`: depth-first exploration along a

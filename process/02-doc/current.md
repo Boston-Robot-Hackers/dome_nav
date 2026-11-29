@@ -6,21 +6,36 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Pick up here (2026-11-27) — decide the exploration proposal
+### Pick up here (2026-11-28) — record the survey test bag
 
-**Brainstorm this session, two design notes, nothing filed:**
+**Goal changed this session:** a *hierarchical map* (rooms, doors, all
+obstacles), not faster exploration. Eight design notes were consolidated into
+two; no feature filed yet:
 
-- `process/02-doc/design-skeleton-exploration.md` — explore depth-first along
-  a skeleton graph of the free space. Next step, if pursued: an offline probe
-  on saved maps (§10). Its §12 has open questions.
-- `process/02-doc/design-ultrasonic-sensing.md` — **parked** until stage A
-  shows glass-caused frontiers.
+- `process/02-doc/design-survey.md` — the plan. Three map layers (lidar grid;
+  depth obstacles plus where the camera looked; rooms, doors and obstacles),
+  two passes (lidar frontiers, then camera coverage room by room), rooms found
+  on the finished map. Decisions in its §7; dropped and parked ideas in §9–10.
+- `process/02-doc/design-pass1-scorer.md` — the old staged proposal, trimmed.
+  Stages B3, C, D on hold.
 
-**Still next:** the user answers §9 of
-`process/02-doc/design-exploration-proposal.md` (staged plan: A measure and
-replay, B scorer fixes, C interface, D parking). Then file F40 (stage A)
-first. Its main hypothesis, still unverified: min-max normalisation lets
-clearance beat distance in large maps, causing P1.
+**Next (needs the robot): one teleoperated bag** through a room and a doorway,
+recording lidar, depth, TF and `/map`. No exploration code. Find the depth
+topic names first (unverified). Then probe it offline (`design-survey.md` §6):
+
+- does the skeleton give clean doors and rooms;
+- what the depth camera sees on the floor, how far, how many false marks;
+- how much floor the camera covered.
+
+If the camera can't check the floor, pass 2 and the depth layer are dropped.
+
+**Open from this session:** the builder stretches F35's "primitives only"
+scope; settle it when the first feature is filed. `process/02-doc/` was pruned
+from 15 files to 7; three chores from the old critique are in `chores.md`.
+`tunable_parameters.md` has not been audited against F39.
+
+**Pass 1:** the user answers §9 of `process/02-doc/design-pass1-scorer.md`;
+stage A (F40) can run in parallel with the bag test.
 
 **Still first on the VM or dome2: run the F39 ROS tests.** Pull,
 `colcon build --packages-select dome_nav`, `/usr/bin/python3 -m pytest test/`
@@ -28,11 +43,11 @@ clearance beat distance in large maps, causing P1.
 close F39.
 
 **Then I19** wifi test (commands in `process/05-issues/open/I19-*.md`), **then
-I18** (map not saved on shutdown; likely I15's SIGTERM ordering).
+I18** (map not saved on shutdown; likely I15's SIGTERM ordering). **I16** (grid
+export fails) now matters more: the map product needs the grid.
 
 **Found, not yet filed:** the failure dump still advises resuming through
-`/intent`; no staleness check on cached `/map` and costmaps. (The fixed 25 s
-timeout is now proposal stage C3.)
+`/intent`; no staleness check on cached `/map` and costmaps.
 
 **Watch out:** Mac runs need `--continue-on-collection-errors`. `uv` and `ruff`
 are on this Mac's PATH (CLAUDE.md still says `uv` is not installed).

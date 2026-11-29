@@ -35,20 +35,15 @@
 - **Gotcha — orphan processes:** stale nodes/`gz sim` cause TF/clock collisions;
   `ps` audit + `kill -9` beats `pkill -f`.
 
-## Key params (real default / sim override)
+## Key params
 
-Frontier params are owned by `FrontierAlgorithm` (`tuning_cls`) and declared by
-the node, alongside the shared set.
-
-- `min_frontier_dist`: 0.5 / **0.9** m; `max_frontier_dist`: 0.0 / **15.0** m
-- `min_frontier_size`: 15 default / **5** sim / 10 real (launch)
-- `frontier_buffer_cells`: 2; `goal_inset_m`: 0.3
-- `preferred_goal_distance`: 1.0 real / 2.0 sim — `min |d - preferred|`
-- `use_novelty_scoring`: False (F15, opt-in)
-- `max_explore_radius`: 0.0; `blacklist_radius`: 0.5 m
-- Node constants: `EXPLORE_HZ` 1, `NO_FRONTIER_PATIENCE` 14,
-  `GOAL_TIMEOUT_S` 25, `STUCK_T_S` 20, `MAX_GOAL_ATTEMPTS` 8,
-  `LETHAL_THRESHOLD` 99 (scaled OccupancyGrid — one scale, node + diagnostics)
+- **Full inventory:** `process/02-doc/tunable_parameters.md`.
+- **What the robot actually runs** for frontier params: *Exploration facts*
+  below (`EXPLORER_PARAMS` in `dome_nav/launch_units.py`). The dataclass
+  defaults differ.
+- **Node constants** (`dome_nav/explorer_manager_node.py`): `EXPLORE_HZ` 1,
+  `NO_TARGET_PATIENCE` 14, `GOAL_TIMEOUT_S` 25, `STUCK_T_S` 20,
+  `MAX_GOAL_ATTEMPTS` 8.
 
 ## Launch
 
@@ -97,6 +92,23 @@ ros2 topic echo /dome_nav/events           # same rows, live
 Empty `map_name` means the running session's map. Result `outcome`:
 `EXPLORED_DONE`, `STOPPED`, `NO_TARGETS_BLOCKED`. `/explore/markers`:
 frontiers yellow, blacklist red, goal cyan.
+
+## Sim troubleshooting
+
+Rescued from the deleted `simhowto.md` (2026-11-28). Not re-run since.
+
+- **Gazebo flickers or is blank on the VM:** `export LIBGL_ALWAYS_SOFTWARE=1`
+  in every terminal.
+- **`OdomSmoother has not received any data yet`:** `/odom` is not publishing,
+  or `bt_navigator` started before Gazebo. Check `ros2 topic hz /odom`.
+- **`NavigateToPose server not ready`:** Nav2 is still activating, or
+  `bt_navigator` crashed. Check `ros2 lifecycle get /bt_navigator`.
+- **No explore markers in RViz:** Fixed Frame must be `map`; add a MarkerArray
+  display on `/explore/markers`.
+- **Readiness checks:** `ros2 topic hz /scan /odom /clock`, then `/map` and
+  `ros2 run tf2_ros tf2_echo map odom`, then
+  `ros2 action info /navigate_to_pose`.
+- **Gate events:** `ros2 topic echo /collision_monitor_state`.
 
 ## Telemetry convention (F38, all DOME packages)
 
@@ -147,63 +159,6 @@ the node never loads, which the code contradicts.
 extension — not the PNG/YAML. Gotcha: `map_start_at_dock: true` forces the
 origin, and resume matches the graph's first node, so the robot must actually
 start at the dock or the resumed map begins misaligned.
-
-## Future: costmap-based frontier exploration
-
-The current `FrontierAlgorithm` reads `/map` (raw slam_toolbox occupancy grid,
-unknown = -1). An alternative worth exploring is subscribing to Nav2's
-`/global_costmap/costmap` instead.
-
-Key differences:
-
-- Inflation layer: free cells near obstacles are inflated to higher cost values
-  (not occupied). Goals placed in the inflated zone will be reached but may be
-  slightly blocked; Nav2's planner avoids them naturally. Using the costmap means
-  the nudge (`goal_inset_m`) toward the robot may become unnecessary since frontier
-  cells won't be on the raw obstacle boundary.
-- Unknown encoding: costmap encodes unknown as 255 (uint8), not -1. A
-  `CostmapFrontierAlgorithm` must treat 255 as unknown when finding frontier
-  cells (free cells adjacent to 255 cells).
-- Dynamic obstacles: global costmap incorporates the local costmap's dynamic
-  obstacle layer, so transient obstacles (e.g., a person walking by) affect
-  goal selection. Could be a benefit or a source of jitter.
-- Potential benefit: exploration goals would naturally land in navigable space
-  without any nudge or boundary-check workaround.
-
-This fits cleanly into the pluggable design (F12): implement as a new class
-`CostmapFrontierAlgorithm` in a new file, drop-in replacement for
-`FrontierAlgorithm`, injected at node construction. No existing code changes.
-
-## Future: path-aware frontier selection
-
-The lidar scans continuously during transit, not just at the destination. By the
-time the robot arrives at a frontier goal, cells along the entire path are already
-uncovered. Three algorithmic improvements follow from this:
-
-**1. Mid-navigation re-evaluation (implemented in `explorer_manager_node.py`)**
-Run the frontier algorithm every tick even with an active goal. If the best frontier
-has shifted more than `REDIRECT_THRESHOLD` (currently 1.5 m) from the current goal,
-cancel and redirect. Implemented via `check_goal_redirect()` and the `is_redirecting`
-flag (suppresses blacklisting on preemptive cancel). The pluggable design supports
-this without touching `FrontierAlgorithm`.
-
-**2. Adaptive goal distance (not yet implemented)**
-Frontiers that fall within the path-scan corridor to the current goal will be
-uncovered for free — they don't need to be directly targeted. The algorithm should
-prefer farther frontiers when nearby ones lie along the expected travel path, to
-avoid arriving at a destination that is already explored. Would require the algorithm
-to know the planned path or at least the current heading.
-
-**3. Directional continuity bonus (not yet implemented)**
-A frontier roughly ahead of the robot's current heading costs less than one requiring
-a detour, because path scanning along the current direction is a byproduct of travel.
-A utility function that discounts frontiers in the current travel direction (they'll
-be covered en route) and values frontiers off the current axis (genuinely new
-territory) would improve coverage efficiency. Fits the pluggable design as a new
-`DirectionalFrontierAlgorithm` class.
-
-The nearest-frontier selection and blacklist logic remain correct. The nudge geometry
-is unchanged. Only point 1 has been implemented.
 
 ## Navigation investigation findings (migrated from deleted experiments.md)
 
@@ -281,22 +236,60 @@ full deserialization; no QoS throttles by time. Cut it only by not subscribing
 
 ## Hazard: obstacles below the lidar plane are invisible
 
-The 2D lidar sees one slice at ~0.105 m. Anything lower (a book, a low step,
+The 2D lidar sees one slice about 0.175 m above the floor (0.105 m above
+`base_link`; see *Exploration facts*). Anything lower (a book, a low step,
 a toy) is missing from `/map` and both costmaps, so Nav2 plans straight into
 it and the robot wedges. Live 2026-11-23 (`n2302`): wedged at `(-5.6, 3.7)`;
 the explorer's wedge stop (I14) ended the session as `NO_TARGETS_BLOCKED`.
 The fix is a depth source for the local costmap — F37 (deferred). Until then,
 clear low obstacles from the area before exploring.
 
-## Known risks
+## Exploration facts (code read 2026-11-27)
 
-- First traversal of any new area has no loop closure — deduplication in WorldTracker
-  is only as good as odometry during that pass.
-- If robot does NOT start at the dock, stored object positions in `map` frame will be
-  misaligned until slam_toolbox localizes. Add a check: hold WorldTracker updates
-  until `map → odom` transform is non-identity.
-- nav2 `recoveries_server` plugin name may differ across Nav2 versions (renamed to
-  `behavior_server` in newer releases). Check at build time.
+From a review of the explorer against the code. *Confirmed* means the cited
+file was re-read; *reported* means one reviewer agent checked it. Nothing was
+measured on the robot.
+
+**Parameters the robot actually runs** (`EXPLORER_PARAMS` in
+`dome_nav/launch_units.py`, confirmed):
+
+- `min_frontier_dist` 0.5 m, `preferred_goal_distance` 2.0 m,
+  `min_frontier_size` 10, `frontier_buffer_cells` 0, `w_distance` 1.0,
+  `w_clearance` 1.0.
+- The dataclass defaults in `dome_nav/frontier_params.py` differ (1.3 m, 1.0 m,
+  15 cells). Don't quote those as the robot's values.
+
+**Sensor heights** (`dome2/config/dome3.urdf`, `config/dome3_sim.urdf`;
+confirmed in the URDF, not measured):
+
+- `base_link` is 0.07 m above the footprint. The lidar is about 0.175 m above
+  the floor and the camera about 0.145 m.
+- The camera is below the lidar plane, so it cannot see over anything that
+  blocks the lidar.
+- A comment in `config/dome3_sim.urdf` gives a different hardware laser
+  position, `-0.15 0 0.1` from `base_link`. Unresolved.
+- Lidar range is 10 m (confirmed).
+
+**Map freshness** (confirmed):
+
+- `map_update_interval` is 10 s. A scan is added only after 0.5 m or 0.5 rad
+  of movement.
+- `xy_goal_tolerance` is 0.5 m, so a "reached" goal can be about 0.8 m from
+  its frontier. A goal closer than 0.5 m is "reached" without moving, adds no
+  scan, and gets picked again.
+- Any rule that judges a frontier after arrival needs a `/map` stamped after
+  arrival.
+
+**Failure handling:**
+
+- The goal timeout is a fixed 25 s and runs only while a goal is active
+  (confirmed).
+- Only no-progress and "start occupied" failures count toward the stuck stop;
+  timeouts and aborts do not (reported).
+- Goals are always sent at yaw 0 (reported).
+- The node rejects candidates after the algorithm picks them and returns them
+  only as extra blacklist points (reported).
+- The global costmap has no obstacle layer (confirmed); see I17.
 
 ## Wanted but not on Kilted (revisit on a Lyrical move)
 
