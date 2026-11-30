@@ -1,28 +1,29 @@
 #!/usr/bin/env python3
 # frontier_algorithm.py — default frontier exploration algorithm
 # Author: Pito Salas and Claude Code
+# Version: 2
+# Created: 2026-11-26
+# Updated: 2026-11-30
 # Open Source Under MIT license
 
 from typing import TYPE_CHECKING
 
-from visualization_msgs.msg import MarkerArray
-
 from dome_nav.explore_context import (
     ExplorationContext,
     GoalDecision,
+    MarkerSpec,
     RenderContext,
 )
 from dome_nav.explore_diagnostics import (
     format_cluster_summary,
     format_frontier_exhaustion,
 )
-from dome_nav.explore_markers import build_explore_markers
 from dome_nav.frontier_params import (
     FrontierParams,
-    declare_frontier_params,
     merge_tuning,
 )
 from dome_nav.frontier_explorer import (
+    cell_to_world,
     find_frontier_clusters,
     nudge_toward_robot,
     path_novelty_score,
@@ -43,14 +44,16 @@ class FrontierAlgorithm:
     with the frontier tuning.
     """
 
+    tuning_cls = FrontierParams
+
     def __init__(self, frontier_params: FrontierParams | None = None):
         self.latest_clusters: list[list[int]] = []
         self.latest_diag: dict | None = None
         self.latest_novelty: int | None = None
         self.frontier_params = frontier_params or FrontierParams()
 
-    def declare_params(self, node):
-        self.frontier_params = declare_frontier_params(node)
+    def apply_params(self, params: FrontierParams):
+        self.frontier_params = params
 
     def next_goal(self, ctx: ExplorationContext) -> GoalDecision:
         tuning = merge_tuning(ctx.params, self.frontier_params)
@@ -77,7 +80,9 @@ class FrontierAlgorithm:
         return GoalDecision.new_goal(goal)
 
     def select_target(
-        self, clusters: list[list[int]], ctx: ExplorationContext,
+        self,
+        clusters: list[list[int]],
+        ctx: ExplorationContext,
         tuning: "FrontierTuning",
     ) -> tuple[float, float] | None:
         """One F31 pipeline pick; stash the winner's raw novelty for telemetry.
@@ -86,8 +91,13 @@ class FrontierAlgorithm:
         latest_novelty holds the winner's unknown-cell count (None otherwise).
         """
         target = pick_best_frontier(
-            clusters, ctx.map_info, ctx.robot_xy, tuning,
-            blacklist=ctx.blacklist, start_xy=ctx.start_xy, data=ctx.map_data,
+            clusters,
+            ctx.map_info,
+            ctx.robot_xy,
+            tuning,
+            blacklist=ctx.blacklist,
+            start_xy=ctx.start_xy,
+            data=ctx.map_data,
         )
         if tuning.use_novelty_scoring and target is not None:
             self.latest_novelty = path_novelty_score(
@@ -97,22 +107,38 @@ class FrontierAlgorithm:
             self.latest_novelty = None
         return target
 
-    def render_markers(self, rc: RenderContext) -> MarkerArray:
-        return build_explore_markers(
-            now=rc.now,
+    def marker_spec(self, rc: RenderContext) -> MarkerSpec:
+        frontier_points = []
+        if rc.is_exploring and rc.map_info is not None:
+            frontier_points = [
+                cell_to_world(idx, rc.map_info)
+                for cluster in self.usable_clusters()
+                for idx in cluster
+            ]
+        return MarkerSpec(
             is_exploring=rc.is_exploring,
-            clusters=self.latest_clusters,
-            min_frontier_size=self.frontier_params.min_frontier_size,
-            map_info=rc.map_info,
-            blacklist=rc.blacklist,
+            frontier_points=frontier_points,
+            blacklist_points=list(rc.blacklist),
             goal_xy=rc.goal_xy,
         )
+
+    def usable_clusters(self) -> list[list[int]]:
+        """Latest clusters big enough to be candidates (size filter only)."""
+        min_size = self.frontier_params.min_frontier_size
+        return [c for c in self.latest_clusters if len(c) >= min_size]
+
+    def frontier_count(self, rc: RenderContext) -> int:
+        return len(self.usable_clusters())
 
     def exhaustion_report(self, rc: RenderContext) -> str:
         tuning = merge_tuning(rc.params, self.frontier_params)
         return format_frontier_exhaustion(
-            self.latest_clusters, rc.map_info, rc.robot_xy,
-            tuning, rc.blacklist, rc.patience,
+            self.latest_clusters,
+            rc.map_info,
+            rc.robot_xy,
+            tuning,
+            rc.blacklist,
+            rc.patience,
         )
 
     def failure_report(self, rc: RenderContext) -> str:

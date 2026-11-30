@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+# test_ros_free_modules.py — pure modules must import with no ROS installed (F39)
+# Author: Pito Salas and Claude Code
+# Version: 2
+# Created: 2026-11-26
+# Updated: 2026-11-30
+# Open Source Under MIT license
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+PURE_MODULES = [
+    "dome_nav.explore_context",
+    "dome_nav.frontier_explorer",
+    "dome_nav.frontier_params",
+    "dome_nav.frontier_algorithm",
+    "dome_nav.hello_world_algorithm",
+    "dome_nav.explore_diagnostics",
+]
+
+# Runs in a fresh interpreter: any import of a ROS package raises ImportError,
+# whether or not ROS is installed on the machine running the tests.
+BLOCKER = """
+import importlib.abc, sys
+
+ROS_ROOTS = {"rclpy", "builtin_interfaces", "rcl_interfaces", "tf2_ros"}
+
+class Blocker(importlib.abc.MetaPathFinder):
+    def find_spec(self, name, path, target=None):
+        root = name.split(".")[0]
+        if root in ROS_ROOTS or root.endswith("_msgs"):
+            raise ImportError(f"ROS import blocked: {name}")
+        return None
+
+sys.meta_path.insert(0, Blocker())
+import importlib
+sys.path.insert(0, sys.argv[2])
+importlib.import_module(sys.argv[1])
+"""
+
+
+@pytest.mark.parametrize("module", PURE_MODULES)
+def test_module_imports_without_ros(module):
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", BLOCKER, module, str(REPO_ROOT)],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr

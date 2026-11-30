@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-# explore_markers.py — RViz marker construction for frontier exploration
+# explore_markers.py — node-side adapter: MarkerSpec -> RViz MarkerArray
 # Author: Pito Salas and Claude Code
+# Version: 2
+# Created: 2026-11-26
+# Updated: 2026-11-30
 # Open Source Under MIT license
 
 from builtin_interfaces.msg import Time
 from geometry_msgs.msg import Point
 from visualization_msgs.msg import Marker, MarkerArray
 
-from dome_nav.explore_context import MapInfo
-from dome_nav.frontier_explorer import cell_to_world
+from dome_nav.explore_context import MarkerSpec
 
 
 def new_marker(now: Time, ns: str, marker_id: int, marker_type: int) -> Marker:
@@ -28,31 +30,21 @@ def add_point(marker: Marker, x: float, y: float) -> None:
     marker.points.append(point)
 
 
-def build_explore_markers(
-    now: Time,
-    is_exploring: bool,
-    clusters: list[list[int]],
-    min_frontier_size: int,
-    map_info: MapInfo | None,
-    blacklist: set[tuple[float, float]],
-    goal_xy: tuple[float, float] | None,
-) -> MarkerArray:
+def build_explore_markers(now: Time, spec: MarkerSpec) -> MarkerArray:
     """Build the frontiers/blacklist/goal marker array for /explore/markers."""
     markers = MarkerArray()
     markers.markers.append(
-        build_frontier_marker(now, is_exploring, clusters, min_frontier_size, map_info)
+        build_frontier_marker(now, spec.is_exploring, spec.frontier_points)
     )
-    markers.markers.append(build_blacklist_marker(now, blacklist))
-    markers.markers.append(build_goal_marker(now, is_exploring, goal_xy))
+    markers.markers.append(build_blacklist_marker(now, spec.blacklist_points))
+    markers.markers.append(build_goal_marker(now, spec.is_exploring, spec.goal_xy))
     return markers
 
 
 def build_frontier_marker(
     now: Time,
     is_exploring: bool,
-    clusters: list[list[int]],
-    min_frontier_size: int,
-    map_info: MapInfo | None,
+    frontier_points: list[tuple[float, float]],
 ) -> Marker:
     marker = new_marker(now, "frontiers", 0, Marker.POINTS)
     marker.action = Marker.ADD if is_exploring else Marker.DELETE
@@ -62,18 +54,15 @@ def build_frontier_marker(
     marker.color.g = 1.0
     marker.color.b = 0.0
     marker.color.a = 1.0
-    if is_exploring and map_info is not None:
-        for cluster in clusters:
-            if len(cluster) >= min_frontier_size:
-                for idx in cluster:
-                    wx, wy = cell_to_world(idx, map_info)
-                    add_point(marker, wx, wy)
+    if is_exploring:
+        for wx, wy in frontier_points:
+            add_point(marker, wx, wy)
     return marker
 
 
 def build_blacklist_marker(
     now: Time,
-    blacklist: set[tuple[float, float]],
+    blacklist_points: list[tuple[float, float]],
 ) -> Marker:
     marker = new_marker(now, "blacklist", 1, Marker.POINTS)
     marker.action = Marker.ADD
@@ -83,7 +72,7 @@ def build_blacklist_marker(
     marker.color.g = 0.0
     marker.color.b = 0.0
     marker.color.a = 1.0
-    for bx, by in blacklist:
+    for bx, by in blacklist_points:
         add_point(marker, bx, by)
     return marker
 

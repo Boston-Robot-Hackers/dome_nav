@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 # test_frontier_algorithm.py — unit tests for FrontierAlgorithm (pure Python, no ROS2)
 # Author: Pito Salas and Claude Code
+# Version: 2
+# Created: 2026-11-26
+# Updated: 2026-11-30
 # Open Source Under MIT license
 
 import math
 import pytest
 from dome_nav.explore_context import (
-    ExplorationContext, ExploreParams, GoalOutcome,
+    ExplorationContext,
+    ExploreParams,
+    GoalOutcome,
+    RenderContext,
 )
 from dome_nav.frontier_params import FrontierParams, merge_tuning
 from dome_nav.frontier_algorithm import FrontierAlgorithm
@@ -28,8 +34,11 @@ def make_algo(frontier: FrontierParams | None = None) -> FrontierAlgorithm:
 
 def make_info(width: int, height: int, resolution: float = 1.0) -> MapInfo:
     return MapInfo(
-        width=width, height=height, resolution=resolution,
-        origin_x=0.0, origin_y=0.0,
+        width=width,
+        height=height,
+        resolution=resolution,
+        origin_x=0.0,
+        origin_y=0.0,
     )
 
 
@@ -57,6 +66,7 @@ def make_ctx(
 
 # --- no raw clusters → EXPLORED_DONE (algorithm owns the done-condition) ---
 
+
 def test_next_goal_no_frontiers_all_free():
     algo = make_algo()
     info = make_info(3, 3)
@@ -77,6 +87,7 @@ def test_next_goal_no_frontiers_all_unknown():
 
 # --- next_goal returns NEW_GOAL carrying an (x, y) on a map with frontier cells ---
 
+
 def test_next_goal_returns_xy_on_frontier_map():
     algo = make_algo()
     info = make_info(5, 1)
@@ -91,6 +102,7 @@ def test_next_goal_returns_xy_on_frontier_map():
 
 
 # --- preferred_goal_distance now lives in FrontierParams (F34 T03) ---
+
 
 def test_next_goal_large_preferred_dist_picks_far_cluster():
     algo = make_algo(make_frontier_params(preferred_goal_distance=1000.0))
@@ -115,6 +127,7 @@ def test_next_goal_zero_preferred_dist_picks_near_cluster():
 
 
 # --- FrontierAlgorithm reads its tuning from FrontierParams (F23 T03) ---
+
 
 def test_min_frontier_size_from_frontier_params_filters_small_cluster():
     # A 3-cell frontier is emitted with min_frontier_size=1 but suppressed (blocked)
@@ -162,6 +175,7 @@ def test_frontier_buffer_cells_from_frontier_params_changes_frontier():
 
 # --- latest_clusters populated after each call ---
 
+
 def test_latest_clusters_populated_after_call():
     algo = make_algo()
     assert algo.latest_clusters == []
@@ -181,6 +195,7 @@ def test_latest_clusters_empty_on_explored_map():
 
 
 # --- latest_diag set when None, cleared otherwise ---
+
 
 def test_latest_diag_set_when_no_frontier():
     algo = make_algo()
@@ -213,6 +228,7 @@ def test_latest_diag_transitions():
 
 # --- clusters present but all blacklisted → NO_TARGETS_BLOCKED, not done ---
 
+
 def test_blacklist_causes_blocked_when_only_frontier_filtered():
     info = make_info(6, 1)
     # 6x1: cells 0-3 free, 4-5 unknown. Cell 3 touches unknown directly and
@@ -222,7 +238,9 @@ def test_blacklist_causes_blocked_when_only_frontier_filtered():
     blacklist = {(2.5, 0.5)}
     algo = make_algo()
     ctx = make_ctx(
-        data, info, blacklist=blacklist,
+        data,
+        info,
+        blacklist=blacklist,
         shared=ExploreParams(blacklist_radius=1.0),
     )
     decision = algo.next_goal(ctx)
@@ -233,6 +251,7 @@ def test_blacklist_causes_blocked_when_only_frontier_filtered():
 
 
 # --- goal_inset_m nudge is applied ---
+
 
 def test_nudge_applied_goal_closer_than_raw_cell():
     algo = make_algo(make_frontier_params(goal_inset_m=0.3))
@@ -268,14 +287,15 @@ def test_nudge_amount_correct():
 
 # --- F15 novelty scoring opt-in ---
 
+
 def unknown_row_map():
     # 5x3 grid, all free except row 0 fully unknown. Two candidate frontier
     # clusters: one reachable across the unknown row, one across a free row.
     info = make_info(5, 3, resolution=1.0)
     data = flat_map(5, 3, 0)
     for col in range(5):
-        data[col] = -1          # row 0 unknown
-    data[1 * 5 + 4] = -1        # single unknown by (row1,col4) → frontier near free row
+        data[col] = -1  # row 0 unknown
+    data[1 * 5 + 4] = -1  # single unknown by (row1,col4) → frontier near free row
     return data, info
 
 
@@ -307,6 +327,7 @@ def test_novelty_off_omits_telemetry_score():
 
 # --- merge_tuning invariant: blacklist_radius must exceed goal_inset_m ---
 
+
 def test_merge_tuning_rejects_radius_at_or_below_inset():
     # Exclusion coords are post-nudge, cluster cells raw (goal_inset_m apart);
     # radius <= inset would let a rejected cell reselect every tick.
@@ -325,8 +346,11 @@ def test_merge_tuning_carries_scorer_weights_and_clearance():
     # T05: the F31 weights + clearance params round-trip through the merge, and the
     # shipped default enables clearance (w_clearance > 0) to fix the wall-hug.
     frontier = make_frontier_params(
-        w_distance=2.0, w_novelty=3.0, w_clearance=4.0,
-        robot_radius=0.2, clearance_margin_m=0.07,
+        w_distance=2.0,
+        w_novelty=3.0,
+        w_clearance=4.0,
+        robot_radius=0.2,
+        clearance_margin_m=0.07,
     )
     tuning = merge_tuning(ExploreParams(), frontier)
     assert (tuning.w_distance, tuning.w_novelty, tuning.w_clearance) == (2.0, 3.0, 4.0)
@@ -339,3 +363,71 @@ def test_session_params_include_novelty_settings():
     algo = make_algo(make_frontier_params(use_novelty_scoring=True))
     params = algo.session_params()
     assert params["use_novelty_scoring"] is True
+
+
+# --- F39: ROS-free hooks (marker_spec, frontier_count, apply_params) ---
+
+
+def half_known_ctx():
+    # 6x3 grid: left half free, right half unknown -> one frontier cluster (col 1).
+    data = [0, 0, 0, -1, -1, -1] * 3
+    return make_ctx(data, make_info(6, 3), robot_xy=(0.5, 1.5))
+
+
+def make_render_ctx(info, is_exploring=True, blacklist=None, goal_xy=None):
+    return RenderContext(
+        is_exploring=is_exploring,
+        map_info=info,
+        robot_xy=(0.5, 1.5),
+        blacklist=blacklist or set(),
+        goal_xy=goal_xy,
+        params=ExploreParams(),
+        patience=14,
+    )
+
+
+def test_frontier_count_counts_clusters_after_a_tick():
+    algo = make_algo()
+    ctx = half_known_ctx()
+    algo.next_goal(ctx)
+    assert algo.frontier_count(make_render_ctx(ctx.map_info)) == 1
+
+
+def test_frontier_count_zero_before_any_tick():
+    assert make_algo().frontier_count(make_render_ctx(None)) == 0
+
+
+def test_frontier_count_excludes_clusters_below_min_size():
+    algo = make_algo(make_frontier_params(min_frontier_size=10))
+    ctx = half_known_ctx()
+    algo.next_goal(ctx)
+    assert algo.frontier_count(make_render_ctx(ctx.map_info)) == 0
+
+
+def test_marker_spec_lists_frontier_cells_in_world_coords():
+    algo = make_algo()
+    ctx = half_known_ctx()
+    algo.next_goal(ctx)
+    spec = algo.marker_spec(
+        make_render_ctx(ctx.map_info, blacklist={(9.0, 9.0)}, goal_xy=(1.0, 1.0))
+    )
+    assert spec.is_exploring is True
+    assert sorted(spec.frontier_points) == [(1.5, 0.5), (1.5, 1.5), (1.5, 2.5)]
+    assert spec.blacklist_points == [(9.0, 9.0)]
+    assert spec.goal_xy == (1.0, 1.0)
+
+
+def test_marker_spec_has_no_frontier_points_when_not_exploring():
+    algo = make_algo()
+    ctx = half_known_ctx()
+    algo.next_goal(ctx)
+    spec = algo.marker_spec(make_render_ctx(ctx.map_info, is_exploring=False))
+    assert spec.frontier_points == []
+
+
+def test_apply_params_replaces_frontier_params():
+    algo = FrontierAlgorithm()
+    tuned = make_frontier_params(min_frontier_size=42)
+    algo.apply_params(tuned)
+    assert algo.frontier_params.min_frontier_size == 42
+    assert FrontierAlgorithm.tuning_cls is FrontierParams

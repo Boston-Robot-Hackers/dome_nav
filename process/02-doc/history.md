@@ -4,6 +4,7 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+<<<<<<< HEAD
 ## 2026-11-24 — F38 closed, F39 written, robot runs
 
 - **F38 closed.** TF38.9 passed live on `f38demo`. The run used `d sl n e vo
@@ -26,6 +27,60 @@ are the source of truth; this is a narrative supplement.
   reached, then wedged on an obstacle below the lidar plane, so F37 was
   written and deferred. The I14 wedge stop worked (3 start-occupied failures
   → `NO_TARGETS_BLOCKED`). The relaunches `n2303`–`n2305` were short.
+=======
+## 2026-11-28 — survey goal redefined, design notes consolidated
+
+- New goal: a hierarchical map (rooms, doors, all obstacles). Agreed a
+  three-layer map product and a two-pass survey, built offline first.
+- Consolidated the design notes into `design-survey.md` and
+  `design-pass1-scorer.md`. The filenames in the entries below no longer
+  exist; `design-survey.md` §12 gives the commits that hold them.
+- Pruned `process/02-doc/` from 15 files to 7. Deleted `brainstorm.md`
+  (2026-06), `analysis.md` (2026-07-29), `architecture_critique_explore.md`
+  (2026-07-16) and `simhowto.md`; older entries and done feature files still
+  cite them, and git keeps them (last in `2c494e9`).
+- `notes.md` trimmed: *Key params* now points to `tunable_parameters.md`; the
+  two *Future* sections and *Known risks* removed. The mid-navigation
+  redirect that notes described as implemented (`check_goal_redirect`) is no
+  longer in the code.
+- Moved the review's verified facts to `notes.md` (*Exploration facts*) and
+  corrected the lidar height there (0.175 m above the floor, not 0.105 m).
+
+## 2026-11-27 — exploration and sensor brainstorm
+
+- Wrote `design-skeleton-exploration.md`: depth-first exploration along a
+  skeleton graph of the free space (cold start, islands, offline probe plan),
+  plus other brainstorm ideas in its §11.
+- Wrote `design-ultrasonic-sensing.md`, **parked**: sonar only pays off if
+  glass-caused frontiers show up in stage A data. If ever built, it goes on a
+  separate microcontroller; the Waveshare ESP32 base board is left alone.
+
+## 2026-11-27 — exploration design review and proposal
+
+- Reviewed the room and camera designs (`design-exploration-review.md`):
+  build neither as written.
+- Wrote `design-exploration-proposal.md`: staged plan (measure, memoryless
+  scorer, interface, parking), with a disposition table for every idea in the
+  two earlier designs.
+
+## 2026-11-26 — F39 code (unverified), camera exploration design
+
+- **F39 code:** the algorithm and its contract import without ROS. New
+  `ros_params.py` and `costmap_diagnostics.py`; `marker_spec` returns plain
+  points; `frontier_count` implemented, so `frontiers_remaining` is no longer
+  hard-wired to 0. 174 tests pass on the Mac; ROS-side tests not run.
+- Changed Python files reformatted with `ruff format`.
+- Wrote two design proposals: room-by-room and camera-advised exploration.
+
+## 2026-11-26 — literate docs audit (exploration)
+
+- Checked `04`, `06`, `07`, `08`, `09` against the code. `09` had the most
+  drift: grids are session-scoped standing subscriptions (I01), not on-demand
+  fetches; states are `IDLE`/`EXPL`/`DONE`; patience exhaustion reports
+  `NO_TARGETS_BLOCKED`; `execute_explore` has `try/finally` and sets
+  `STOPPED`. `04` and `08` also corrected; `07` was accurate.
+- Fixed the stale `CellCtx.clearance_cells` comment in `frontier_explorer.py`.
+>>>>>>> f39ad8df1318f43d73a3c6b4a1a93d0036dc79b3
 
 ## 2026-11-23 — j3 kit sync, spec rewrite, launch units (F36)
 

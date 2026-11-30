@@ -1,0 +1,312 @@
+# Design: surveying a space into a hierarchical map
+
+Date: 2026-11-28
+
+Status: **agreed direction, nothing filed, nothing built, nothing measured.**
+This is the single current design note for surveying. It replaces seven
+earlier notes (section 12). The pass 1 scorer fix has its own file,
+`design-pass1-scorer.md`.
+
+Claims marked **[unverified]** were not checked against code, logs or
+hardware.
+
+## 1. Goal
+
+A survey run ends with **one hierarchical map of the space**: its rooms, the
+openings between them, and every obstacle the robot's sensors can detect.
+
+- Naming objects or rooms, and navigating with the map, are not wanted yet.
+- Everything else (which goal to drive to, in what order, how fast) is a
+  means to this product and is judged by it.
+
+The earlier notes all answered "which frontier next?" and measured time to
+95% of lidar-known area. That can be perfect on a map with no rooms and no
+low obstacles, which is why the direction changed.
+
+## 2. The map product
+
+Three layers, all in the `map` frame.
+
+### Layer 1 — occupancy grid
+
+- The `slam_toolbox` grid: free, occupied, unknown, at 0.05 m.
+- Source: the lidar, one horizontal slice about 0.175 m above the floor (URDF
+  figure, not measured on the robot).
+- It shows walls and anything that crosses the lidar plane.
+
+### Layer 2 — depth obstacles
+
+- Cells where the depth camera saw something in the height band from just
+  above the floor to the top of the robot, and the lidar grid shows free.
+- Each mark is stored **relative to the pose-graph node it was seen from**, so
+  it can be redrawn after loop closure moves the map. **[unverified]** that
+  `slam_toolbox` exposes its corrected poses in a usable form.
+- A second grid records **where the camera has looked**. A cell the camera
+  never saw is "not checked", which is different from "clear".
+- It stays out of the global costmap, so it cannot bring back I17.
+
+### Layer 3 — rooms and obstacles
+
+- **Rooms:** regions of free space bounded by walls and doors. Each has an id,
+  an outline, an area, and its doors. The room graph (rooms joined by doors)
+  is the top of the hierarchy.
+- **Doors:** each has a position, a width, and the two rooms it joins (or one
+  room and "unresolved").
+- **Obstacles:** each belongs to one room and has:
+  - an id and a footprint (outline in the `map` frame);
+  - a source: lidar, depth, or both;
+  - a kind: freestanding (floor all round it) or attached to a wall.
+- No labels. An obstacle is a shape, not "a chair". Naming belongs to
+  `dome_semantic`.
+
+### What "done" means
+
+A survey is done when all three hold, and it reports each one separately:
+
+- **Structure complete.** No frontier remains, apart from ones listed as
+  unresolved with a reason.
+- **Rooms found.** Every region of free space belongs to a room, and every
+  door joins two rooms or is listed as leading to unresolved space.
+- **Floor checked.** In each room, the camera has looked at 90% of the free
+  floor (a starting value). The unchecked remainder is reported per room.
+
+"Done with gaps" is a normal result. A silent gap is a failure.
+
+### Known limits
+
+- **Furniture against a wall looks like wall** in a 2D slice. It becomes part
+  of the room outline, not an obstacle.
+- **Closed doors look like wall.** The room behind one is not found.
+- **Glass and mirrors** may leave holes or false free space in layer 1.
+- **Open-plan spaces** may come out as one large room. That is acceptable.
+- **The camera faces forward** and has a minimum range. Its useful depth range
+  and its floor false-alarm rate are **[unverified]**.
+- **Obstacles above the robot's height** are ignored.
+
+## 3. The approach: two passes, built offline
+
+### Pass 1 — structure
+
+- Lidar frontier exploration, as today. Its only job is walls and openings.
+- It needs to be good enough, not optimal. `design-pass1-scorer.md` holds the
+  fix; its stage A, B1 and B2 are probably sufficient. **[unverified]**
+
+### Between the passes — find the rooms
+
+- With the lidar map complete, find doors and rooms (section 4).
+- **No circularity:** the room is known before anyone reasons about it.
+- **No one-sided doors:** both sides of every door are mapped.
+
+### Pass 2 — obstacle coverage
+
+- Visit rooms in room-graph order, one at a time.
+- In each room, drive so the depth camera's footprint sweeps the free floor:
+  the perimeter first, then the interior. "Observed" means *seen by the
+  camera*, not by the lidar.
+- A 10 m lidar sees a room from one spot. A forward camera with a few metres
+  of useful depth does not, so the coverage drive earns its time.
+- Record depth marks and the where-the-camera-looked grid (layer 2).
+
+### Build the product offline
+
+- The map is not yet used for navigation, so nothing forces layers 2 and 3 to
+  be built live on the Pi.
+- Record scans, depth, TF and poses during the run. Build on the Mac or VM.
+- Heavy compute stays off the Pi, every algorithm change is a re-run on the
+  same recording, and nothing depends on the wifi link (I19).
+
+## 4. Finding rooms: the place graph
+
+**The place graph is a tool, not a layer.** It is built, used to find doors
+and rooms, and discarded. It is unstable (a small map change moves its nodes)
+and means little in large open rooms. It can be promoted later if navigation
+wants it.
+
+### What it is
+
+Shrink the free space inward from every wall at the same rate. What remains is
+a thin line down the middle of each corridor and room: the *skeleton* (medial
+axis). Written as a graph:
+
+- **Nodes:** junctions (three or more branches meet) and branch ends.
+- **Edges:** the paths between nodes, each with a length and its narrowest
+  clearance.
+
+A **door** is an edge that is narrow in the middle and wide at both ends.
+Cutting the graph at the doors leaves the **rooms**.
+
+### How it is computed
+
+1. Take the grid. Treat occupied and unknown cells as "not free".
+2. Erase clutter (below) on this working copy only.
+3. Distance transform: each free cell gets its distance to the nearest
+   non-free cell.
+4. Thin the free region to a one-cell-wide line (Zhang–Suen, or the ridge of
+   the distance transform).
+5. Prune spurs: drop branches shorter than about 0.5 m.
+6. Walk the line and extract nodes and edges.
+
+It needs `scipy` and `scikit-image` or equivalent. Built offline, so the Pi
+need not have them.
+
+### Islands
+
+The skeleton goes round an island on both sides, so **every island becomes a
+loop**.
+
+| Island | Example | Treatment |
+|---|---|---|
+| Clutter | chair and table legs, bins | Erase occupied groups below about 0.3 m across before thinning |
+| Medium | a sofa | Collapse a loop with small enclosed area into one node |
+| Large | a kitchen island, a stairwell | Keep the loop |
+
+The erased shapes are not lost: they stay in layer 1 and become obstacles in
+layer 3. A table usually shows as four leg dots in the lidar plane.
+
+### Pitfalls
+
+- **Big open rooms** give a star or a loop with no real meaning. Prune by
+  clearance.
+- **Thin-wall leaks:** a one-cell lidar dropout makes a fake edge. Require
+  edge clearance of at least `robot_radius`.
+- **Door thresholds** (how narrow, how wide either side) will be wrong in some
+  homes.
+- An alternative if the skeleton proves too noisy: a standard
+  distance-transform or morphological room segmentation. **[unverified]**
+  which works better on DOME maps.
+
+## 5. Risks
+
+- **The camera may not support pass 2.** It sits about 0.145 m above the
+  floor (URDF figure). Its minimum range, useful depth range and floor
+  false-alarm rate are **[unverified]**. This is the first thing to test.
+- **Pass 1 can still wedge on obstacles below the lidar.** F37 in the local
+  costmap is still needed.
+- **Recording depth on the Pi may be too heavy.** **[unverified]**
+- **Two passes take longer** than one. Acceptable for a survey; measure it.
+- **Pass 2 drives near walls and furniture**, where Nav2 has already shown
+  wedging and standoff problems.
+- **Nothing here has been measured.** On 2026-11-28 no saved maps, telemetry
+  or bags were found on the Mac.
+
+## 6. First steps
+
+1. **Record one bag by hand.** Teleoperate the robot through one room and a
+   doorway, recording lidar, depth, TF and `/map`. No exploration code. Find
+   the depth topic names first **[unverified]**.
+2. **Probe offline on that bag:**
+   - does the place graph give clean doors and rooms, and how many loops
+     before and after clutter filtering;
+   - do the size thresholds separate clutter from real islands;
+   - what the depth camera sees on the floor, how far out, and how many false
+     marks on bare floor;
+   - how much floor the camera covered on an ordinary drive.
+3. **Decide.** If the camera can't check the floor, pass 2 and layer 2 are
+   dropped. If it can, file features: the offline builder first, pass 2
+   driving second.
+
+Stage A of `design-pass1-scorer.md` can go ahead in parallel.
+
+## 7. Decisions made (2026-11-28)
+
+- **Layers:** the three in section 2. The place graph is a tool only.
+- **File format:** one directory per survey, holding the grid, the depth
+  layer, and a JSON or YAML file for rooms, doors and obstacles. The grid
+  export is broken today (I16) and must be fixed or worked round.
+- **Floor-checked threshold:** 90% of each room's free floor, to be revised
+  after the first recording.
+- **Where it is built:** offline on the Mac or VM first; live later if needed.
+- **Where the code lives: no new repo.** The builder goes in the `dome_nav`
+  repo, as ROS-free modules in the style of F39.
+
+## 8. Open questions
+
+- CLAUDE.md and F35 say `dome_nav` is navigation primitives only. A map
+  builder stretches that. Settle it when the first feature is filed: amend the
+  scope statement, or keep the builder as an offline tool under `tools/`.
+- May the robot record depth images of the home to its own disk?
+- How pass 2 drives inside a room (the coverage path) is not designed.
+- Skeleton on the raw grid, or a downsampled one (0.10 m) for less noise?
+
+## 9. Considered and dropped
+
+- **Room-led driving on a partial map** (perimeter and interior phases while
+  the map is still unknown). Circular: the room is only known after it is
+  driven, and a door seen from one side looks like any gap. The idea survives
+  as pass 2, on a finished map.
+- **Depth-first driving along the skeleton** during exploration. Not needed
+  once rooms are found after pass 1. It remains an option if pass 1 still
+  wanders after the scorer fix.
+- **A vision-language model judging frontiers.** A missed doorway loses a
+  room silently; the camera sits below the lidar plane, so it sees nothing
+  the lidar is blocked from; a hosted model needs the strained wifi link and
+  sends images of a home to a third party.
+- **Camera-only exit seeking** (no lidar frontiers). Same asymmetry: 90%
+  detection over six doorways finds all of them only about 53% of the time.
+- **A persistent depth layer in the global costmap.** It risks I17 (marks
+  trapping a stopped robot). Layer 2 is kept beside the costmaps instead.
+- **Closing a frontier for good because it was seen.** The map updates every
+  10 s and only after movement, so "seen and still unknown" is often just
+  stale. Parking with a freshness guard replaced it (pass 1 note, stage D).
+- **An offline closed-loop simulator.** It flatters any algorithm unless it
+  models map delay, goal tolerance and timeouts. Decision replay replaced it.
+
+## 10. Parked ideas
+
+- **Ultrasonic sensors.** Sound reflects off glass, mirrors and black
+  surfaces that fool the lidar. **Revive when** failed frontiers are seen to
+  cluster at windows, glass doors or mirrors. First test: one sensor on a
+  separate microcontroller (not the Waveshare base board), logged beside the
+  lidar while facing glass, a mirror, a black surface and a plain wall. An
+  HC-SR04's 5 V echo pin needs a divider on a 3.3 V board.
+- **A second, low-mounted lidar** for the band below 0.175 m. Not examined.
+- **Frontiers from the global costmap** instead of `/map`: goals would land in
+  navigable space without the nudge. Unknown is 255 there, not -1.
+- **Adaptive goal distance:** skip frontiers the lidar will uncover anyway on
+  the way to a farther goal.
+- **Tour planning:** order all frontiers as a shortest tour, not greedy
+  next-best.
+- **Expected gain behind a frontier:** size the unknown region it opens onto.
+- **Why a frontier exists:** range limit, shadow, dropout or too-narrow gap,
+  each wanting a different action.
+- **Building priors:** dominant wall directions, gaps in straight walls as
+  likely doors.
+- **Active SLAM:** revisit a known place when the pose graph has gone long
+  without a loop closure.
+
+## 11. Prior art
+
+Read in full:
+
+- **Bao et al., "Topology-based Visual Active Room Segmentation", ICRA 2025.**
+  Door candidates by ray casting, filtered by an RGB door detector; a room
+  graph. Simulator only. 363 s and 93.7% coverage against 463 s and 94.6% for
+  a basic frontier method.
+  <https://freeformrobotics.org/wp-content/uploads/2025/04/ICRA2025_Segmentation.pdf>
+
+Known only from search summaries, so **[unverified]**:
+
+- VLFM, frontiers ranked by a vision-language model:
+  <https://arxiv.org/pdf/2312.03275>
+- NoMaD, image-based exploration with a topological graph:
+  <https://arxiv.org/pdf/2310.07896>
+- Antonazzi et al., door detectors from a robot's viewpoint:
+  <https://arxiv.org/abs/2203.03959v1>
+- CapNav, vision-language models and tight passages:
+  <https://arxiv.org/pdf/2602.18424>
+
+## 12. Where this came from
+
+Consolidated on 2026-11-28 from seven notes, now deleted. The originals are
+in git:
+
+| Deleted note | Last commit holding it |
+|---|---|
+| `design-room-exploration.md`, `design-camera-exploration.md` | `2c494e9` (added in `f5de391`) |
+| `design-exploration-review.md` | `2c494e9` (added in `6139c05`) |
+| `design-skeleton-exploration.md`, `design-ultrasonic-sensing.md` | `2c494e9` |
+| `design-map-product.md`, `design-two-pass-survey.md` | never committed; merged here whole |
+
+`design-exploration-proposal.md` was trimmed and renamed
+`design-pass1-scorer.md`. The review's verified facts moved to `notes.md`
+(*Exploration facts*).
