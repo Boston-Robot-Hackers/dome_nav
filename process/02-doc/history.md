@@ -4,6 +4,29 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-11-24 — F38 closed, F39 written, robot runs
+
+- **F38 closed.** TF38.9 passed live on `f38demo`. The run used `d sl n e vo
+  vi` plus the announcer, all on the robot.
+  - **Speech, log and telemetry all passed.** The files are
+    `explore-2026-11-24-f38demo.jsonl` and `slam-…-f38demo.jsonl`, and every
+    row has a `stamp`.
+  - **The run itself:** 17 goals and 4 reached. **10 timed out at the fixed
+    25 s.** All the reached goals were ≤ 2.3 m away, and the timeouts were
+    mostly 1.7–4.8 m.
+  - Goals 12 and 13 were aborted. Goals 15–17 got stuck, which fired the I14
+    wedge stop (`NO_TARGETS_BLOCKED`), working live. The robot was close to
+    an obstacle but not touching it.
+  - **Load:** the Pi's load average was 6.7 on 4 cores. `explorer_manager`
+    used 39% CPU and `dome_vision_ros` 38%.
+  - I18 happened again: the only map save was about 11 s after launch.
+- **F39** (`--unit` → `--options`) was written and approved, but not started.
+- **I18 and I19 lowered to low priority.**
+- **2026-11-23 evening runs:** `n2302` explored about 56 m² with 3 goals
+  reached, then wedged on an obstacle below the lidar plane, so F37 was
+  written and deferred. The I14 wedge stop worked (3 start-occupied failures
+  → `NO_TARGETS_BLOCKED`). The relaunches `n2303`–`n2305` were short.
+
 ## 2026-11-23 — j3 kit sync, spec rewrite, launch units (F36)
 
 - **Process kit:** `.claude/` synced to j3 (not `settings.local.json`);

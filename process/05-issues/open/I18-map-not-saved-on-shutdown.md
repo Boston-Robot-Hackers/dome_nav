@@ -1,5 +1,7 @@
 # I18 The map is not saved on shutdown — only the first-map save survives
 
+**Priority**: Low (lowered 2026-11-24; parked, not being worked).
+
 ## Symptom
 
 2026-11-23 robot runs `n2302`–`n2305`: each map's `.posegraph` / `.data`

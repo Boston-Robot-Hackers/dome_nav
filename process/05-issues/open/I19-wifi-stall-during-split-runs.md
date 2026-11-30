@@ -1,5 +1,7 @@
 # I19 Pi unreachable for minutes during robot + VM runs (suspected wifi packet load)
 
+**Priority**: Low (lowered 2026-11-24; parked, not being worked).
+
 ## Symptom
 
 2026-11-23, around 19:30–19:40, during the `n2302`–`n2305` robot + VM runs:

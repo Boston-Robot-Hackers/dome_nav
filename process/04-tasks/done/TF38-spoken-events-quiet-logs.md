@@ -120,9 +120,32 @@ table, then run the whole suite.
 
 ## TF38.9 — Live verify
 
-**Status**: not done
+**Status**: done
 
 **Description**: Run the F38 demo on the robot: hear the events, check the log
 is short and the new telemetry file name is used.
 
 **Test**: manual; record the result here.
+
+### Result (2026-11-24): pass
+
+The whole stack ran on the robot, not split with the VM: `bl dome2
+robot.launch.py --options "d sl n e vo vi" --map_name f38demo` plus `bl dome_nav
+robot.launch.py --unit announcer`.
+
+- **Speech:** pass. The start, each goal and its result, the wedge and the end
+  were all heard. Before the run, a fake `map_saved` event was also spoken.
+- **Log:** pass. About one line per event, plus warnings.
+- **Telemetry:** pass. The files are `explore-2026-11-24-f38demo.jsonl` (38
+  rows) and `slam-2026-11-24-f38demo.jsonl` (2 rows). Every row has a `stamp`.
+
+### Run notes (not F38 defects)
+
+- **Goals:** 17 sent in about 6 minutes and 4 reached. 10 hit the fixed 25 s
+  goal timeout, 2 were aborted, and goals 15–17 got stuck.
+- **I14 live:** after 3 stuck goals the explorer reported `wedged` and ended
+  with `NO_TARGETS_BLOCKED`. The robot was close to an obstacle but not
+  touching it.
+- **I18 again:** the only map save was about 11 s after launch.
+- **Load:** the Pi's load average was 6.7 on 4 cores. `explorer_manager` used
+  39% CPU and `dome_vision_ros` 38%.

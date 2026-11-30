@@ -81,6 +81,12 @@ uses `nav2_params_explore_real.yaml`, which already carries the Kilted fix.
 `nav_experiment`, `nav2_experiment_navigation` and `just_explorer` were deleted
 on 2026-11-19 (dome2 F05, TF05.3). Git history keeps them.
 
+## Cross-machine and dome2 commands
+
+- **Cross-machine CLI checks** need the daemon off and a longer spin:
+  `ros2 node list --no-daemon --spin-time 10`.
+- **dome2's tests** run with the system Python: `/usr/bin/python3 -m pytest`.
+
 ## Exploration control
 
 Exploration is the `ExploreArea` action (`dome_nav_msgs`) served at
