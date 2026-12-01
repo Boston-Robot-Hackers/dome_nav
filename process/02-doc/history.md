@@ -13,8 +13,9 @@ are the source of truth; this is a narrative supplement.
   as components in `nav2_container`. Live checks open.
 - **F39:** the ROS-side tests ran for the first time, on the robot: 375 pass.
   The guard test was shown to fail on an injected ROS import.
+  **F39 closed** after the sim run on the VM (TF39.7).
 - **Sim launch:** `sim_nav_full.launch.py` aborted on the VM with *"File name
-  too long"*; it now sets a short process title. Not yet confirmed on the VM.
+  too long"*; it now sets a short process title. Confirmed on the VM.
 - **I19:** the overload was measured as a DDS discovery storm on loopback; it
   did not return after a power cycle, but bursts did.
 

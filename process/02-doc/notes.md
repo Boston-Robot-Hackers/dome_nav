@@ -126,6 +126,15 @@ Rescued from the deleted `simhowto.md` (2026-11-28). Not re-run since.
   `ros2 run tf2_ros tf2_echo map odom`, then
   `ros2 action info /navigate_to_pose`.
 - **Gate events:** `ros2 topic echo /collision_monitor_state`.
+- **RViz on the VM (seen 2026-11-30):** slow to open, and the Map display logs
+  a GLSL shader link error (`indexed_8bit_image`) under software rendering.
+  Markers still draw. Start RViz before the sim stack if it hangs.
+- **`ros2 node list` hangs:** `ros2 daemon stop`, then
+  `ros2 node list --no-daemon --spin-time 10`. A VM reboot cleared it once.
+- **Launch aborts with "File name too long":** ROS names its log file after
+  the process title, which `better_launch` fills with every launch argument.
+  `sim_nav_full.launch.py` sets a short title for this reason; a launch file
+  with a long argument list needs the same.
 
 ## Telemetry convention (F38, all DOME packages)
 

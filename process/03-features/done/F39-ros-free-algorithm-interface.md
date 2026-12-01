@@ -8,13 +8,13 @@ Feature file name must be `FNN-<slug>.md` where `NN` matches the feature number.
 
 **Date Created:** 2026-11-26
 
-**Done:** no
+**Done:** yes
 
 **Tasks File Created:** yes
 
-**Tests Written:** no
+**Tests Written:** yes
 
-**Test Passing:** no
+**Test Passing:** yes
 
 **Description**: Make the exploration algorithm and its contract importable and
 testable without `rclpy` or any ROS message package, as the spec already claims

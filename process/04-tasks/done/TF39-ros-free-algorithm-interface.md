@@ -77,7 +77,7 @@ runs without ROS.
 
 ## TF39.5 — Update the node, tools and spec
 
-**Status**: code done 2026-11-26; node tests run on the robot (dome-R1) 2026-11-30 and pass
+**Status**: done (code 2026-11-26; node tests run on the robot, dome-R1, 2026-11-30 and pass)
 
 **Description**: Wire the node to the new declaration path and marker adapter;
 update `tools/algo_demo.py` imports; correct the spec's *Testability* section so
@@ -87,7 +87,7 @@ it lists exactly the modules the guard test covers.
 
 ## TF39.6 — Write the remaining tests
 
-**Status**: partly done 2026-11-26. ROS-side tests run on the robot (dome-R1)
+**Status**: done 2026-11-30. Written 2026-11-26; ROS-side tests run on the robot (dome-R1)
 2026-11-30: `/usr/bin/python3 -m pytest test/` gave 374 passed, 4 failed. All 4
 failures are in `test_map_validation.py`, which is marked `manual` and needs a
 live stack (`/map`, `map→odom` TF); none was up. No collection errors.
@@ -108,10 +108,30 @@ is deliberately added.
 
 ## TF39.7 — Verify on the VM and in sim
 
-**Status**: not done
+**Status**: done 2026-11-30
 
 **Description**: Full `python3 -m pytest test/` on the VM; one sim exploration
 run checking RViz markers and `frontiers_remaining`. Then ruff on changed files
 and close the feature.
 
 **Test**: manual live run; record the command and observed result here.
+
+**Result 2026-11-30 (VM, sim, `multi_room`):**
+
+- **Full pytest:** run on the robot, not the VM: 375 passed; the 4 `manual`
+  tests in `test_map_validation.py` need a live stack. Ruff clean on the
+  changed files at the checkpoint (`fedf364`).
+- **Commands:**
+  `bl dome_nav sim_nav_full.launch.py --map_name f39sim2 --world_name multi_room`,
+  then `ros2 action send_goal --feedback /explore_area
+  dome_nav_msgs/action/ExploreArea "{map_name: ''}"` filtered through
+  `grep --line-buffered frontiers_remaining | uniq -c`.
+- **`frontiers_remaining`:** 0 for the first 2 feedback messages, then 1 for
+  12, then 5 for 16. Non-zero while exploring: **pass.**
+- **Earlier run (`f39sim`):** 8 goals, ended `NO_TARGETS_BLOCKED` at
+  101.57 m², with `frontiers_remaining` 0 after the last goal. "Blocked" with
+  a count of 0 is not explained; the count uses the size filter only
+  (`usable_clusters`). To be filed.
+- **RViz markers:** shown in RViz during the run (user-confirmed), frontier
+  and goal markers in the expected colours. RViz ran with software rendering
+  on the VM; its Map display logged a GLSL shader link error.

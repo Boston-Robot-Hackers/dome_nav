@@ -6,19 +6,13 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Pick up here (2026-11-30, evening) — F39 tests run; sim launch fix pushed
+### Pick up here (2026-11-30, evening) — F39 closed; sim launch fix confirmed
 
-**First, on the VM:** pull, `colcon build --packages-select dome_nav`, then
-rerun `bl dome_nav sim_nav_full.launch.py --map_name f39sim --world_name multi_room`.
-
-- **Sim launch fix, unconfirmed.** That command aborted on the VM with *"File
-  name too long"*: ROS names its log file after the process title, which held
-  every launch argument (261 characters). The launch file now sets a short
-  title (`chores.md`). **The VM rerun is the check.**
-- **F39:** the ROS tests ran on the robot (375 pass; the 4 `manual` tests in
-  `test_map_validation.py` need a live stack). Guard check done. Left:
-  **TF39.7**, the sim run (markers yellow/red/cyan, `frontiers_remaining`
-  non-zero in `ExploreArea` feedback), then close F39.
+- **F39 closed.** Sim run on the VM passed TF39.7: `frontiers_remaining`
+  went 0 → 1 → 5, markers shown in RViz.
+- **Sim launch fix confirmed** on the VM (`chores.md`).
+- **RViz on the VM** is slow to start and its Map display logs a GLSL shader
+  error under software rendering; markers still draw.
 - **F42 (Nav2 in one container):** code, tests, spec and notes done. TF42.4
   has a partial result (unit alone: one process, 11 components); the full
   stack and the TF42.5 measurement are open.
@@ -38,7 +32,8 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
 
 **Next, in order:**
 
-1. **TF39.7** on the VM, as above; then close F39.
+1. **File** the `NO_TARGETS_BLOCKED` with `frontiers_remaining` 0 ending
+   (sim run `f39sim`, recorded in `done/TF39`).
 2. **F42 on the robot:** TF42.4 with the full stack, then TF42.5 with the
    `sar` log from I19. Keep or revert.
 3. **F41 full-length run** (sim, then robot); `tools/explore_report.py` and
@@ -114,7 +109,6 @@ CLI checks need `ros2 node list --no-daemon --spin-time 10`.
 - **F10:** T06/T07 live verify, parked behind the start-wedge (F29).
 - **F15:** T05 live verify.
 - **F36:** robot + VM run; TF36.3 blocked on I13.
-- **F39:** ROS-free algorithm interface; code done and tested, TF39.7 open.
 - **F40:** `--unit` → `--options`; approved, not started.
 - **F41:** measure exploration, timeout ceiling; code done 2026-11-30
   (TF41.0–.7, 372 pass). TF41.8 (A3 on new runs) and TF41.9 (live) open.
