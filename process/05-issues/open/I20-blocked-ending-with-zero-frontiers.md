@@ -1,0 +1,67 @@
+# I20 Exploration ends `NO_TARGETS_BLOCKED` while reporting zero frontiers
+
+**Priority**: Medium (set 2026-12-01).
+
+**Date Created:** 2026-12-01
+
+## Symptom
+
+Sim run `f39sim` on the VM (2026-11-30, world `multi_room`): 8 goals, then the
+session ended `NO_TARGETS_BLOCKED` at 101.57 m². The last `ExploreArea`
+feedback had `frontiers_remaining` 0.
+
+The spec gives the two endings opposite meanings (`spec.md`, *ExploreArea*):
+
+- `EXPLORED_DONE`: no frontiers left.
+- `NO_TARGETS_BLOCKED`: frontiers remain, none reachable.
+
+So the result said frontiers remain and the feedback said none do. A caller
+such as `dome_mission` cannot tell whether the area was finished.
+
+The run is recorded in `process/04-tasks/done/TF39-*.md` (*Earlier run*).
+
+## What was checked
+
+Code reading only. The run's telemetry is on the VM, not on the robot, and was
+not read.
+
+- **The done test** is in `FrontierAlgorithm.next_goal`
+  (`frontier_algorithm.py`): `EXPLORED_DONE` only when
+  `find_frontier_clusters` returns *no clusters at all*, of any size. Any
+  cluster, however small, makes the decision `blocked`.
+- **The count** is `frontier_count` → `usable_clusters`, which keeps only
+  clusters of at least `min_frontier_size` cells.
+- **So the two disagree by construction:** when every remaining cluster is
+  smaller than `min_frontier_size`, the decision is `blocked` and the count
+  is 0.
+- **The node** then waits `NO_TARGET_PATIENCE` ticks, clears the blacklist
+  once, waits again, and ends `NO_TARGETS_BLOCKED`
+  (`explorer_manager_node.py`, `handle_no_target`).
+
+## Theory (unverified)
+
+At the end of `f39sim` only frontier specks were left: clusters below
+`min_frontier_size`. The algorithm treats specks as "frontiers remain", the
+count does not, and the session ends blocked when it was in effect done.
+
+**To confirm:** the run's exhaustion dump prints the filter-stage counts
+(`too_small`, `large_clusters`). The theory holds if `large_clusters` was 0
+and `too_small` was not.
+
+**A second path, not ruled out:** the wedged ending (three stuck goals from
+one pose) also sets `NO_TARGETS_BLOCKED`. With usable frontiers left the count
+would not be 0 there, so it fits the symptom less well.
+
+## Possible fixes (none chosen)
+
+- **Done when no usable cluster is left:** `next_goal` returns `done` when
+  every cluster is below `min_frontier_size`. This changes when a session
+  ends, so it needs a spec line and a test.
+- **Leave the ending, fix the count:** make `frontiers_remaining` count what
+  the done test counts. The result and feedback would agree, but a finished
+  area would still end as blocked.
+
+## Related
+
+- Spec open decision 5 (save the map on `EXPLORED_DONE`) depends on this
+  ending being right.

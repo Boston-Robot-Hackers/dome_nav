@@ -4,6 +4,16 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-12-01 — robot run `f41full2`, Nav2 bringup fix, I20
+
+- **Nav2 bringup fixed:** with the full stack, composed Nav2 (F42) aborted
+  because `behavior_server` published `cmd_vel_nav` as `TwistStamped`.
+  `enable_stamped_cmd_vel: false` added to `behavior_server` and
+  `docking_server`; `test_nav2_params.py`. Confirmed on the robot.
+- **Run `f41full2`:** 15 goals in 408 s. Three jumps, all clearance-caused
+  in replay. Loopback bursts only at startup.
+- **I20 filed:** a session ends `NO_TARGETS_BLOCKED` with zero frontiers.
+
 ## 2026-12-01 — F30 code and tests, `.claude` synced to j3
 
 - **F30** (path distance for frontier goals, stage B1) moved from `deferred/`

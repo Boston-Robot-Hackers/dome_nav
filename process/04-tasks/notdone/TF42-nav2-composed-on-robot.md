@@ -120,6 +120,34 @@ without the hardware.
   only the empty container. `--help` on the launch file also crashes
   (`'Docstring' object has no attribute 'expandtabs'`). Neither is F42's.
 
+**Full stack, first try 2026-12-01 (`f41full1`): failed.** Nav2 bringup
+aborted, and the explorer waited on a `NavigateToPose` server that never came
+up. The robot did not move.
+
+- **Log:** `behavior_server` failed to configure with *"create_publisher()
+  called for existing topic name rt/cmd_vel_nav with incompatible type
+  TwistStamped"*; `lifecycle_manager_navigation` then aborted bringup.
+- **States:** controller, smoother, planner and route servers `inactive`;
+  the other five `unconfigured`.
+- **Cause:** `behavior_server` was on the Kilted default (`TwistStamped`)
+  while `controller_server` publishes `Twist` on the same topic. Separate
+  processes tolerated that; one process does not.
+- **Fix:** `enable_stamped_cmd_vel: false` on `behavior_server` and
+  `docking_server`, real and sim files; `test_nav2_params.py`.
+  `docking_server` was added on the expectation of the same error, not seen.
+- **The partial result above missed it:** it counted components and did not
+  check lifecycle states.
+- **Unverified:** before F42, `behavior_server`'s spin and back-up output was
+  `TwistStamped` on a topic read as `Twist`, so recoveries may have done
+  nothing.
+
+**Full stack, second try 2026-12-01 (`f41full2`), after the fix: pass.**
+
+- One `component_container_isolated` process; no separate Nav2 servers.
+- All ten servers `active`, `docking_server` included.
+- An `ExploreArea` goal moved the robot: 15 goals, 9 reached.
+- The node list was not compared with a pre-F42 list.
+
 ## TF42.5 — Measure against the I19 baseline
 
 **Status**: not done
@@ -136,3 +164,23 @@ revert and move I19 to its next candidate.** One clean run does not prove the
 storm is gone, since `f41demo3` had none either; say so in the result.
 
 **Test**: manual, on the robot; the result is recorded here.
+
+**Result 2026-12-01 (robot, `f41full2`, 408 s of exploration, 5 s `sar`):**
+
+- **Loopback:** median 362 packets/s. Nine samples above 9,000, peak 24,549,
+  all between 11:51:07 and 11:51:57: stack startup and the first seconds of
+  exploration. **None above 5,000 in the seven minutes after.**
+- **wlan0:** median 335 packets/s, peak 2,687.
+- **Load average:** not logged by `sar -n DEV`. Read by hand: about 10 at
+  11:52 (see below), 3.8 at 12:00 just after the run.
+- **Nav2 log:** 6 *missed its desired rate* warnings, all in the first
+  minute; no ACK timeouts; no *"Costmap timed out"*; 2 transform
+  extrapolation errors and 2 collision-monitor stops.
+- **Report:** 15 goals, 9 reached, 5 aborted, 1 timeout.
+- **Contaminated first minute:** ten `ros2 lifecycle get` calls were run in
+  a row at 11:51:54 to check the servers. The load of about 10, the two
+  transform errors and one collision-monitor stop fall at that second.
+- **Against the baseline:** `f41demo3` had bursts of 10,000–21,500 during the
+  run; this run had them only at startup. **One clean run does not prove the
+  storm is gone;** `f41demo3` had no storm either.
+- **Keep or revert:** not decided.

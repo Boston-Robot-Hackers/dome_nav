@@ -6,19 +6,24 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Pick up here (2026-12-01) — F30 code and tests done; `.claude` synced to j3
+### Pick up here (2026-12-01, afternoon) — robot run `f41full2`; Nav2 bringup fixed
 
-- **F30 (path distance, stage B1):** code and tests done (TF30.0–.10, 411
-  pass). `use_path_distance` is off by default. TF30.11 (live) is open.
-- **`.claude/` synced to the j3 kit:** literate docs are regenerated on demand
-  with `/literate`; a feature's tests are written once, after the behaviour
-  settles; reader-facing output is prototyped first. TF30 predates these rules.
-- **Stale literate docs** (not regenerated): `06`, `07`, `08`, `09`, `13`,
-  `X14` (F30); `X06`, `X08`, `X10`, `X11`, `X12` (changed 2026-11-30).
-  `path_distance.py` has no doc.
-- **Plain `pytest test/` runs the 4 `manual` tests** in
-  `test_map_validation.py`; they fail without a live stack (`chores.md`).
-- **F42, F41, I19:** unchanged; see the lists below.
+- **Run `f41full2` (robot, 408 s, 15 goals):** 9 reached, 5 aborted, 1
+  timeout. Ended wedged at a low barrier the lidar can't see, so it is still
+  not full-length. Results in TF41.8, TF41.9, TF42.4, TF42.5.
+- **Clearance causes the jumps:** 3 jumps, all gone in replay without the
+  clearance bonus; 4 of 4 with `f41demo3`. This supports B2 (F43, not filed).
+- **B2 and F30 need a guard first:** the metre cost picked a goal inside
+  Nav2's 0.5 m tolerance on 6 of 15 goals, path distance on 1. Apply
+  `min_frontier_dist` to the inset goal.
+- **F42 works with the full stack** after a fix: `behavior_server` and
+  `docking_server` lacked `enable_stamped_cmd_vel: false` (`chores.md`).
+  Loopback bursts only at startup. **Keep or revert: not decided.**
+- **F30:** code and tests done, flag off. TF30.11 (live) open.
+- **Stale literate docs** (run `/literate`): `06`, `07`, `08`, `09`, `13`,
+  `X14`, `X06`, `X08`, `X10`, `X11`, `X12`; `path_distance.py` has none.
+- **Don't run `ros2` CLI checks while the robot explores:** ten in a row
+  pushed the load to 10 and tripped a collision-monitor stop.
 
 **Goal:** a *hierarchical map* (rooms, doors, all obstacles), not faster
 exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
@@ -27,26 +32,24 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
 
 **Next, in order:**
 
-1. **File** the `NO_TARGETS_BLOCKED` with `frontiers_remaining` 0 ending
-   (sim run `f39sim`, recorded in `done/TF39`).
-2. **F42 on the robot:** TF42.4 with the full stack, then TF42.5 with the
-   `sar` log from I19. Keep or revert.
-3. **F41 full-length run** (sim, then robot); `tools/explore_report.py` and
-   `tools/explore_replay.py` on the result (TF41.8, TF41.9). Repeat with
+1. **File F43 (B2, metre cost)** with the minimum-distance guard; add the
+   guard to F30.
+2. **Full-length run on the robot, low barrier moved away:** closes TF41.8
+   and TF41.9, and is F42's second data point (TF42.5). Repeat with
    `use_path_distance` on for TF30.11.
-4. **Skeleton probe on saved grids (no robot):** 12 grids are in
+3. **Skeleton probe on saved grids (no robot):** 12 grids are in
    `~/.dome/slam_maps/*.pgm` on the robot; some may be early snapshots (I18).
    Does the place graph give clean doors and rooms (`design-survey.md` §6)?
-5. **Survey bag (needs the robot), for the camera:** one teleoperated run
+4. **Survey bag (needs the robot), for the camera:** one teleoperated run
    through a room and a doorway: lidar, `/oak/depth` (`camera.depth` on), TF,
    `/map`; check `/oak/camera_info`. **If the camera can't check the floor,
    pass 2 and the depth layer are dropped.**
-6. **Exploration-failure bag:** `--options "d sl n e vo"`, nudge first (I17);
+5. **Exploration-failure bag:** `--options "d sl n e vo"`, nudge first (I17);
    record `/tf /tf_static /odom /scan /map /plan /local_costmap/costmap
    /cmd_vel /cmd_vel_smoothed /navigate_to_pose/_action/status
    /explore/markers /explore/status /dome_nav/events` into `~/bags/<name>`.
-7. **F40** (`--unit` → `--options`): approved, not started.
-8. **I19** wifi test (commands in its issue file), then **I18**, **I16**.
+6. **F40** (`--unit` → `--options`): approved, not started.
+7. **I19** wifi test (commands in its issue file), then **I18**, **I16**.
 
 **Found, not yet filed:**
 
@@ -113,11 +116,9 @@ CLI checks need `ros2 node list --no-daemon --spin-time 10`.
 - **F40:** `--unit` → `--options`; approved, not started.
 - **F41:** measure exploration, timeout ceiling; code done 2026-11-30
   (TF41.0–.7, 372 pass). TF41.8 (A3 on new runs) and TF41.9 (live) open.
-  Two short runs are in the task file; `f41demo3` has the first jump,
-  clearance-caused in replay.
-- **F42:** Nav2 composed in one process; code done. TF42.4 has a partial
-  result (unit alone: one process, 11 components); the full stack and
-  TF42.5 are open.
+  Three runs are in the task file; none full-length.
+- **F42:** Nav2 composed in one process. TF42.4 passed on the robot; TF42.5
+  has one run. Keep or revert open.
 
 ### Deferred (`process/03-features/deferred/`)
 
@@ -142,5 +143,7 @@ CLI checks need `ros2 node list --no-daemon --spin-time 10`.
 - **I19 (low):** the Pi becomes unreachable during split runs. The storm did
   not return after the power cycle, but bursts of 10,000–21,500 packets/s
   did. F42 is the candidate fix.
+- **I20 (medium):** a session ends `NO_TARGETS_BLOCKED` with `frontiers_remaining` 0.
+  Theory: only clusters below `min_frontier_size` were left. Unverified.
 - **I14** works live (2026-11-24). **I15** (clean stop mid-session) still
   needs a live check. Both are in `closed/`.

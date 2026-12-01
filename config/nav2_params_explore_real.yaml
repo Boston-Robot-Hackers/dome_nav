@@ -251,6 +251,9 @@ smoother_server:
       do_refinement: true
 behavior_server:
   ros__parameters:
+    # KILTED: Twist, like controller_server; both publish cmd_vel_nav, and one
+    # process cannot hold two types on a topic (F42).
+    enable_stamped_cmd_vel: false
     local_costmap_topic: local_costmap/costmap_raw
     global_costmap_topic: global_costmap/costmap_raw
     local_footprint_topic: local_costmap/published_footprint
@@ -379,6 +382,8 @@ collision_monitor:
       enabled: true
 docking_server:
   ros__parameters:
+    # KILTED: Twist, like the other cmd_vel publishers in nav2_container (F42).
+    enable_stamped_cmd_vel: false
     controller_frequency: 50.0
     initial_perception_timeout: 5.0
     wait_charge_timeout: 5.0

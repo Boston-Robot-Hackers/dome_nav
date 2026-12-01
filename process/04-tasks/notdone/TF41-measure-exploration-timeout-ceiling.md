@@ -229,6 +229,38 @@ Still short, but it has the first jump.
   a spin recovery ran out of time. These line up with the loopback bursts
   recorded in I19.
 
+**Third result 2026-12-01 (robot, `f41full2`):** one run, 408 s, 15 goals,
+ended `NO_TARGETS_BLOCKED` (`wedged`) at a low barrier the lidar does not see.
+The longest run so far, but cut short again.
+
+- **Outcome:** 9 reached, 5 aborted, 1 timeout. Speeds 0.02–0.15 m/s.
+- **Timeouts:** 1 of 15 (goal 11, at its 58.8 s ceiling, 0.7 m short).
+- **Goals reached after 25 s:** four (2, 4, 6, 7); the old rule would have
+  cut them.
+- **Jumps 3, revisits 2.** Goals 4, 9 and 13, at 4.17, 6.82 and 6.51 m.
+- **Replay:** live reproduces 15 of 15.
+
+| Goal | Live | `no_clearance` | `no_clearance_bonus` | `metre_cost` | `path_distance` |
+|---|---|---|---|---|---|
+| 4 | 4.17 m | 2.01 | 2.01 | 0.87 | 4.38 |
+| 9 | 6.82 m | 1.77 | 1.57 | 0.21 | 0.28 |
+| 13 | 6.51 m | 2.45 | 0.86 | 0.83 | 1.26 |
+
+- **All three jumps are clearance-caused in replay.** Without the clearance
+  bonus each pick is 0.9–2.5 m away. With the one jump in `f41demo3`, that is
+  4 of 4. **The section 3 hypothesis holds on the data so far.**
+- **Without clearance the pick sits at 2.0 m on 11 of 15 goals:** that is
+  `preferred_goal_distance`, not the nearest frontier (0.5–1.8 m away).
+- **`metre_cost` picks inside Nav2's 0.5 m goal tolerance on 6 of 15 goals**
+  (0.20–0.47 m), the loop-in-place case. `path_distance` does once (goal 9,
+  0.28 m). The minimum distance must be tested on the inset goal.
+- **Two of the three jumps failed.** Goal 9 ended *"Failed to make progress"*
+  then *"Start occupied"* after 81 s; goals 10 and 11 retried the same
+  frontier. Goal 13 ended at the barrier.
+- **The ending is not a scorer fault:** goals 13–15 failed with planner
+  error 205, *"Start occupied"*, at (-2.15, 2.43). The user saw the robot
+  against a low barrier, wheels spinning (F37, I17 / F29).
+
 ## TF41.9 — Live verify
 
 **Status**: not done
@@ -249,3 +281,9 @@ output* item met again: a `.decisions.jsonl` file was written; goals 2 and 3
 were kept past 25 s and reached; the live scorer reproduces 9 of 9 picks; the
 jump column flagged goal 7. The run ended early (wedged), so it is still not
 full-length.
+
+**Third result 2026-12-01 (robot, `f41full2`):** every *Expected output* item
+met on a 15-goal run: the `.decisions.jsonl` file was written; four goals
+were kept past 25 s and reached; the timed-out goal has a `robot_xy`; the
+live scorer reproduces 15 of 15 picks; the jump column flagged goals 4, 9
+and 13. The run ended wedged after 408 s, so it is still not full-length.

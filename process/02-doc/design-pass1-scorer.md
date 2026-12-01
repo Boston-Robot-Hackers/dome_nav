@@ -6,8 +6,8 @@ the two 11-30 runs (*What the 11-30 runs showed*)
 
 Status: **stage order and decisions agreed 2026-11-30** (section 9).
 **Stage A and C3 are built (F41)**; its two live steps wait for a full-length
-run. **B1 is filed as F30**, revived 2026-12-01, not yet approved. This is the
-pass 1 part of `design-survey.md`: lidar frontier exploration that gets walls
+run. **B1 is built (F30, 2026-12-01)**, with its flag off; its live step
+(TF30.11) is open. This is the pass 1 part of `design-survey.md`: lidar frontier exploration that gets walls
 and openings.
 
 **On hold:** stages B3, C1, C2, C4 and D, until pass 1 is shown to need them.
@@ -387,7 +387,7 @@ Nav2 composition, so the next new feature is F43.
 | Stage | Work | Feature |
 |---|---|---|
 | A1–A3, C3 | Goal report, decision record, replay, timeout ceiling | F41 (built) |
-| B1 | Path distance, path nudge | F30 (revived 2026-12-01) |
+| B1 | Path distance, path nudge | F30 (built 2026-12-01, flag off) |
 | B2, B3 | Metre cost, pocket filter | new F43 |
 | C1, C2, C4 | Ranked list, hooks, heading | new F44 |
 | D1–D3 | Parking, final sweep, continuity, viewpoints | new F45 (absorbs F28's reason tags) |
