@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # frontier_algorithm.py — default frontier exploration algorithm
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-11-26
-# Updated: 2026-11-30
+# Updated: 2026-12-01
 # Open Source Under MIT license
 
 import math
@@ -54,6 +54,7 @@ class FrontierAlgorithm:
         self.latest_diag: dict | None = None
         self.latest_novelty: int | None = None
         self.latest_scored: ScoredCells | None = None
+        self.latest_path_m: float | None = None
         self.frontier_params = frontier_params or FrontierParams()
 
     def apply_params(self, params: FrontierParams):
@@ -74,14 +75,38 @@ class FrontierAlgorithm:
                 tuning.min_frontier_size,
                 tuning.min_frontier_dist,
                 tuning.max_frontier_dist,
+                self.latest_scored.path_field,
             )
             # No clusters -> done; clusters but all filtered -> blocked, not done.
             if not clusters:
                 return GoalDecision.done()
             return GoalDecision.blocked()
         self.latest_diag = None
-        goal = nudge_toward_robot(target, ctx.robot_xy, tuning.goal_inset_m)
-        return GoalDecision.new_goal(goal)
+        return GoalDecision.new_goal(self.inset_goal(target, ctx, tuning))
+
+    def inset_goal(
+        self,
+        target: tuple[float, float],
+        ctx: ExplorationContext,
+        tuning: "FrontierTuning",
+    ) -> tuple[float, float]:
+        """Pull the goal goal_inset_m back from its frontier cell.
+
+        Along the path when the pick was made on path lengths, so the goal stays
+        on the frontier's side of a wall; else straight toward the robot.
+        """
+        scored = self.latest_scored
+        if scored.path_field is None:
+            self.latest_path_m = None
+            return nudge_toward_robot(target, ctx.robot_xy, tuning.goal_inset_m)
+        frontier_cell = scored.survivors[scored.best_index()].cell_index
+        goal_cell = scored.path_field.goal_cell(frontier_cell, tuning.goal_inset_m)
+        self.latest_path_m = scored.path_field.length_m(goal_cell)
+        return cell_to_world(goal_cell, ctx.map_info)
+
+    def goal_path_m(self) -> float | None:
+        """Path length to the last goal returned; None when it had none."""
+        return self.latest_path_m
 
     def select_target(
         self,
@@ -159,13 +184,16 @@ class FrontierAlgorithm:
     def decision_record(self) -> dict:
         """Why the last goal was picked: tuning, and the best spaced-out cells."""
         scored = self.latest_scored
-        return {
+        record = {
             "tuning": asdict(self.frontier_params),
             "candidates": top_candidates(scored, CANDIDATE_COUNT, CANDIDATE_SPACING_M),
             "nearest_candidate_m": round(
                 min(cell.dist_to_robot_m for cell in scored.survivors), 3
             ),
         }
+        if self.latest_path_m is not None:
+            record["path_m"] = round(self.latest_path_m, 3)
+        return record
 
     def session_params(self) -> dict:
         # Frontier tuning logged at session start, merged blindly by the node.
@@ -203,17 +231,19 @@ def top_candidates(scored: ScoredCells, count: int, spacing_m: float) -> list[di
         )
         if is_spaced:
             chosen.append(index)
-    return [
-        {
-            "cell_xy": [round(v, 3) for v in scored.survivors[index].world_xy],
-            "dist_m": round(scored.survivors[index].dist_to_robot_m, 3),
-            "clearance_m": round(
-                scored.survivors[index].clearance_cells
-                * scored.survivors[index].map_info.resolution,
-                3,
-            ),
-            "cost": round(scored.totals[index], 4),
-            "components": scored.components(index),
-        }
-        for index in chosen
-    ]
+    return [candidate_row(scored, index) for index in chosen]
+
+
+def candidate_row(scored: ScoredCells, index: int) -> dict:
+    """One candidate for the decision record; path_m only on path-length picks."""
+    cell = scored.survivors[index]
+    row = {
+        "cell_xy": [round(v, 3) for v in cell.world_xy],
+        "dist_m": round(math.dist(cell.world_xy, cell.robot_world_xy), 3),
+        "clearance_m": round(cell.clearance_cells * cell.map_info.resolution, 3),
+        "cost": round(scored.totals[index], 4),
+        "components": scored.components(index),
+    }
+    if scored.path_field is not None:
+        row["path_m"] = round(cell.dist_to_robot_m, 3)
+    return row

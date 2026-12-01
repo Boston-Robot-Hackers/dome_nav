@@ -19,7 +19,7 @@ unmarked is manual-review only.
 - Resolve or document mismatches between `process/02-doc/current.md` and the
   feature/task/issue files before relying on either.
 - Run relevant tests; commit only when requested.
-- Before a PR: regenerate `process/01-literate/<module>.md` for each changed source file.
+- Literate docs are regenerated on demand with `/literate`, not per commit (see `.claude/process.md`).
 
 ## Errors — report, don't guess and "fix"
 On something wrong or unexpected, raise or warn — never infer intent and
@@ -174,8 +174,17 @@ Applies to any project with a UI layer (Streamlit, Flask, Dash, etc.).
 
 ## Tests
 **MUST**
-- Never assert the wording of an English sentence (captions, notes, messages);
-  assert the values in it or the behavior, e.g. `assert at.info`, not its text.
+- Never assert the wording of an English sentence (captions, notes, messages,
+  headings, labels); assert the values in it or the behavior, e.g.
+  `assert at.info`, not its text. A reworded sentence must not break a test.
+- Make that possible in the code: **separate the decision from its wording.**
+  One function returns the decision (a kind, a reason, a number); another
+  turns it into words. Test the first.
+- Every test must be able to fail. No assertion that restates a constant
+  defined a few lines away (`assert "x" in REGISTRY`), that counts files or
+  functions, or that checks a value the test itself just set.
+- Write a feature's tests once its behaviour has settled, not while the design
+  is still moving (see `.claude/process.md`, *tasks*).
 
 **SHOULD**
 - Every public method has a test where practical; cover edge cases (empty, `None`,

@@ -4,6 +4,18 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-12-01 — F30 code and tests, `.claude` synced to j3
+
+- **F30** (path distance for frontier goals, stage B1) moved from `deferred/`
+  and coded (TF30.0–.10): `path_distance.py` runs one Dijkstra pass per goal
+  decision; `use_path_distance` (off by default) makes scoring, the goal
+  inset and the goal timeout use path length. Replay gained the
+  `path_distance` and `no_clearance_bonus` scorers. 411 tests pass.
+- **`.claude/` synced to the j3 kit:** `/literate` command added; literate
+  docs are on demand; tests are written once after the behaviour settles;
+  *agree the output before building it*; stricter test rules in the style
+  guide. `process/04-tasks/template.md` updated to match.
+
 ## 2026-11-30 — F41 and F42 code, F39 tests run, sim launch fix
 
 - **F41** code done (TF41.0–.7): goal timeout is a ceiling that grows with

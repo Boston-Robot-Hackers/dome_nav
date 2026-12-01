@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_ros_free_modules.py — pure modules must import with no ROS installed (F39)
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-11-26
-# Updated: 2026-11-30
+# Updated: 2026-12-01
 # Open Source Under MIT license
 
 import subprocess
@@ -17,6 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 PURE_MODULES = [
     "dome_nav.explore_context",
     "dome_nav.frontier_explorer",
+    "dome_nav.path_distance",
     "dome_nav.frontier_params",
     "dome_nav.frontier_algorithm",
     "dome_nav.hello_world_algorithm",

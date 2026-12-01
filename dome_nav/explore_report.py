@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # explore_report.py — per-goal report of an exploration session from telemetry
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-30
-# Updated: 2026-11-30
+# Updated: 2026-12-01
 # Open Source Under MIT license
 """Turn an ``explore-*.jsonl`` telemetry file into one row per goal.
 
@@ -42,6 +42,7 @@ class GoalRow:
     elapsed_s: float | None
     start_robot_xy: XY | None
     end_robot_xy: XY | None
+    path_m: float | None = None  # only on goals picked by path length (F30)
     speed_mps: float | None = None
     is_revisit: bool = False
     is_jump: bool | None = None
@@ -80,6 +81,7 @@ def goal_rows(rows: list[dict]) -> list[GoalRow]:
                 elapsed_s=result.get("elapsed_s"),
                 start_robot_xy=as_xy(sent["robot_xy"]),
                 end_robot_xy=as_xy(result.get("robot_xy")),
+                path_m=sent.get("path_m"),
             )
         )
     return goals
@@ -150,13 +152,14 @@ def format_value(value, digits: int = 2) -> str:
 
 def format_report(goals: list[GoalRow], summary: SessionSummary) -> str:
     header = (
-        f"{'goal':>4} {'dist_m':>6} {'status':>8} {'elapsed':>7} "
+        f"{'goal':>4} {'dist_m':>6} {'path_m':>6} {'status':>8} {'elapsed':>7} "
         f"{'speed':>5} {'revisit':>7} {'jump':>4}"
     )
     lines = [header]
     for goal in goals:
         lines.append(
-            f"{goal.goal_num:>4} {goal.dist_m:>6.2f} {goal.status:>8} "
+            f"{goal.goal_num:>4} {goal.dist_m:>6.2f} "
+            f"{format_value(goal.path_m):>6} {goal.status:>8} "
             f"{format_value(goal.elapsed_s, 1):>7} "
             f"{format_value(goal.speed_mps):>5} "
             f"{format_value(goal.is_revisit):>7} {format_value(goal.is_jump):>4}"

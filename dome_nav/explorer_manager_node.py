@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # explorer_manager_node.py — Nav2 exploration session manager, pluggable algorithm
 # Author: Pito Salas and Claude Code
-# Version: 5
+# Version: 6
 # Created: 2026-11-23
-# Updated: 2026-11-30
+# Updated: 2026-12-01
 # Open Source Under MIT license
 
 import functools
@@ -667,9 +667,13 @@ class ExplorerManagerNode(Node):
         self.current_goal_xy = xy
         self.goal_count += 1
         goal_dist = dist(xy, robot_xy)
+        # The ceiling follows the drive, so a goal round a corner gets its time.
+        path_m = self.call_hook("goal_path_m")
+        travel_m = path_m if path_m is not None else goal_dist
         self.goal_timeout_s = (
-            self.GOAL_TIMEOUT_BASE_S + goal_dist / self.GOAL_TIMEOUT_SPEED_MPS
+            self.GOAL_TIMEOUT_BASE_S + travel_m / self.GOAL_TIMEOUT_SPEED_MPS
         )
+        path_extra = {"path_m": round(path_m, 3)} if path_m is not None else {}
         # Seed no-progress tracking for check_stuck.
         self.best_dist_to_goal = goal_dist
         self.last_progress_xy = robot_xy
@@ -684,6 +688,7 @@ class ExplorerManagerNode(Node):
             goal_num=self.goal_count,
             goal_xy=rounded(xy),
             dist_m=round(goal_dist, 3),
+            **path_extra,
             timeout_s=round(self.goal_timeout_s, 1),
             robot_xy=rounded(robot_xy),
             blacklisted=len(self.blacklist),

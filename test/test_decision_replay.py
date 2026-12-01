@@ -1,22 +1,27 @@
 #!/usr/bin/env python3
 # test_decision_replay.py — ranked candidates and decision replay (F41)
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-30
-# Updated: 2026-11-30
+# Updated: 2026-12-01
 # Open Source Under MIT license
 
 import json
 import math
+from pathlib import Path
 
 import pytest
-from explore_maps import room_ctx
+from explore_maps import FRONTIER_B_XY, room_ctx, two_room_ctx
 
-from dome_nav.decision_record import decode_context, encode_decision
+from dome_nav.decision_record import decode_context, encode_decision, read_decisions
 from dome_nav.decision_replay import (
+    has_no_path,
     live_goal,
     metre_cost,
     metre_cost_goal,
+    no_clearance_bonus_goal,
+    no_clearance_goal,
+    path_distance_goal,
     replay_all,
     replay_record,
 )
@@ -24,14 +29,22 @@ from dome_nav.explore_context import MapInfo
 from dome_nav.frontier_algorithm import FrontierAlgorithm, top_candidates
 from dome_nav.frontier_explorer import (
     CellCtx,
+    cell_to_world,
+    clearance_field,
     score_cells,
     score_clearance_bonus,
     score_distance_to_preferred,
     select_cell,
+    world_to_cell,
 )
 from dome_nav.frontier_params import FrontierParams, FrontierTuning
 from dome_nav.hello_world_algorithm import HelloWorldAlgorithm
 
+ROBOT_RUN = (
+    Path(__file__).parent
+    / "fixtures"
+    / "explore-2026-11-30-f41demo3-goal1.decisions.jsonl"
+)
 RESOLUTION = 0.05
 INFO = MapInfo(width=1, height=1, resolution=RESOLUTION, origin_x=0.0, origin_y=0.0)
 ROBOT_TUNING = FrontierTuning(preferred_goal_distance=2.0, goal_inset_m=0.3)
@@ -153,7 +166,15 @@ def test_replay_all_reports_every_scorer():
         recorded_decision(room_ctx(robot_xy=(2.4, 1.2))),
     ]
     summaries = {s.scorer: s for s in replay_all(records)}
-    assert set(summaries) == {"live", "no_clearance", "metre_cost"}
+    assert set(summaries) == {
+        "live",
+        "no_clearance",
+        "no_clearance_bonus",
+        "metre_cost",
+        "path_distance",
+    }
+    assert summaries["path_distance"].no_path == 0
+    assert summaries["live"].no_path is None
     assert summaries["live"].changed == 0
     assert all(s.decisions == 2 for s in summaries.values())
 
@@ -170,3 +191,78 @@ def test_metre_cost_replay_goal_is_nudged_toward_robot():
     goal = metre_cost_goal(ctx, FrontierParams(**record["algorithm"]["tuning"]))
     assert goal is not None
     assert math.dist(goal, ctx.robot_xy) > 0.0
+
+
+# --- path distance and the clearance floor in replay (F30) ---
+
+
+def two_room_record(is_door_open: bool) -> dict:
+    tuning = FrontierParams(
+        min_frontier_size=1,
+        min_frontier_dist=0.0,
+        frontier_buffer_cells=0,
+        w_clearance=0.0,
+    )
+    return recorded_decision(two_room_ctx(is_door_open), FrontierAlgorithm(tuning))
+
+
+def test_path_distance_replay_changes_a_through_wall_pick():
+    result = replay_record(two_room_record(is_door_open=True), path_distance_goal)
+    assert result.is_changed is True
+    assert math.dist(result.replayed_xy, FRONTIER_B_XY) <= 1.5
+
+
+def test_recorded_pick_behind_a_closed_wall_has_no_path():
+    assert has_no_path(two_room_record(is_door_open=False)) is True
+    assert has_no_path(two_room_record(is_door_open=True)) is False
+
+
+def test_replay_counts_picks_with_no_path():
+    records = [two_room_record(is_door_open=False), two_room_record(is_door_open=True)]
+    summaries = {s.scorer: s for s in replay_all(records)}
+    assert summaries["path_distance"].no_path == 1
+
+
+def frontier_cell_clearance_m(ctx, goal_xy, inset_m: float) -> float:
+    """Clearance at the frontier cell a straight-nudged goal came from."""
+    reach_m = math.dist(goal_xy, ctx.robot_xy)
+    scale = (reach_m + inset_m) / reach_m
+    frontier_xy = tuple(
+        robot + (goal - robot) * scale for goal, robot in zip(goal_xy, ctx.robot_xy)
+    )
+    row, col = world_to_cell(frontier_xy, ctx.map_info)
+    clearance = clearance_field(ctx.map_data, ctx.map_info)
+    return clearance[row * ctx.map_info.width + col] * ctx.map_info.resolution
+
+
+def test_no_clearance_bonus_keeps_the_clearance_floor():
+    ctx = room_ctx()
+    # Aim the distance scorer at a doorway cell beside the jamb, 0.05 m from wall.
+    jamb_cell = (60 // 2 - 8) * 60 + 5
+    jamb_m = math.dist(cell_to_world(jamb_cell, ctx.map_info), ctx.robot_xy)
+    frontier = FrontierParams(
+        min_frontier_size=3,
+        min_frontier_dist=0.0,
+        frontier_buffer_cells=0,
+        preferred_goal_distance=jamb_m - 0.3,
+    )
+    floor_m = frontier.robot_radius + frontier.clearance_margin_m
+    dropped = no_clearance_goal(ctx, frontier)
+    kept = no_clearance_bonus_goal(ctx, frontier)
+    assert frontier_cell_clearance_m(ctx, dropped, 0.3) < floor_m
+    assert frontier_cell_clearance_m(ctx, kept, 0.3) >= floor_m
+
+
+def test_record_from_before_path_distance_still_replays():
+    (record,) = read_decisions(str(ROBOT_RUN))
+    assert "use_path_distance" not in record["algorithm"]["tuning"]
+    assert replay_record(record, live_goal).is_changed is False
+    assert replay_record(record, path_distance_goal).replayed_xy is not None
+
+
+def test_record_round_trips_path_lengths():
+    tuning = FrontierParams(min_frontier_size=3, use_path_distance=True)
+    record = recorded_decision(room_ctx(), FrontierAlgorithm(tuning))
+    assert record["algorithm"]["path_m"] > 0.0
+    assert all("path_m" in c for c in record["algorithm"]["candidates"])
+    assert replay_record(record, live_goal).is_changed is False

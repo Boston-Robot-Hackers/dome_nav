@@ -1,6 +1,7 @@
 # General
 * No code without a task; no task without a feature; no feature contradicting the spec.
 * After creating a feature + task file, stop and present the plan — no code until approved.
+* **Agree the output before building it.** For anything a person reads (a page, a report, an email, a chart), first make a prototype by hand from real data, and change it with the user until they say it is settled. Only then write the feature's code and its tests. Wording and layout change several times once they are seen; code and tests written before that are rewritten each time.
 * An unapproved feature parked after that stop does not block unrelated work elsewhere in the project — it just sits in `notdone/` until it's explicitly picked up.
 * Don't close a feature until its full test suite exists and passes.
 * Exception: simple bug fixes/refactors (no spec/behavior change) skip the feature/task pair — log as a chore.
@@ -28,8 +29,8 @@
 * Full task list before any design/code. `TFNN-<slug>.md` (`NN` matches the feature) in `process/04-tasks/{notdone,done,deferred}/`; `template.md` shows the format.
 * Each step is numbered `TFNN.N`, matching the file's own `TFNN` (e.g. `TF03.0`, `TF03.1`, ...), starting at `.0` — not a bare `T0N`.
 * `Date Created:` in the header, absolute ISO `YYYY-MM-DD`, set when the file is first written and never changed afterwards. It is the task file's own creation date, which may be later than its feature's.
-* Every step gets a test where feasible (else record why); every feature gets a dedicated test-writing task.
-* Task lists must never include a "regenerate literate docs" task — literate docs are refreshed later, at checkpoint, not as part of a feature's task list.
+* Every step says what its test will check, where a test is feasible (else record why). **The tests themselves are written once, in the feature's dedicated test-writing task, after the behaviour has settled** — not step by step while the design is still moving, when each change of mind means correcting them. A step may still be checked by running it. Exception: a bug fix or regression gets its test with the fix.
+* Task lists must never include a "regenerate literate docs" task — literate docs are refreshed later, with `/literate`, not as part of a feature's task list.
 * Last task done → move the task file to `done/`, set the feature's Done/Tests Written/Test Passing to yes, move the feature file to `done/`.
 * A repo-wide convention change (a new required header field, a renumbering scheme) applies retroactively to `done/`-archived feature and task files too, not just active `notdone/` ones, so the whole history stays on one convention.
 
@@ -55,11 +56,13 @@
 * If a project's `.claude/` predates the canonical `j3` kit's current state, flag it as stale and offer to sync, rather than silently working from the old copy.
 
 # github
-* Literate docs: apply `.claude/literate.md`'s prompt to each changed source module (Python, JavaScript, or other), save as `process/01-literate/<module>.md`.
-* Run tests and regenerate literate docs before committing/pushing.
+* Literate docs: apply `.claude/literate.md`'s prompt to a source module (Python, JavaScript, or other), save as `process/01-literate/<module>.md`.
+* **Literate docs are regenerated on demand, with `/literate`, never as part of a commit.** A module under work changes many times before it settles, and each change would rewrite its doc. Run `/literate` when a feature closes, before handing the code to someone, or when asked. `/checkpoint` only lists the docs that are stale.
+* CLAUDE.md may list modules that get no literate doc (throwaway or local-only tools, for example). A module on that list is never reported as stale.
+* Run tests before committing/pushing.
 * File headers stamp themselves: `.githooks/pre-commit` sets `Version`/`Created`/`Updated` on every staged `.py`. Never hand-edit those three fields — see the file-header rule in `.claude/style_guide.md`.
 * The hook is only active once per clone: `git config core.hooksPath .githooks`. Without it headers silently stop updating, so check it after cloning.
 * **No pull requests.** Single-developer repo: run the tests, commit, push. No review branch, no PR.
-* That sequence belongs to `/checkpoint`, which runs tests and ruff, updates `current.md`, refreshes changed literate docs, then commits and pushes. Prefer it over doing the steps by hand.
+* That sequence belongs to `/checkpoint`, which runs tests and ruff, updates `current.md`, lists stale literate docs, then commits and pushes. Prefer it over doing the steps by hand.
 * Commit or push only when asked, with a good message.
 * **Changelog** (projects with a `CHANGELOG.txt`): before every checkpoint or push, propose one line (newest first, `YYYY-MM-DD  one sentence`), or say why none is needed. The user approves or rewrites it. Nothing goes in the file without that approval. Unattended scheduled jobs are exempt. CLAUDE.md says who the sentence is written for.

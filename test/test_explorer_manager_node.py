@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_explorer_manager_node.py — unit tests for ExplorerManagerNode
 # Author: Pito Salas and Claude Code
-# Version: 6
+# Version: 7
 # Created: 2026-11-23
-# Updated: 2026-11-30
+# Updated: 2026-12-01
 # Open Source Under MIT license
 
 import json
@@ -527,6 +527,29 @@ def test_stuck_still_ends_goal_before_its_timeout(node):
     node.last_progress_time = time.monotonic() - (node.STUCK_T_S + 1.0)
     node.check_stuck()
     assert node.has_active_goal is False
+
+
+# --- the ceiling uses the path length when the algorithm gives one (F30) ---
+
+
+class PathAlgorithm(MockAlgorithm):
+    def goal_path_m(self):
+        return 6.0
+
+
+def test_goal_timeout_uses_path_length(node):
+    node.algorithm = PathAlgorithm()
+    send_goal_at(node, (2.0, 0.0))
+    assert node.goal_timeout_s == pytest.approx(90.0)
+    row = node.telemetry.write_row.call_args.args[0]
+    assert row["path_m"] == 6.0
+    assert row["dist_m"] == 2.0
+
+
+def test_goal_sent_row_has_no_path_without_the_hook(node):
+    send_goal_at(node, (2.0, 0.0))
+    row = node.telemetry.write_row.call_args.args[0]
+    assert "path_m" not in row
 
 
 # --- decision record: one per goal sent (F41) ---

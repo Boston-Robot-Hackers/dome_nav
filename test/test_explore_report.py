@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_explore_report.py — per-goal report from exploration telemetry (F41)
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-30
-# Updated: 2026-11-30
+# Updated: 2026-12-01
 # Open Source Under MIT license
 
 from pathlib import Path
@@ -100,6 +100,14 @@ def test_null_positions_are_tolerated():
     rows = [sent(1, (1.0, 0.0), robot_xy=None), result(1, robot_xy=None)]
     goals, _ = build_report(rows, [])
     assert goals[0].speed_mps is None
+
+
+def test_path_length_is_read_when_the_row_has_it():
+    with_path = {**sent(1, (1.0, 0.0)), "path_m": 3.2}
+    goals, _ = build_report([with_path, sent(2, (2.0, 0.0))], [])
+    assert goals[0].path_m == 3.2
+    assert goals[1].path_m is None
+    assert len(format_report(goals, build_report([with_path], [])[1]).splitlines()) > 2
 
 
 def test_format_report_has_a_row_per_goal():

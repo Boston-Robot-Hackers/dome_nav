@@ -7,7 +7,9 @@ Task file name must be `TFNN-<slug>.md` where `NN` matches the feature number.
 Each step is numbered `TFNN.N`, matching this file's own `TFNN` (e.g. `TF03.0`,
 `TF03.1`, ...), starting at `.0`.
 
-For each task step, add a test when feasible. If not feasible, note why.
+For each task step, say what its test will check, when a test is feasible; if
+not, note why. The tests are written once, in the dedicated test-writing task,
+after the behaviour has settled.
 
 ## TFxx.0 — task 0 is described
 

@@ -1,11 +1,14 @@
 # Design: fixing the pass 1 frontier scorer, in measured stages
 
 Date: 2026-11-27, trimmed 2026-11-28, revised 2026-11-30 against the 11-24
-robot run (section 3, *What the 11-24 run showed*)
+robot run (section 3, *What the 11-24 run showed*), and 2026-12-01 against
+the two 11-30 runs (*What the 11-30 runs showed*)
 
-Status: **stage order and decisions agreed 2026-11-30** (section 9). Nothing
-filed, nothing built. This is the pass 1 part of
-`design-survey.md`: lidar frontier exploration that gets walls and openings.
+Status: **stage order and decisions agreed 2026-11-30** (section 9).
+**Stage A and C3 are built (F41)**; its two live steps wait for a full-length
+run. **B1 is filed as F30**, revived 2026-12-01, not yet approved. This is the
+pass 1 part of `design-survey.md`: lidar frontier exploration that gets walls
+and openings.
 
 **On hold:** stages B3, C1, C2, C4 and D, until pass 1 is shown to need them.
 Stage A can start at any time, and **the timeout fix (C3) goes with it**: the
@@ -148,6 +151,27 @@ goals). This note was first written without it.
 **Conclusion:** in this run the failures were about time, not goal choice.
 The timeout fix (C3) comes first; section 3 stays a hypothesis for A3.
 
+### What the 11-30 runs showed
+
+Two short robot runs with F41 built, `f41demo1` (7 goals) and `f41demo3`
+(9 goals). The detail is in `TF41.8`.
+
+- **Replay is faithful.** The live scorer reproduces all 16 recorded picks.
+- **One jump,** goal 7 of `f41demo3`, 5.79 m away. With `w_clearance` 0 the
+  pick is 2.27 m away, so clearance caused it in replay. **One case; the
+  hypothesis is supported, not settled.**
+- **On the other goals clearance moves the pick only a little,** between
+  1.28 m nearer and 1.22 m farther in `f41demo3`.
+- **`no_clearance` removes two things.** Setting `w_clearance` to 0 drops the
+  clearance scorer and also the clearance floor filter (`build_registry`), so
+  some of its picks may be cells too close to a wall to use. F30 adds a
+  replay scorer that keeps the floor (TF30.7).
+- **The metre cost can pick a goal inside Nav2's goal tolerance.** Its pick
+  for goal 7 is 0.38 m from the robot. The 0.5 m minimum is tested on the
+  frontier cell, and the goal is then nudged 0.3 m nearer. That is the
+  loop-in-place case of section 7. **B2 must apply the minimum to the nudged
+  goal.**
+
 ## 4. The plan
 
 ### Stage A — Measure (no behaviour change)
@@ -215,7 +239,8 @@ robot, as F15 and F30 already planned.
 - `g`: cluster length (m, cells × resolution). `g_cap` 2.0 m, `w_g` 0.5, so a
   big opening is worth at most 1 m of extra travel.
 - `preferred_goal_distance` is retired (0); `min_frontier_dist` stays at
-  0.5 m, for the reason in section 7.
+  0.5 m, for the reason in section 7. It is tested on the nudged goal, not
+  the frontier cell (section 3, *What the 11-30 runs showed*).
 - Constants are starting values for replay (A3), not tuned.
 - **Why metres:** every term keeps its meaning however large the map gets. The
   scale problem from section 3 can't come back.
@@ -356,15 +381,16 @@ pass, or allowing numpy in the pure modules (section 9, decision 3).
 
 ## 6. Order of work and suggested features
 
-Numbering follows the repo rule: next is F41 (F40 is `--unit` → `--options`).
+Numbering follows the repo rule. F41 is built and F30 is revived; F42 went to
+Nav2 composition, so the next new feature is F43.
 
 | Stage | Work | Feature |
 |---|---|---|
-| A1–A3, C3 | Goal report, decision record, replay, timeout ceiling | new F41 |
-| B1 | Path distance, path nudge | revive F30 |
-| B2, B3 | Metre cost, pocket filter | new F42 |
-| C1, C2, C4 | Ranked list, hooks, heading | new F43 |
-| D1–D3 | Parking, final sweep, continuity, viewpoints | new F44 (absorbs F28's reason tags) |
+| A1–A3, C3 | Goal report, decision record, replay, timeout ceiling | F41 (built) |
+| B1 | Path distance, path nudge | F30 (revived 2026-12-01) |
+| B2, B3 | Metre cost, pocket filter | new F43 |
+| C1, C2, C4 | Ranked list, hooks, heading | new F44 |
+| D1–D3 | Parking, final sweep, continuity, viewpoints | new F45 (absorbs F28's reason tags) |
 
 F37 (low obstacles) runs in parallel and is unchanged. I19 (wifi) and I18
 (map save) don't block any of this; A1 needs only the telemetry files from
@@ -412,7 +438,8 @@ the robot.
 
 1. **Stage order accepted.** A comes before any scorer change, and the
    timeout ceiling (C3) is built alongside A.
-2. **F30 is revived for B1 only.** It is not folded into F42.
+2. **F30 is revived for B1 only.** It is not folded into the B2/B3 feature
+   (F43).
 3. **No numpy in the pure modules yet.** If pure Python misses the Pi budget,
    try a coarse grid first.
 4. **"Done with gaps" goes in telemetry and the result text first.** An

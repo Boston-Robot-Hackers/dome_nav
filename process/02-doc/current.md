@@ -6,24 +6,19 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Pick up here (2026-11-30, evening) — F39 closed; sim launch fix confirmed
+### Pick up here (2026-12-01) — F30 code and tests done; `.claude` synced to j3
 
-- **F39 closed.** Sim run on the VM passed TF39.7: `frontiers_remaining`
-  went 0 → 1 → 5, markers shown in RViz.
-- **Sim launch fix confirmed** on the VM (`chores.md`).
-- **RViz on the VM** is slow to start and its Map display logs a GLSL shader
-  error under software rendering; markers still draw.
-- **F42 (Nav2 in one container):** code, tests, spec and notes done. TF42.4
-  has a partial result (unit alone: one process, 11 components); the full
-  stack and the TF42.5 measurement are open.
-- **I19 storm:** did not return after the power cycle (`f41demo3`), but
-  bursts of 10,000–21,500 packets/s did. F42 is the candidate fix.
-- **TF41.8 / TF41.9:** two short runs (`f41demo1`, `f41demo3`) are in the
-  task file. `f41demo3` has the first jump, clearance-caused in replay. Both
-  stay open until a full-length run.
-- **Unfiled:** `f41demo1` goal 5 declared stuck 0.06 m from its goal; goal 6,
-  robot did not move for 20.8 s. `f41demo3` ended in a *"Start occupied"*
-  wedge (I17 / F29).
+- **F30 (path distance, stage B1):** code and tests done (TF30.0–.10, 411
+  pass). `use_path_distance` is off by default. TF30.11 (live) is open.
+- **`.claude/` synced to the j3 kit:** literate docs are regenerated on demand
+  with `/literate`; a feature's tests are written once, after the behaviour
+  settles; reader-facing output is prototyped first. TF30 predates these rules.
+- **Stale literate docs** (not regenerated): `06`, `07`, `08`, `09`, `13`,
+  `X14` (F30); `X06`, `X08`, `X10`, `X11`, `X12` (changed 2026-11-30).
+  `path_distance.py` has no doc.
+- **Plain `pytest test/` runs the 4 `manual` tests** in
+  `test_map_validation.py`; they fail without a live stack (`chores.md`).
+- **F42, F41, I19:** unchanged; see the lists below.
 
 **Goal:** a *hierarchical map* (rooms, doors, all obstacles), not faster
 exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
@@ -37,7 +32,8 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
 2. **F42 on the robot:** TF42.4 with the full stack, then TF42.5 with the
    `sar` log from I19. Keep or revert.
 3. **F41 full-length run** (sim, then robot); `tools/explore_report.py` and
-   `tools/explore_replay.py` on the result (TF41.8, TF41.9).
+   `tools/explore_replay.py` on the result (TF41.8, TF41.9). Repeat with
+   `use_path_distance` on for TF30.11.
 4. **Skeleton probe on saved grids (no robot):** 12 grids are in
    `~/.dome/slam_maps/*.pgm` on the robot; some may be early snapshots (I18).
    Does the place graph give clean doors and rooms (`design-survey.md` §6)?
@@ -54,6 +50,9 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
 
 **Found, not yet filed:**
 
+- `f41demo1`: goal 5 declared stuck 0.06 m from its goal; goal 6, robot did
+  not move for 20.8 s.
+- `f41demo3` ended in a *"Start occupied"* wedge (I17 / F29).
 - `w_novelty` in `EXPLORER_PARAMS` does nothing: `use_novelty_scoring` is off.
 - Goals keep returning to the same hard frontier.
 - The failure dump still advises resuming through `/intent`.
@@ -106,13 +105,19 @@ CLI checks need `ros2 node list --no-daemon --spin-time 10`.
 - **F05:** rosbag integration test, not started. Also covers the F27/F31
   heuristic gap.
 - **F09:** T04 live smoke test.
+- **F30:** path distance for frontier goals (stage B1). Code and tests done
+  2026-12-01 (TF30.0–.10, 411 pass), flag off. TF30.11 (live) open.
 - **F10:** T06/T07 live verify, parked behind the start-wedge (F29).
 - **F15:** T05 live verify.
 - **F36:** robot + VM run; TF36.3 blocked on I13.
 - **F40:** `--unit` → `--options`; approved, not started.
 - **F41:** measure exploration, timeout ceiling; code done 2026-11-30
   (TF41.0–.7, 372 pass). TF41.8 (A3 on new runs) and TF41.9 (live) open.
-- **F42:** Nav2 composed in one process; code done, TF42.4–.5 (live) open.
+  Two short runs are in the task file; `f41demo3` has the first jump,
+  clearance-caused in replay.
+- **F42:** Nav2 composed in one process; code done. TF42.4 has a partial
+  result (unit alone: one process, 11 components); the full stack and
+  TF42.5 are open.
 
 ### Deferred (`process/03-features/deferred/`)
 
@@ -120,7 +125,7 @@ CLI checks need `ros2 node list --no-daemon --spin-time 10`.
   can't see below about 0.1 m; caused the `n2302` wedge. Worth reviving.
 - **F29:** BackUp escape, the start-wedge cure. Probe script:
   `scratchpad/count_footprint_points.py` (R=0.17, min_points=6).
-- **F26, F28, F30, F32.**
+- **F26, F28, F32.**
 
 ### Known nav tuning
 
@@ -134,6 +139,8 @@ CLI checks need `ros2 node list --no-daemon --spin-time 10`.
 - **I16:** the `.pgm`/`.yaml` map export fails on some runs (intermittent).
 - **I17:** a phantom obstacle under a stopped robot never clears.
 - **I18 (low):** the map isn't saved on shutdown.
-- **I19 (low):** the Pi becomes unreachable during split runs.
+- **I19 (low):** the Pi becomes unreachable during split runs. The storm did
+  not return after the power cycle, but bursts of 10,000–21,500 packets/s
+  did. F42 is the candidate fix.
 - **I14** works live (2026-11-24). **I15** (clean stop mid-session) still
   needs a live check. Both are in `closed/`.

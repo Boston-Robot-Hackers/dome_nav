@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_frontier_params.py — TF34 T01: fields()-driven metadata + merge dedup (pure)
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-26
-# Updated: 2026-11-30
+# Updated: 2026-12-01
 # Open Source Under MIT license
 
 from dataclasses import fields
@@ -52,6 +52,7 @@ def test_merge_tuning_matches_handwritten_reference():
         goal_inset_m=0.25,
         frontier_buffer_cells=3,
         use_novelty_scoring=True,
+        use_path_distance=True,
         w_distance=2.0,
         w_novelty=3.0,
         w_clearance=4.0,
@@ -66,6 +67,7 @@ def test_merge_tuning_matches_handwritten_reference():
     assert tuning.goal_inset_m == 0.25
     assert tuning.frontier_buffer_cells == 3
     assert tuning.use_novelty_scoring is True
+    assert tuning.use_path_distance is True
     assert tuning.w_distance == 2.0
     assert tuning.w_novelty == 3.0
     assert tuning.w_clearance == 4.0
@@ -80,6 +82,10 @@ def test_merge_tuning_defaults_match_frontier_params():
     tuning = merge_tuning(ExploreParams(), FrontierParams())
     for fd in fields(FrontierParams):
         assert getattr(tuning, fd.name) == getattr(FrontierParams(), fd.name)
+
+
+def test_path_distance_is_off_by_default():
+    assert FrontierParams().use_path_distance is False
 
 
 def test_merge_tuning_rejects_out_of_bounds_radius_override():

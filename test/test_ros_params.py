@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_ros_params.py — ROS-side param declaration from tuning dataclasses (F39)
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-26
-# Updated: 2026-11-30
+# Updated: 2026-12-01
 # Open Source Under MIT license
 
 from dataclasses import field, fields, make_dataclass
@@ -65,6 +65,7 @@ def test_scorer_weights_reject_negatives_via_declared_range():
     # Non-weight fields carry no range.
     assert not node.declared["min_frontier_size"][1].floating_point_range
     assert not node.declared["use_novelty_scoring"][1].floating_point_range
+    assert node.declared["use_path_distance"][0] is False
 
 
 def test_declare_rejects_non_scalar_field_type():

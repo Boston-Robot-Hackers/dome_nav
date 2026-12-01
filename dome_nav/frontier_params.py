@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # frontier_params.py — frontier-algorithm-owned tuning params and ROS declaration
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-26
-# Updated: 2026-11-30
+# Updated: 2026-12-01
 # Open Source Under MIT license
 
 from dataclasses import dataclass, fields
@@ -47,6 +47,12 @@ class FrontierParams:
     use_novelty_scoring: bool = tuning_field(
         False,
         "Opt-in: adds the novelty scorer (F31 pipeline)",
+        important=False,
+        dynamic=True,
+    )
+    use_path_distance: bool = tuning_field(
+        False,
+        "Opt-in: path length replaces straight-line distance (F30)",
         important=False,
         dynamic=True,
     )

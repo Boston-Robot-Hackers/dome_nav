@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # frontier_explorer.py — pure Python frontier detection from OccupancyGrid data
 # Author: Pito Salas and Claude Code
-# Version: 4
+# Version: 5
 # Created: 2026-11-23
-# Updated: 2026-11-30
+# Updated: 2026-12-01
 # Open Source Under MIT license
 
 import math
@@ -13,14 +13,15 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from dome_nav.explore_context import MapInfo
+from dome_nav.path_distance import (
+    OCCUPIED_THRESHOLD,
+    SQRT2,
+    PathField,
+    path_distance_field,
+)
 
 if TYPE_CHECKING:
     from dome_nav.frontier_params import FrontierTuning
-
-# /map (SLAM OccupancyGrid) convention: -1 unknown, 0 free, 100 occupied. Cells at
-# or above this are walls (clearance sources); unknown and free are passable fill.
-OCCUPIED_THRESHOLD = 65
-SQRT2 = math.sqrt(2.0)
 
 
 def find_frontier_clusters(
@@ -198,7 +199,7 @@ class CellCtx:
 
     world_xy: tuple[float, float]  # goal point in world meters
     cell_index: int  # flat offset into map_data
-    dist_to_robot_m: float  # euclidean today; path distance when F30 lands
+    dist_to_robot_m: float  # path length with use_path_distance, else straight
     clearance_cells: float  # to nearest occupied cell; inf when clearance is off
     map_data: Sequence[int]  # OccupancyGrid: -1 unknown, 0 free, >=lethal occupied
     map_info: MapInfo
@@ -247,6 +248,7 @@ class ScoredCells:
     survivors: list[CellCtx]
     columns: list[tuple[str, float, list[float], list[float]]]
     totals: list[float]
+    path_field: PathField | None = None  # set when distances are path lengths
 
     def best_index(self) -> int | None:
         """Index of the lowest-cost survivor (first on ties), None when empty."""
@@ -394,25 +396,32 @@ def cell_contexts(
     start_xy: tuple[float, float] | None,
     cluster_filters: list[Callable[[list[int]], bool]],
     clearance: Sequence[float] | None = None,
+    path_field: PathField | None = None,
 ) -> list[CellCtx]:
     """Flatten clusters passing cluster_filters into per-cell CellCtx (order preserved).
 
     clearance is the per-tick field, or None when clearance scoring is off, in which
-    case each cell's clearance_cells is inf.
+    case each cell's clearance_cells is inf. With a path_field, dist_to_robot_m is
+    the path length and cells no path reaches are left out.
     """
-    rx, ry = robot_xy
     contexts: list[CellCtx] = []
     for cluster in clusters:
         if not all(f(cluster) for f in cluster_filters):
             continue
         for idx in cluster:
             wx, wy = cell_to_world(idx, info)
+            if path_field is None:
+                dist_m = math.dist((wx, wy), robot_xy)
+            else:
+                dist_m = path_field.length_m(idx)
+            if dist_m is None:
+                continue
             clr = clearance[idx] if clearance is not None else float("inf")
             contexts.append(
                 CellCtx(
                     world_xy=(wx, wy),
                     cell_index=idx,
-                    dist_to_robot_m=math.sqrt((wx - rx) ** 2 + (wy - ry) ** 2),
+                    dist_to_robot_m=dist_m,
                     clearance_cells=clr,
                     map_data=data,
                     map_info=info,
@@ -441,13 +450,26 @@ def score_frontiers(
     """Run the F31 pipeline and return every surviving cell with its cost.
 
     Builds the per-tick registry, computes the clearance field only when clearance
-    scoring is active, and flattens surviving clusters into per-cell contexts. data
-    is read only by the grid-based scorers (novelty, clearance); pass () when none
-    are enabled.
+    scoring or path distance is active, and flattens surviving clusters into
+    per-cell contexts. data is read only by the grid-based parts (novelty,
+    clearance, path distance); pass () when none are enabled.
+
+    With use_path_distance the result carries the path field. It carries none when
+    the robot has no passable start cell; distances are then straight-line.
     """
     registry = build_registry(params, info, start_xy)
-    use_clearance = params.w_clearance > 0.0 and bool(data)
+    use_path = params.use_path_distance and bool(data)
+    use_clearance = (params.w_clearance > 0.0 or use_path) and bool(data)
     clearance = clearance_field(data, info) if use_clearance else None
+    path_field = None
+    if use_path:
+        path_field = path_distance_field(
+            data,
+            info,
+            world_to_cell(robot_xy, info),
+            clearance,
+            params.robot_radius / info.resolution,
+        )
     cells = cell_contexts(
         clusters,
         data,
@@ -458,8 +480,11 @@ def score_frontiers(
         start_xy,
         registry.cluster_filters,
         clearance,
+        path_field,
     )
-    return score_cells(cells, registry.cell_filters, registry.scorers)
+    scored = score_cells(cells, registry.cell_filters, registry.scorers)
+    scored.path_field = path_field
+    return scored
 
 
 def pick_best_frontier(
@@ -502,11 +527,13 @@ def frontier_diag(
     min_size: int,
     min_dist: float,
     max_dist: float = 0.0,
+    path_field: PathField | None = None,
 ) -> dict:
     """Return filter-stage cluster counts for telemetry (too_small/large/out-of-range).
 
     A cheap extra pass, only called when pick_best_frontier returns None, so
-    normal-path performance is unaffected.
+    normal-path performance is unaffected. With a path_field it also counts the
+    large clusters no path reaches (all_cells_unreached).
     """
     too_small = sum(1 for c in clusters if len(c) < min_size)
     large = [c for c in clusters if len(c) >= min_size]
@@ -517,11 +544,18 @@ def frontier_diag(
             for i in cluster
         ):
             all_out_of_range += 1
-    return {
+    diag = {
         "too_small": too_small,
         "large_clusters": len(large),
         "all_cells_out_of_range": all_out_of_range,
     }
+    if path_field is not None:
+        diag["all_cells_unreached"] = sum(
+            1
+            for cluster in large
+            if all(path_field.length_m(i) is None for i in cluster)
+        )
+    return diag
 
 
 def cell_out_of_range(

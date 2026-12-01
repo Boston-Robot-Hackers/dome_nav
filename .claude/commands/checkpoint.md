@@ -14,7 +14,10 @@ Run a full checkpoint in this order:
   move completed items to `process/02-doc/history.md` and durable facts to
   `process/02-doc/notes.md`; keep the file within its size budget
 - Review changed code against judgment rules in @.claude/style_guide.md (design, error handling, naming semantics)
-- Update any changed literate md files
+- List the literate docs that are stale (a source module they cover has changed
+  since the doc's `generated` date), leaving out any module CLAUDE.md says gets
+  no literate doc. Do **not** regenerate them: that is `/literate`'s job, run
+  on demand
 - If the project has a `CHANGELOG.txt`, propose one line for what is being
   pushed, per `.claude/process.md`'s *Changelog* rule, or say why none is
   needed; wait for the user to approve or rewrite it, then add it

@@ -34,7 +34,7 @@ voice and CLI commands live in **dome_mission** (F35).
 - Semantic / object mapping (dome_semantic, F33). dome_nav never depends on
   `dome_semantic_msgs`.
 - Outdoor or GPS navigation (future; see *Localization*).
-- Optimal-coverage exploration (F30, F32 deferred).
+- Optimal-coverage exploration (F32 deferred).
 - Escaping from a start pose wedged against an obstacle (F29 deferred) — the
   robot must start in free space.
 - Choosing the ROS middleware (see *Platform*).
@@ -257,6 +257,12 @@ dome_nav does **not** subscribe to `/intent` and has no `nav_status` topic
   pipeline (F31): size / range / blacklist filters; distance-to-preferred,
   clearance and optional path-novelty (F15) scorers. Goals are inset toward
   the robot and skipped if they land on a lethal costmap cell (F27).
+- **Path distance (F30, opt-in):** with `use_path_distance` on, a candidate's
+  distance is the length of a drivable path to it on the map, not the straight
+  line. Candidates no path reaches are dropped, the goal is inset along the
+  path, and the goal timeout uses the path length. Off by default; if the
+  robot's own map cell has no drivable cell within 0.3 m, that decision uses
+  straight-line distance.
 - **Recovery within a session:** failed or timed-out goals are blacklisted;
   capped retries. **Stuck detection** (no progress for 20 s) is the main way a
   hopeless goal ends. The **goal timeout** is only a ceiling that grows with
@@ -328,11 +334,12 @@ unchanged either way.
 ## Testability
 
 - **Unit (no ROS):** pure modules — `explore_context.py`,
-  `frontier_explorer.py`, `frontier_params.py`, `frontier_algorithm.py`,
-  `hello_world_algorithm.py`, `explore_diagnostics.py`, `decision_record.py`,
-  `explore_report.py`, `decision_replay.py`, `launch_units.py` — tested without
-  rclpy; `test_ros_free_modules.py` fails if a ROS import creeps into the first
-  nine. ROS-side adapters (`ros_params.py`,
+  `frontier_explorer.py`, `path_distance.py`, `frontier_params.py`,
+  `frontier_algorithm.py`, `hello_world_algorithm.py`,
+  `explore_diagnostics.py`, `decision_record.py`, `explore_report.py`,
+  `decision_replay.py`, `launch_units.py` — tested without rclpy;
+  `test_ros_free_modules.py` fails if a ROS import creeps into the first
+  ten. ROS-side adapters (`ros_params.py`,
   `costmap_diagnostics.py`, `explore_markers.py`) are tested where ROS exists. Launch
   files are tested with a stub better_launch (`test_launch_files.py`). Node tests mock ROS
   interfaces. Run with `python3 -m pytest test/`.
