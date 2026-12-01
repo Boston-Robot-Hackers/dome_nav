@@ -6,85 +6,74 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-<<<<<<< HEAD
-### Pick up here (2026-11-24)
+### Pick up here (2026-11-30, evening) — F39 tests run; sim launch fix pushed
 
-**F38 is closed** (see `history.md`). The live run showed the fixed 25 s goal
-timeout is the main reason goals fail.
+**First, on the VM:** pull, `colcon build --packages-select dome_nav`, then
+rerun `bl dome_nav sim_nav_full.launch.py --map_name f39sim --world_name multi_room`.
 
-**Next:**
+- **Sim launch fix, unconfirmed.** That command aborted on the VM with *"File
+  name too long"*: ROS names its log file after the process title, which held
+  every launch argument (261 characters). The launch file now sets a short
+  title (`chores.md`). **The VM rerun is the check.**
+- **F39:** the ROS tests ran on the robot (375 pass; the 4 `manual` tests in
+  `test_map_validation.py` need a live stack). Guard check done. Left:
+  **TF39.7**, the sim run (markers yellow/red/cyan, `frontiers_remaining`
+  non-zero in `ExploreArea` feedback), then close F39.
+- **F42 (Nav2 in one container):** code, tests, spec and notes done. TF42.4
+  has a partial result (unit alone: one process, 11 components); the full
+  stack and the TF42.5 measurement are open.
+- **I19 storm:** did not return after the power cycle (`f41demo3`), but
+  bursts of 10,000–21,500 packets/s did. F42 is the candidate fix.
+- **TF41.8 / TF41.9:** two short runs (`f41demo1`, `f41demo3`) are in the
+  task file. `f41demo3` has the first jump, clearance-caused in replay. Both
+  stay open until a full-length run.
+- **Unfiled:** `f41demo1` goal 5 declared stuck 0.06 m from its goal; goal 6,
+  robot did not move for 20.8 s. `f41demo3` ended in a *"Start occupied"*
+  wedge (I17 / F29).
 
-1. **Record a rosbag of an exploration run** to see where the algorithm fails.
-   The telemetry can't show it: it has no trajectory, no Nav2 abort reason
-   and no costmaps.
-   - Run everything on the robot with `--options "d sl n e vo"`. Leave out
-     `vi`: the Pi's load average was 6.7 on 4 cores last time.
-   - Nudge the robot before sending the goal (I17).
-   - Check the topic names with `ros2 topic list` first.
-   - Record into `~/bags/<name>`: `/tf /tf_static /odom /scan /map /plan
-     /local_costmap/costmap /cmd_vel /cmd_vel_smoothed
-     /navigate_to_pose/_action/status /explore/markers /explore/status
-     /dome_nav/events`. Leave out the global costmap.
-   - Replay the bag in RViz and look at each failed goal. Then use sim to
-     iterate on fixes.
-2. **F39**, `--unit` → `--options`. Approved, not started.
+**Goal:** a *hierarchical map* (rooms, doors, all obstacles), not faster
+exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
+`design-pass1-scorer.md` is the staged proposal (stage A plus the timeout fix
+→ F41; the rest on hold).
 
-**Not yet filed:**
+**Next, in order:**
 
-- The fixed 25 s goal timeout.
-- `goal_result.robot_xy` is always `null`.
-- `frontiers_remaining` is always 0, because no algorithm implements
-  `frontier_count`.
+1. **TF39.7** on the VM, as above; then close F39.
+2. **F42 on the robot:** TF42.4 with the full stack, then TF42.5 with the
+   `sar` log from I19. Keep or revert.
+3. **F41 full-length run** (sim, then robot); `tools/explore_report.py` and
+   `tools/explore_replay.py` on the result (TF41.8, TF41.9).
+4. **Skeleton probe on saved grids (no robot):** 12 grids are in
+   `~/.dome/slam_maps/*.pgm` on the robot; some may be early snapshots (I18).
+   Does the place graph give clean doors and rooms (`design-survey.md` §6)?
+5. **Survey bag (needs the robot), for the camera:** one teleoperated run
+   through a room and a doorway: lidar, `/oak/depth` (`camera.depth` on), TF,
+   `/map`; check `/oak/camera_info`. **If the camera can't check the floor,
+   pass 2 and the depth layer are dropped.**
+6. **Exploration-failure bag:** `--options "d sl n e vo"`, nudge first (I17);
+   record `/tf /tf_static /odom /scan /map /plan /local_costmap/costmap
+   /cmd_vel /cmd_vel_smoothed /navigate_to_pose/_action/status
+   /explore/markers /explore/status /dome_nav/events` into `~/bags/<name>`.
+7. **F40** (`--unit` → `--options`): approved, not started.
+8. **I19** wifi test (commands in its issue file), then **I18**, **I16**.
+
+**Found, not yet filed:**
+
+- `w_novelty` in `EXPLORER_PARAMS` does nothing: `use_novelty_scoring` is off.
 - Goals keep returning to the same hard frontier.
-- The failure dump still says "To resume: /intent", which is out of date.
-=======
-### Pick up here (2026-11-28) — record the survey test bag
+- The failure dump still advises resuming through `/intent`.
+- No staleness check on cached `/map` and costmaps.
+- `better_launch` leaves every argument in the process title; other launch
+  files with long argument lists could hit the same limit.
+- `bl <launch file> --help` crashes; launch files need a terminal (TF42.4).
 
-**Goal changed this session:** a *hierarchical map* (rooms, doors, all
-obstacles), not faster exploration. Eight design notes were consolidated into
-two; no feature filed yet:
-
-- `process/02-doc/design-survey.md` — the plan. Three map layers (lidar grid;
-  depth obstacles plus where the camera looked; rooms, doors and obstacles),
-  two passes (lidar frontiers, then camera coverage room by room), rooms found
-  on the finished map. Decisions in its §7; dropped and parked ideas in §9–10.
-- `process/02-doc/design-pass1-scorer.md` — the old staged proposal, trimmed.
-  Stages B3, C, D on hold.
-
-**Next (needs the robot): one teleoperated bag** through a room and a doorway,
-recording lidar, depth, TF and `/map`. No exploration code. Find the depth
-topic names first (unverified). Then probe it offline (`design-survey.md` §6):
-
-- does the skeleton give clean doors and rooms;
-- what the depth camera sees on the floor, how far, how many false marks;
-- how much floor the camera covered.
-
-If the camera can't check the floor, pass 2 and the depth layer are dropped.
-
-**Open from this session:** the builder stretches F35's "primitives only"
-scope; settle it when the first feature is filed. `process/02-doc/` was pruned
-from 15 files to 7; three chores from the old critique are in `chores.md`.
-`tunable_parameters.md` has not been audited against F39.
-
-**Pass 1:** the user answers §9 of `process/02-doc/design-pass1-scorer.md`;
-stage A (F40) can run in parallel with the bag test.
-
-**Still first on the VM or dome2: run the F39 ROS tests.** Pull,
-`colcon build --packages-select dome_nav`, `/usr/bin/python3 -m pytest test/`
-(9 files have never run). Then TF39.7 (sim: markers, `frontiers_remaining`) and
-close F39.
-
-**Then I19** wifi test (commands in `process/05-issues/open/I19-*.md`), **then
-I18** (map not saved on shutdown; likely I15's SIGTERM ordering). **I16** (grid
-export fails) now matters more: the map product needs the grid.
-
-**Found, not yet filed:** the failure dump still advises resuming through
-`/intent`; no staleness check on cached `/map` and costmaps.
+**Open:** the builder stretches F35's "primitives only" scope; settle it when
+the first survey feature is filed. `tunable_parameters.md` not audited against
+F39. Three chores from the old critique are in `chores.md`.
 
 **Watch out:** Mac runs need `--continue-on-collection-errors`. `uv` and `ruff`
-are on this Mac's PATH (CLAUDE.md still says `uv` is not installed).
-Cross-machine CLI checks need `ros2 node list --no-daemon --spin-time 10`.
->>>>>>> f39ad8df1318f43d73a3c6b4a1a93d0036dc79b3
+are on the Mac's PATH (CLAUDE.md says `uv` is not installed). Cross-machine
+CLI checks need `ros2 node list --no-daemon --spin-time 10`.
 
 ### Decisions pending
 
@@ -119,47 +108,25 @@ Cross-machine CLI checks need `ros2 node list --no-daemon --spin-time 10`.
 
 ### Open features (`process/03-features/notdone/`)
 
-<<<<<<< HEAD
-- **F05:** rosbag integration test, not started. It also covers the F27/F31
+- **F05:** rosbag integration test, not started. Also covers the F27/F31
   heuristic gap.
 - **F09:** T04 live smoke test.
 - **F10:** T06/T07 live verify, parked behind the start-wedge (F29).
 - **F15:** T05 live verify.
-- **F36:** the robot + VM run; TF36.3 is blocked on I13.
-- **F39:** see *Pick up here*.
+- **F36:** robot + VM run; TF36.3 blocked on I13.
+- **F39:** ROS-free algorithm interface; code done and tested, TF39.7 open.
+- **F40:** `--unit` → `--options`; approved, not started.
+- **F41:** measure exploration, timeout ceiling; code done 2026-11-30
+  (TF41.0–.7, 372 pass). TF41.8 (A3 on new runs) and TF41.9 (live) open.
+- **F42:** Nav2 composed in one process; code done, TF42.4–.5 (live) open.
 
 ### Deferred (`process/03-features/deferred/`)
 
-- **F37:** low obstacles from OAK-D depth. The lidar can't see below about
-  0.1 m.
-- **F29:** BackUp escape, the cure for the start-wedge. The probe script for
-  reviving it is `scratchpad/count_footprint_points.py`.
+- **F37:** low obstacles from OAK-D depth (local costmap only). The lidar
+  can't see below about 0.1 m; caused the `n2302` wedge. Worth reviving.
+- **F29:** BackUp escape, the start-wedge cure. Probe script:
+  `scratchpad/count_footprint_points.py` (R=0.17, min_points=6).
 - **F26, F28, F30, F32.**
-=======
-- **F05** rosbag integration test — TF05 written, not started. It also covers
-  the F27/F31 heuristic-firing gap (T06).
-- **F09** dome_control integration — T04 live smoke pending.
-- **F10** exploration — only live verify T06/T07 is open. It is parked behind
-  the start-wedge, whose cure F29 is deferred.
-- **F15** novelty scoring — code done; T05 live verify pending.
-- **F39** ROS-free algorithm interface — code done; TF39.5–.7 open (above).
-- **F36** launch units — code done; robot + VM run pending; TF36.3 blocked on
-  I13.
-- **F38** spoken events, quiet logs, telemetry convention — TF38.0–.8 done
-  2026-11-24 (314 pass). **TF38.9 live verify next:** `dome_voice_msgs` on the
-  VM, re-source, `speech_output` + `--unit announcer` on the robot.
-
-### Deferred (`process/03-features/deferred/`)
-
-- **F37** low obstacles from OAK-D depth (written 2026-11-23, TF37 exists) —
-  the lidar can't see below ~0.1 m; caused the `n2302` wedge. Worth reviving;
-  it covers the local costmap only.
-- F26 survey-algorithms paper (TF26 exists), F28 reason-tagged exclusion,
-  F29 BackUp escape (start-wedge cure), F30 path-distance ranking, F32
-  candidate-source abstraction.
-- F29 probe artifacts for its revival: `scratchpad/count_footprint_points.py`
-  (R=0.17, min_points=6).
->>>>>>> f39ad8df1318f43d73a3c6b4a1a93d0036dc79b3
 
 ### Known nav tuning
 
@@ -170,7 +137,7 @@ Cross-machine CLI checks need `ros2 node list --no-daemon --spin-time 10`.
 ### Open issues
 
 - **I13:** the real-robot Nav2 and SLAM params aren't migrated to Kilted.
-- **I16:** the `.pgm`/`.yaml` map export fails; only the posegraph is saved.
+- **I16:** the `.pgm`/`.yaml` map export fails on some runs (intermittent).
 - **I17:** a phantom obstacle under a stopped robot never clears.
 - **I18 (low):** the map isn't saved on shutdown.
 - **I19 (low):** the Pi becomes unreachable during split runs.

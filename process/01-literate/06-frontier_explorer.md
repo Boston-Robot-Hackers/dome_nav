@@ -1,6 +1,6 @@
 ---
-version: "1.3"
-generated: "2026-11-26"
+version: "1.4"
+generated: "2026-11-30"
 ---
 
 # Frontier Detection and Goal Scoring — `frontier_explorer.py`
@@ -302,27 +302,37 @@ sum. Normalization is inherently cross-cell, so it lives in the selector, not in
 the scorers:
 
 ```python
-def select_cell(
+def score_cells(
     cells: list[CellCtx],
     cell_filters: list[Filter],
     scorers: list[WeightedScorer],
-) -> tuple[float, float] | None:
+) -> ScoredCells:
     survivors = [c for c in cells if all(f(c) for f in cell_filters)]
-    if not survivors:
-        return None
-    columns = [
-        (weight, minmax_normalize([scorer(c) for c in survivors]))
-        for weight, scorer in scorers
+    columns = []
+    for weight, scorer in scorers if survivors else []:
+        raw = [scorer(c) for c in survivors]
+        columns.append((scorer.__name__, weight, raw, minmax_normalize(raw)))
+    totals = [
+        sum(weight * normalised[i] for _, weight, _, normalised in columns)
+        for i in range(len(survivors))
     ]
-    best_xy: tuple[float, float] | None = None
-    best_cost = float("inf")
-    for i, cell in enumerate(survivors):
-        cost = sum(weight * col[i] for weight, col in columns)
-        if cost < best_cost:
-            best_cost = cost
-            best_xy = cell.world_xy
-    return best_xy
+    return ScoredCells(survivors, columns, totals)
 ```
+
+### Keeping the whole table, not just the winner
+
+`score_cells` returns a **`ScoredCells`**: every survivor, one column per
+scorer (name, weight, raw costs, normalised costs), and the totals. The pick is
+then just `best_xy()`, the lowest total, first on ties.
+
+Keeping the table is what lets a pick be *explained* afterwards (F41):
+
+- `components(index)` gives one cell's raw, normalised and weighted cost per
+  scorer, so a decision record can show why a cell won or lost.
+- The frontier algorithm ranks the totals to list the runner-up candidates.
+
+`select_cell` survives as a one-line wrapper, `score_cells(...).best_xy()`,
+for callers that only want the answer.
 
 `minmax_normalize` has a carefully chosen degenerate case: when all values are
 equal (including a lone survivor, or an all-`inf` clearance column on a wall-less
@@ -345,11 +355,13 @@ A ring-shaped frontier's centroid can land in the middle of the ring — an
 unknown or occupied cell that is not itself a frontier. Scoring every cell avoids
 that "hollow centroid" trap, and the blacklist is likewise per-cell.
 
-`pick_best_frontier` is the front door that runs all four stages, computing the
-clearance field only when clearance scoring is actually on:
+`score_frontiers` is the front door that runs all four stages, computing the
+clearance field only when clearance scoring is actually on. It returns the
+full `ScoredCells`; `pick_best_frontier` is the same call followed by
+`.best_xy()`:
 
 ```python
-def pick_best_frontier(
+def score_frontiers(
     clusters: list[list[int]],
     info: MapInfo,
     robot_xy: tuple[float, float],
@@ -357,7 +369,7 @@ def pick_best_frontier(
     blacklist: set[tuple[float, float]] | None = None,
     start_xy: tuple[float, float] | None = None,
     data: Sequence[int] = (),
-) -> tuple[float, float] | None:
+) -> ScoredCells:
     registry = build_registry(params, info, start_xy)
     use_clearance = params.w_clearance > 0.0 and bool(data)
     clearance = clearance_field(data, info) if use_clearance else None
@@ -365,7 +377,7 @@ def pick_best_frontier(
         clusters, data, info, robot_xy, params, blacklist or set(), start_xy,
         registry.cluster_filters, clearance,
     )
-    return select_cell(cells, registry.cell_filters, registry.scorers)
+    return score_cells(cells, registry.cell_filters, registry.scorers)
 ```
 
 ## The filters

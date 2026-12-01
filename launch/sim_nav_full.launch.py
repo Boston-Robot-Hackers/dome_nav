@@ -23,6 +23,7 @@ import rclpy
 import tf2_ros
 from ament_index_python.packages import get_package_share_directory
 from better_launch import BetterLaunch, launch_this
+from setproctitle import setproctitle
 
 from dome_nav.utils import dome_home, require_world_name
 
@@ -91,6 +92,9 @@ def sim_nav_full_launch(
         "bl dome_nav sim_nav_full.launch.py --world_name <name>",
     )
 
+    # ROS names its log file after the process title, which otherwise carries
+    # every launch argument and overflows the 255-character file name limit.
+    setproctitle("sim_nav_full")
     bl = BetterLaunch()
 
     bl.include("dome_nav", "sim_robot.launch.py")

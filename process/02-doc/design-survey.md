@@ -1,8 +1,9 @@
 # Design: surveying a space into a hierarchical map
 
-Date: 2026-11-28
+Date: 2026-11-28, revised 2026-11-30 (data found on the robot; sections 5–6)
 
 Status: **agreed direction, nothing filed, nothing built, nothing measured.**
+Recorded data to probe exists on the robot (section 5).
 This is the single current design note for surveying. It replaces seven
 earlier notes (section 12). The pass 1 scorer fix has its own file,
 `design-pass1-scorer.md`.
@@ -38,9 +39,12 @@ Three layers, all in the `map` frame.
 
 - Cells where the depth camera saw something in the height band from just
   above the floor to the top of the robot, and the lidar grid shows free.
-- Each mark is stored **relative to the pose-graph node it was seen from**, so
-  it can be redrawn after loop closure moves the map. **[unverified]** that
-  `slam_toolbox` exposes its corrected poses in a usable form.
+- Each mark is tied to **the robot pose it was seen from**, so it can be
+  redrawn after loop closure moves the map.
+- **Record only, project offline:** the run records raw depth and `/tf`. The
+  builder projects each frame through the final corrected trajectory, so
+  nothing is computed live. **[unverified]** that `slam_toolbox` gives out
+  its corrected poses in a usable form.
 - A second grid records **where the camera has looked**. A cell the camera
   never saw is "not checked", which is different from "clear".
 - It stays out of the global costmap, so it cannot bring back I17.
@@ -89,7 +93,9 @@ A survey is done when all three hold, and it reports each one separately:
 
 - Lidar frontier exploration, as today. Its only job is walls and openings.
 - It needs to be good enough, not optimal. `design-pass1-scorer.md` holds the
-  fix; its stage A, B1 and B2 are probably sufficient. **[unverified]**
+  fix; its stage A, the timeout ceiling (C3), B1 and B2 are probably
+  sufficient. **[unverified]** On 11-24, 8 of 17 goals failed on the fixed
+  25 s timeout, so that fix is the first one.
 
 ### Between the passes — find the rooms
 
@@ -183,24 +189,40 @@ layer 3. A table usually shows as four leg dots in the lidar plane.
 - **Pass 1 can still wedge on obstacles below the lidar.** F37 in the local
   costmap is still needed.
 - **Recording depth on the Pi may be too heavy.** **[unverified]**
+  `dome_vision_ros` used 38% CPU on 11-24 with the Pi at load 6.7. A
+  teleoperated bag runs without Nav2 or the explorer, which removes most of
+  that load.
 - **Two passes take longer** than one. Acceptable for a survey; measure it.
 - **Pass 2 drives near walls and furniture**, where Nav2 has already shown
   wedging and standoff problems.
-- **Nothing here has been measured.** On 2026-11-28 no saved maps, telemetry
-  or bags were found on the Mac.
+- **Nothing here has been measured,** but data exists on the robot (found
+  2026-11-30; none is on the Mac):
+  - **12 saved grids,** `~/.dome/slam_maps/*.pgm` (among them `n2302`,
+    `n2304`, `f36demo1`, `thu1`). Some may be early snapshots, since I18 means
+    the map is not saved on shutdown. Look at each before using it.
+  - **15 bags** in `~/bags`. None has depth images; `mon09` has `/scan`,
+    `/map` and `/tf`.
+  - **Telemetry** for the 11-24 run, in `~/.dome/telemetry/`.
 
 ## 6. First steps
 
-1. **Record one bag by hand.** Teleoperate the robot through one room and a
-   doorway, recording lidar, depth, TF and `/map`. No exploration code. Find
-   the depth topic names first **[unverified]**.
-2. **Probe offline on that bag:**
+1. **Probe the place graph on the saved grids.** No robot needed. Copy the
+   grids from the robot (section 5) and check:
    - does the place graph give clean doors and rooms, and how many loops
      before and after clutter filtering;
-   - do the size thresholds separate clutter from real islands;
-   - what the depth camera sees on the floor, how far out, and how many false
-     marks on bare floor;
-   - how much floor the camera covered on an ordinary drive.
+   - do the size thresholds separate clutter from real islands.
+2. **Record one bag by hand, for the camera.** Teleoperate the robot through
+   one room and a doorway, recording lidar, depth, TF and `/map`. No
+   exploration code.
+   - The depth image is `/oak/depth`, published by `dome_vision_ros` only when
+     its `camera.depth` setting is on (`dome_vision_ros/node.py`).
+   - Projection needs the camera intrinsics. The config names
+     `/oak/camera_info`; **[unverified]** that it is published and matches
+     the depth image. Check with `ros2 topic list` before recording.
+   - **Depth only, no RGB** (section 8).
+   - Probe offline: what the depth camera sees on the floor, how far out, how
+     many false marks on bare floor, and how much floor it covered on an
+     ordinary drive.
 3. **Decide.** If the camera can't check the floor, pass 2 and layer 2 are
    dropped. If it can, file features: the offline builder first, pass 2
    driving second.
@@ -212,7 +234,7 @@ Stage A of `design-pass1-scorer.md` can go ahead in parallel.
 - **Layers:** the three in section 2. The place graph is a tool only.
 - **File format:** one directory per survey, holding the grid, the depth
   layer, and a JSON or YAML file for rooms, doors and obstacles. The grid
-  export is broken today (I16) and must be fixed or worked round.
+  export fails on some runs (I16) and must be fixed or worked round.
 - **Floor-checked threshold:** 90% of each room's free floor, to be revised
   after the first recording.
 - **Where it is built:** offline on the Mac or VM first; live later if needed.
@@ -224,7 +246,12 @@ Stage A of `design-pass1-scorer.md` can go ahead in parallel.
 - CLAUDE.md and F35 say `dome_nav` is navigation primitives only. A map
   builder stretches that. Settle it when the first feature is filed: amend the
   scope statement, or keep the builder as an offline tool under `tools/`.
+  **Recommended:** ROS-free modules in the package, and the scope statement
+  amended to add offline map products. Code under `tools/` alone is easy to
+  leave untested.
 - May the robot record depth images of the home to its own disk?
+  **Recommended:** yes, depth only. No RGB is recorded, which removes most of
+  the concern.
 - How pass 2 drives inside a room (the coverage path) is not designed.
 - Skeleton on the raw grid, or a downsampled one (0.10 m) for less noise?
 

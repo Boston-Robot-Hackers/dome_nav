@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 # frontier_algorithm.py — default frontier exploration algorithm
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-26
 # Updated: 2026-11-30
 # Open Source Under MIT license
 
+import math
+from dataclasses import asdict
 from typing import TYPE_CHECKING
 
 from dome_nav.explore_context import (
@@ -18,17 +20,18 @@ from dome_nav.explore_diagnostics import (
     format_cluster_summary,
     format_frontier_exhaustion,
 )
+from dome_nav.frontier_explorer import (
+    ScoredCells,
+    cell_to_world,
+    find_frontier_clusters,
+    frontier_diag,
+    nudge_toward_robot,
+    path_novelty_score,
+    score_frontiers,
+)
 from dome_nav.frontier_params import (
     FrontierParams,
     merge_tuning,
-)
-from dome_nav.frontier_explorer import (
-    cell_to_world,
-    find_frontier_clusters,
-    nudge_toward_robot,
-    path_novelty_score,
-    pick_best_frontier,
-    frontier_diag,
 )
 
 if TYPE_CHECKING:
@@ -50,6 +53,7 @@ class FrontierAlgorithm:
         self.latest_clusters: list[list[int]] = []
         self.latest_diag: dict | None = None
         self.latest_novelty: int | None = None
+        self.latest_scored: ScoredCells | None = None
         self.frontier_params = frontier_params or FrontierParams()
 
     def apply_params(self, params: FrontierParams):
@@ -90,7 +94,7 @@ class FrontierAlgorithm:
         The registry adds the novelty scorer when use_novelty_scoring is on;
         latest_novelty holds the winner's unknown-cell count (None otherwise).
         """
-        target = pick_best_frontier(
+        self.latest_scored = score_frontiers(
             clusters,
             ctx.map_info,
             ctx.robot_xy,
@@ -99,6 +103,7 @@ class FrontierAlgorithm:
             start_xy=ctx.start_xy,
             data=ctx.map_data,
         )
+        target = self.latest_scored.best_xy()
         if tuning.use_novelty_scoring and target is not None:
             self.latest_novelty = path_novelty_score(
                 ctx.robot_xy, target, ctx.map_data, ctx.map_info
@@ -151,6 +156,17 @@ class FrontierAlgorithm:
             extra["novelty_score"] = self.latest_novelty
         return extra
 
+    def decision_record(self) -> dict:
+        """Why the last goal was picked: tuning, and the best spaced-out cells."""
+        scored = self.latest_scored
+        return {
+            "tuning": asdict(self.frontier_params),
+            "candidates": top_candidates(scored, CANDIDATE_COUNT, CANDIDATE_SPACING_M),
+            "nearest_candidate_m": round(
+                min(cell.dist_to_robot_m for cell in scored.survivors), 3
+            ),
+        }
+
     def session_params(self) -> dict:
         # Frontier tuning logged at session start, merged blindly by the node.
         fp = self.frontier_params
@@ -162,3 +178,42 @@ class FrontierAlgorithm:
             "use_novelty_scoring": fp.use_novelty_scoring,
             "preferred_goal_distance": fp.preferred_goal_distance,
         }
+
+
+# Decision-record candidates: how many, and how far apart, so the list shows
+# distinct frontiers and not five neighbouring cells of the winner.
+CANDIDATE_COUNT = 5
+CANDIDATE_SPACING_M = 0.5
+
+
+def top_candidates(scored: ScoredCells, count: int, spacing_m: float) -> list[dict]:
+    """Lowest-cost surviving cells, each at least spacing_m from those before it.
+
+    The first entry is always the pick. Positions are pre-nudge frontier cells.
+    """
+    order = sorted(range(len(scored.totals)), key=scored.totals.__getitem__)
+    chosen: list[int] = []
+    for index in order:
+        if len(chosen) == count:
+            break
+        x, y = scored.survivors[index].world_xy
+        is_spaced = all(
+            math.hypot(x - other_x, y - other_y) >= spacing_m
+            for other_x, other_y in (scored.survivors[i].world_xy for i in chosen)
+        )
+        if is_spaced:
+            chosen.append(index)
+    return [
+        {
+            "cell_xy": [round(v, 3) for v in scored.survivors[index].world_xy],
+            "dist_m": round(scored.survivors[index].dist_to_robot_m, 3),
+            "clearance_m": round(
+                scored.survivors[index].clearance_cells
+                * scored.survivors[index].map_info.resolution,
+                3,
+            ),
+            "cost": round(scored.totals[index], 4),
+            "components": scored.components(index),
+        }
+        for index in chosen
+    ]

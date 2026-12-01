@@ -1,12 +1,16 @@
 # Design: fixing the pass 1 frontier scorer, in measured stages
 
-Date: 2026-11-27, trimmed 2026-11-28
+Date: 2026-11-27, trimmed 2026-11-28, revised 2026-11-30 against the 11-24
+robot run (section 3, *What the 11-24 run showed*)
 
-Status: **proposal**. Nothing filed, nothing built. This is the pass 1 part of
+Status: **stage order and decisions agreed 2026-11-30** (section 9). Nothing
+filed, nothing built. This is the pass 1 part of
 `design-survey.md`: lidar frontier exploration that gets walls and openings.
 
-**On hold:** stages B3, C and D, until pass 1 is shown to need them. Stage A
-can start at any time; B1 and B2 follow if A's replay supports them.
+**On hold:** stages B3, C1, C2, C4 and D, until pass 1 is shown to need them.
+Stage A can start at any time, and **the timeout fix (C3) goes with it**: the
+11-24 run shows the fixed timeout is the main cause of failed goals. B1 and B2
+follow if A's replay supports them.
 
 "The review", "the room design" and "the camera design" below are notes
 deleted on 2026-11-28. Their conclusions are in `design-survey.md` §9, their
@@ -31,7 +35,7 @@ before the next starts:
 - **B. Memoryless scorer.** Path distance, a cost in metres with no min-max
   normalisation, and a filter that ignores small enclosed unknown pockets.
 - **C. Interface.** A ranked candidate list, goal-result hooks, a timeout
-  scaled by path length, and an optional goal heading.
+  ceiling (pulled forward, built with A), and an optional goal heading.
 - **D. Small memory.** Park stubborn frontiers with a freshness guard, so they
   are never lost, only put off. A final sweep retries them.
 - **E. Not built here.** Room-led driving on a partial map, a camera judge, a
@@ -126,6 +130,24 @@ scorer across all surviving cells, then adds them. Two effects follow.
 This is a hypothesis. Stage A tests it on recorded maps before anything
 changes on the robot.
 
+### What the 11-24 run showed
+
+From `~/.dome/telemetry/explore-2026-11-24-f38demo.jsonl` on the robot (17
+goals). This note was first written without it.
+
+- **4 reached,** at 0.9–2.3 m, in 12.8–20.9 s. That is about 0.05–0.15 m/s
+  door to door, a third of `vx_max` (0.4) or less.
+- **8 timed out** at the fixed 25 s, at 1.7–4.8 m. At that speed almost
+  nothing over 2 m can finish in 25 s.
+- 2 aborted; 3 stuck at one pose, which fired the I14 wedge stop.
+- **No long jumps.** The farthest goal was 4.8 m. The map was small, so this
+  does not rule section 3 out, but it did not show it either.
+- The Pi's load average was 6.7 on 4 cores (`history.md`). The slow driving
+  may be a starved controller, not the scorer. **[cause unverified]**
+
+**Conclusion:** in this run the failures were about time, not goal choice.
+The timeout fix (C3) comes first; section 3 stays a hypothesis for A3.
+
 ## 4. The plan
 
 ### Stage A — Measure (no behaviour change)
@@ -140,8 +162,12 @@ one row per goal:
 - a **revisit** flag: within 1 m of an earlier goal, two or more goals back;
 - per session: time, goals reached and failed, jumps, revisits, outcome.
 
-Run it on the 2026-11-23 and 11-24 robot runs first. Test: fixture JSONL
-files with known jumps and revisits.
+Run it on the 2026-11-23 and 11-24 robot runs first; the 11-24 file is on
+the robot. Test: fixture JSONL files with known jumps and revisits.
+
+**Needed first:** `goal_result.robot_xy` is `null` on every timeout (8 of 17
+rows on 11-24), because `check_goal_timeout` passes `None`. A small bug fix,
+with a test.
 
 **A2. Decision record.** At each `goal_sent`, write the map snapshot (zlib
 grid plus `MapInfo`, a few kB) and the top 5 candidates with each score
@@ -152,6 +178,9 @@ component. The files go next to the telemetry file.
 - Replay avoids the simulator-fidelity problem from the review (§10). It cannot
   show closed-loop effects; Gazebo and the robot do that.
 - Test: a round trip of write, read and replay gives the same pick as live.
+- **Alternative:** a rosbag with `/map` holds the same maps. Then A2 logs only
+  the candidates and their score components. The snapshot is kept for now
+  because it is written on every run, and a bag only when one is recorded.
 
 **A3. Check the section 3 hypothesis.** Replay the recorded decisions with
 `w_clearance` 0 and with B2's metre cost. Count how often the pick changes and
@@ -231,10 +260,21 @@ is one of reached, aborted (with Nav2 error code), timeout, no_progress,
 rejected, start_occupied. The node keeps its blacklist; the algorithm may keep
 its own records.
 
-**C3. Timeout scaled by path length.** `timeout = max(25, 15 + 2 * L / 0.4)`
-seconds (0.4 m/s is `vx_max`; factor 2 for turns and slow-downs). An 8 m goal
-gets 55 s. Straight-line distance when no path length is given. Tests: the
-formula, and that the old fixed timeout is the floor.
+**C3. Goal timeout as a ceiling. Pulled forward: build with stage A.**
+
+- The node already abandons a goal after 20 s without progress
+  (`check_stuck`, `STUCK_T_S`). So the fixed 25 s `GOAL_TIMEOUT_S` mostly
+  kills goals that are still moving.
+- **Change:** the timeout becomes a generous ceiling,
+  `timeout = 30 + L / 0.1` seconds. 0.1 m/s is the speed measured on 11-24,
+  not `vx_max`. A 2 m goal gets 50 s and a 4.8 m goal 78 s. `L` is path
+  length, or straight-line distance until B1 exists.
+- The stuck detector stays the main way a hopeless goal ends.
+- The first draft, `max(25, 15 + 2 * L / 0.4)`, gave 25 s for every goal
+  under 2 m and 39 s at 4.8 m. Too short at the measured speed.
+- Constants are starting values; revisit when the robot drives faster.
+- Tests: the formula; a goal still making progress past 25 s is not
+  abandoned; a goal with no progress still ends at 20 s.
 
 **C4. Goal heading, optional.** Face from the goal toward the frontier
 centroid. It gives arrival images a meaningful direction, and the final turn
@@ -263,7 +303,7 @@ in time is unmeasured.
 - **Report.** The session end lists every parked frontier with its reason.
   "Done with gaps" is reported apart from "done" and "blocked"; in telemetry
   and the result text first, as an `ExploreArea` result code only if
-  `dome_nav_msgs` is changed (decision below).
+  `dome_nav_msgs` is changed (section 9, decision 4).
 - Why it is safe: a wrong match or a stale record costs one extra visit or one
   late retry, never a lost frontier.
 - Tests: park after two unproductive visits; no park when the map is stale;
@@ -312,19 +352,19 @@ misleading.
 
 **Compute budget:** a decision under 0.5 s on the Pi for a 12 × 12 m map at
 0.05 m. If B1 misses it, the options are a coarser 0.1 m grid for the path
-pass, or allowing numpy in the pure modules (decision below).
+pass, or allowing numpy in the pure modules (section 9, decision 3).
 
 ## 6. Order of work and suggested features
 
-Numbering follows the repo rule: next is F40.
+Numbering follows the repo rule: next is F41 (F40 is `--unit` → `--options`).
 
 | Stage | Work | Feature |
 |---|---|---|
-| A1–A3 | Goal report, decision record, replay | new F40 |
+| A1–A3, C3 | Goal report, decision record, replay, timeout ceiling | new F41 |
 | B1 | Path distance, path nudge | revive F30 |
-| B2, B3 | Metre cost, pocket filter | new F41 |
-| C1–C4 | Ranked list, hooks, scaled timeout, heading | new F42 |
-| D1–D3 | Parking, final sweep, continuity, viewpoints | new F43 (absorbs F28's reason tags) |
+| B2, B3 | Metre cost, pocket filter | new F42 |
+| C1, C2, C4 | Ranked list, hooks, heading | new F43 |
+| D1–D3 | Parking, final sweep, continuity, viewpoints | new F44 (absorbs F28's reason tags) |
 
 F37 (low obstacles) runs in parallel and is unchanged. I19 (wifi) and I18
 (map save) don't block any of this; A1 needs only the telemetry files from
@@ -356,9 +396,10 @@ the robot.
 
 - **The section 3 hypothesis may be wrong.** A3 exists to find out cheaply;
   if replay shows another cause, B2 changes before it is built.
-- **P2 may be mostly navigation**, not goal choice: Nav2 timeouts, inflation,
-  the 0.5 m goal tolerance. C3 and the A1 report separate these. No scorer
-  fixes a goal Nav2 cannot reach.
+- **P2 is probably mostly navigation**, not goal choice. The 11-24 run
+  supports this (section 3): slow driving and the fixed timeout, on a loaded
+  Pi. C3 and the A1 report separate these. No scorer fixes a goal Nav2 cannot
+  reach, and **lowering the Pi's load may gain more than any scorer change**.
 - **P3 is outside this plan.** Only F37 helps with low obstacles.
 - **Replay flatters.** It shows the pick, not what happens after it. Gate
   decisions on Gazebo and robot runs, not replay alone.
@@ -367,14 +408,16 @@ the robot.
   next to the robot's known space, so the nearer frontier gets picked first;
   watch for "blocked" endings with unreached clusters.
 
-## 9. Open decisions
+## 9. Decisions (made 2026-11-30)
 
-1. **Accept the stage order**, with A before any behaviour change?
-   Recommended: yes.
-2. **Revive F30 or fold it into F41?** Recommended: revive F30 for B1 only.
-3. **numpy in the pure modules** if pure Python misses the Pi budget?
-   Recommended: try a coarse grid first.
-4. **"Done with gaps" as an `ExploreArea` result code** (a `dome_nav_msgs`
-   change that `dome_mission` would see)? Recommended: telemetry and result
-   text first; a code later if `dome_mission` needs it.
-5. **Saving arrival images** on the robot's disk? Recommended: not now.
+1. **Stage order accepted.** A comes before any scorer change, and the
+   timeout ceiling (C3) is built alongside A.
+2. **F30 is revived for B1 only.** It is not folded into F42.
+3. **No numpy in the pure modules yet.** If pure Python misses the Pi budget,
+   try a coarse grid first.
+4. **"Done with gaps" goes in telemetry and the result text first.** An
+   `ExploreArea` result code (a `dome_nav_msgs` change) only if `dome_mission`
+   needs it.
+5. **No arrival images saved for now.**
+6. **The timeout is the ceiling in C3,** `30 + L / 0.1` seconds, not a larger
+   constant.

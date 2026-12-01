@@ -28,3 +28,10 @@ first export runs right after the first map arrives, when slam_toolbox's
 `/map` may not yet be republished, or its QoS doesn't match the saver's
 subscription. Not yet checked: whether a later export (on clean shutdown)
 succeeds, and what QoS slam_toolbox publishes `/map` with on Kilted.
+
+## Update 2026-11-30 — intermittent, not constant
+
+`~/.dome/slam_maps/` on the robot has `.pgm`/`.yaml` for `n2302` and `n2304`
+(2026-11-23) and for older runs, but not for `n2301`, `n2303`, `n2305` or
+`f38demo`. So the export fails on some runs only, which fits the timing
+theory above.

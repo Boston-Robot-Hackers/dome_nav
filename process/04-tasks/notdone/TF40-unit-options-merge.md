@@ -1,4 +1,7 @@
-# TF39 Description for Feature F39
+# TF40 Description for Feature F40
+
+> **Renumbered 2026-11-30:** written as F39 on 2026-11-24. A parallel branch
+> also used F39 (ROS-free algorithm interface), which kept the number.
 
 **Date Created:** 2026-11-24
 
@@ -9,7 +12,7 @@ Each step is numbered `TFNN.N`, matching this file's own `TFNN` (e.g. `TF03.0`,
 
 For each task step, add a test when feasible. If not feasible, note why.
 
-## TF39.0 — Spec update
+## TF40.0 — Spec update
 
 **Status**: not done
 
@@ -21,7 +24,7 @@ A mode is still a dome2 option set, and dome_nav still has no idea of a mode.
 
 **Test**: none (a doc change). Reviewed in the plan.
 
-## TF39.1 — `parse_options` in `launch_units.py`
+## TF40.1 — `parse_options` in `launch_units.py`
 
 **Status**: not done
 
@@ -43,7 +46,7 @@ validates the whole list first, then starts each unit.
 - an unknown name, a duplicate and an empty list each raise
 - nothing is started when any name is bad
 
-## TF39.2 — Launch files take `--options`
+## TF40.2 — Launch files take `--options`
 
 **Status**: not done
 
@@ -59,7 +62,7 @@ comment in `robot_nav.launch.py` needs the same change.
 arguments, literal defaults) still pass. A new test checks that both files
 declare `options` and no longer declare `unit`.
 
-## TF39.3 — dome2 per-entry arguments
+## TF40.3 — dome2 per-entry arguments
 
 **Status**: not done
 
@@ -77,7 +80,7 @@ This change is committed in dome2, separately from dome_nav.
 pass. The conventions check matches each per-entry argument against dome_nav's
 launch signature, so it catches a stale `unit`.
 
-## TF39.4 — Docs
+## TF40.4 — Docs
 
 **Status**: not done
 
@@ -88,20 +91,20 @@ multi-unit example.
 **Test**: `grep -rn -- '--unit' README.md process/02-doc/notes.md
 process/02-doc/tunable_parameters.md launch dome_nav` finds nothing.
 
-## TF39.5 — Test-writing pass
+## TF40.5 — Test-writing pass
 
 **Status**: not done
 
-**Description**: Check that TF39.1–TF39.3 cover every case in F39 *Scope*.
+**Description**: Check that TF40.1–TF40.3 cover every case in F40 *Scope*.
 Then run the whole dome_nav suite and dome2's launch tests. Run ruff on the
 changed files.
 
 **Test**: `python3 -m pytest test/` passes in dome_nav, and dome2's tests pass.
 
-## TF39.6 — Live verify
+## TF40.6 — Live verify
 
 **Status**: not done
 
-**Description**: Run F39's *How to Demo* on the robot, on an isolated domain.
+**Description**: Run F40's *How to Demo* on the robot, on an isolated domain.
 
 **Test**: manual; record the result here.

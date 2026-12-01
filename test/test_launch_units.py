@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_launch_units — each launch unit starts exactly its own nodes (F36)
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-23
-# Updated: 2026-11-24
+# Updated: 2026-11-30
 # Open Source Under MIT license
 """Tests for `dome_nav.launch_units` with a fake BetterLaunch.
 
@@ -22,6 +22,7 @@ from dome_nav.launch_units import (
 )
 
 ROBOT_UNITS = ("slam", "nav2", "explorer", "announcer")
+NAV2_PARAMS = "/share/dome_nav/nav2_params_explore_real.yaml"
 
 
 class FakeBetterLaunch:
@@ -86,27 +87,51 @@ class TestSlam:
 
 
 class TestNav2:
-    def test_includes_navigation_launch_with_explore_config(self):
+    def test_includes_navigation_launch_composed_with_explore_config(self):
         bl = run("nav2")
         assert bl.includes == [
             (
                 "nav2_bringup",
                 "navigation_launch.py",
                 {
-                    "params_file": "/share/dome_nav/nav2_params_explore_real.yaml",
+                    "params_file": NAV2_PARAMS,
                     "use_sim_time": "false",
+                    "log_level": "warn",
+                    "use_composition": "True",
+                    "container_name": "nav2_container",
+                },
+            )
+        ]
+
+    def test_starts_one_container_with_explore_config(self):
+        bl = run("nav2")
+        assert bl.nodes == [
+            (
+                "rclcpp_components",
+                "component_container_isolated",
+                {
+                    "name": "nav2_container",
+                    "param_files": NAV2_PARAMS,
+                    "use_sim_time": False,
                     "log_level": "warn",
                 },
             )
         ]
-        assert bl.nodes == []
 
-    def test_nav2_log_level_defaults_to_warn(self):
-        assert run("nav2").includes[0][2]["log_level"] == "warn"
+    def test_container_name_matches_the_include(self):
+        bl = run("nav2")
+        assert bl.nodes[0][2]["name"] == bl.includes[0][2]["container_name"]
 
     def test_nav2_log_level_passes_through(self):
         args = UnitArgs("lab", False, 4.0, 0.7, log_level="debug")
-        assert run("nav2", args).includes[0][2]["log_level"] == "debug"
+        bl = run("nav2", args)
+        assert bl.includes[0][2]["log_level"] == "debug"
+        assert bl.nodes[0][2]["log_level"] == "debug"
+
+    def test_sim_time_reaches_both(self):
+        bl = run("nav2", unit_args(sim_time=True))
+        assert bl.includes[0][2]["use_sim_time"] == "true"
+        assert bl.nodes[0][2]["use_sim_time"] is True
 
     def test_bad_log_level_raises(self):
         with pytest.raises(ValueError):

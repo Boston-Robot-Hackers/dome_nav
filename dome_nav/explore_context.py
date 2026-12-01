@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # explore_context.py — data types and protocol for pluggable exploration algorithms
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-26
 # Updated: 2026-11-30
 # Open Source Under MIT license
@@ -155,6 +155,7 @@ class ExplorationAlgorithm(Protocol):
         failure_report(rc) -> str | None
         telemetry_extra() -> dict
         session_params() -> dict
+        decision_record() -> dict   (why the last goal was picked; F41)
     Tuning params are declared by the node, not the algorithm: an algorithm with
     params sets a `tuning_cls` dataclass attribute (fields built with
     tuning_field) and implements apply_params(params) to receive the values.

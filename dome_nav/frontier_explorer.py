@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # frontier_explorer.py — pure Python frontier detection from OccupancyGrid data
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-11-23
 # Updated: 2026-11-30
 # Open Source Under MIT license
@@ -236,33 +236,71 @@ def minmax_normalize(values: list[float]) -> list[float]:
     return [(v - lo) / (hi - lo) for v in values]
 
 
+@dataclass
+class ScoredCells:
+    """Every surviving cell with its cost, kept so a pick can be explained.
+
+    columns holds one (scorer name, weight, raw costs, normalised costs) entry
+    per scorer; totals[i] is the weighted sum for survivors[i].
+    """
+
+    survivors: list[CellCtx]
+    columns: list[tuple[str, float, list[float], list[float]]]
+    totals: list[float]
+
+    def best_index(self) -> int | None:
+        """Index of the lowest-cost survivor (first on ties), None when empty."""
+        if not self.survivors:
+            return None
+        return min(range(len(self.totals)), key=self.totals.__getitem__)
+
+    def best_xy(self) -> tuple[float, float] | None:
+        best = self.best_index()
+        return self.survivors[best].world_xy if best is not None else None
+
+    def components(self, index: int) -> dict[str, dict[str, float]]:
+        """One survivor's raw, normalised and weighted cost per scorer."""
+        return {
+            name: {
+                "raw": raw[index],
+                "normalised": normalised[index],
+                "weighted": weight * normalised[index],
+            }
+            for name, weight, raw, normalised in self.columns
+        }
+
+
+def score_cells(
+    cells: list[CellCtx],
+    cell_filters: list[Filter],
+    scorers: list[WeightedScorer],
+) -> ScoredCells:
+    """Filter cells, then cost each survivor as a weighted sum of scorers.
+
+    Applies every cell filter (keep on all True), then for each scorer normalizes
+    its raw costs across the survivors and sums the weighted normalized columns.
+    Normalization is per-scorer across survivors (cross-cell) so it lives here,
+    not in the scorers.
+    """
+    survivors = [c for c in cells if all(f(c) for f in cell_filters)]
+    columns = []
+    for weight, scorer in scorers if survivors else []:
+        raw = [scorer(c) for c in survivors]
+        columns.append((scorer.__name__, weight, raw, minmax_normalize(raw)))
+    totals = [
+        sum(weight * normalised[i] for _, weight, _, normalised in columns)
+        for i in range(len(survivors))
+    ]
+    return ScoredCells(survivors, columns, totals)
+
+
 def select_cell(
     cells: list[CellCtx],
     cell_filters: list[Filter],
     scorers: list[WeightedScorer],
 ) -> tuple[float, float] | None:
-    """Return the world_xy of the min weighted-cost cell that passes all filters.
-
-    Applies every cell filter (keep on all True), then for each scorer normalizes
-    its raw costs across the survivors and sums the weighted normalized columns;
-    the lowest total wins. Normalization is per-scorer across survivors (cross-cell)
-    so it lives here, not in the scorers. Returns None when no cell survives.
-    """
-    survivors = [c for c in cells if all(f(c) for f in cell_filters)]
-    if not survivors:
-        return None
-    columns = [
-        (weight, minmax_normalize([scorer(c) for c in survivors]))
-        for weight, scorer in scorers
-    ]
-    best_xy: tuple[float, float] | None = None
-    best_cost = float("inf")
-    for i, cell in enumerate(survivors):
-        cost = sum(weight * col[i] for weight, col in columns)
-        if cost < best_cost:
-            best_cost = cost
-            best_xy = cell.world_xy
-    return best_xy
+    """Return the world_xy of the min weighted-cost cell that passes all filters."""
+    return score_cells(cells, cell_filters, scorers).best_xy()
 
 
 def keep_off_blacklist(ctx: CellCtx) -> bool:
@@ -391,7 +429,7 @@ def cell_contexts(
 # is per-cell. See process/01-literate/06.
 
 
-def pick_best_frontier(
+def score_frontiers(
     clusters: list[list[int]],
     info: MapInfo,
     robot_xy: tuple[float, float],
@@ -399,14 +437,13 @@ def pick_best_frontier(
     blacklist: set[tuple[float, float]] | None = None,
     start_xy: tuple[float, float] | None = None,
     data: Sequence[int] = (),
-) -> tuple[float, float] | None:
-    """Pick the best frontier goal world_xy via the F31 pipeline, or None.
+) -> ScoredCells:
+    """Run the F31 pipeline and return every surviving cell with its cost.
 
     Builds the per-tick registry, computes the clearance field only when clearance
-    scoring is active, flattens surviving clusters into per-cell contexts, and
-    returns the min weighted-scorer cell. With only the distance scorer this
-    reproduces the pre-F31 preferred-distance selection. data is read only by the
-    grid-based scorers (novelty, clearance); pass () when none are enabled.
+    scoring is active, and flattens surviving clusters into per-cell contexts. data
+    is read only by the grid-based scorers (novelty, clearance); pass () when none
+    are enabled.
     """
     registry = build_registry(params, info, start_xy)
     use_clearance = params.w_clearance > 0.0 and bool(data)
@@ -422,7 +459,27 @@ def pick_best_frontier(
         registry.cluster_filters,
         clearance,
     )
-    return select_cell(cells, registry.cell_filters, registry.scorers)
+    return score_cells(cells, registry.cell_filters, registry.scorers)
+
+
+def pick_best_frontier(
+    clusters: list[list[int]],
+    info: MapInfo,
+    robot_xy: tuple[float, float],
+    params: "FrontierTuning",
+    blacklist: set[tuple[float, float]] | None = None,
+    start_xy: tuple[float, float] | None = None,
+    data: Sequence[int] = (),
+) -> tuple[float, float] | None:
+    """Pick the best frontier goal world_xy via the F31 pipeline, or None.
+
+    With only the distance scorer this reproduces the pre-F31 preferred-distance
+    selection.
+    """
+    scored = score_frontiers(
+        clusters, info, robot_xy, params, blacklist, start_xy, data
+    )
+    return scored.best_xy()
 
 
 def cluster_outside_radius(

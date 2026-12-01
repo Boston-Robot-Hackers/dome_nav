@@ -1,6 +1,9 @@
-# Feature description for feature F39
+# Feature description for feature F40
 
-# F39 — merge `--unit` into `--options`
+> **Renumbered 2026-11-30:** written as F39 on 2026-11-24. A parallel branch
+> also used F39 (ROS-free algorithm interface), which kept the number.
+
+# F40 — merge `--unit` into `--options`
 
 **Priority**: Medium
 
@@ -62,12 +65,12 @@ Use an isolated `ROS_DOMAIN_ID` on the robot.
 **Steps**:
 
 1. On the robot, start two units from a single dome_nav launch:
-   `bl dome_nav robot.launch.py --options "slam nav2" --map_name f39demo`
+   `bl dome_nav robot.launch.py --options "slam nav2" --map_name f40demo`
 2. `ros2 node list` shows `slam_toolbox`, `slam_manager` and the Nav2 nodes.
 3. `bl dome_nav robot.launch.py --options "slam bogus"` fails at once and
    lists the valid units.
-4. `bl dome2 robot.launch.py --options "d sl n" --map_name f39demo` starts the
-   same nodes as before F39.
+4. `bl dome2 robot.launch.py --options "d sl n" --map_name f40demo` starts the
+   same nodes as before F40.
 
 **Expected output**: one dome_nav launch starts both units. A bad name fails
 before any node starts. dome2's behavior is unchanged.

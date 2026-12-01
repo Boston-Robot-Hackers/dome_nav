@@ -73,6 +73,17 @@ it includes the safety stop. `robot_nav.launch.py` loads `nav2_params_real.yaml`
 The `nav2` unit (and `robot_explore.launch.py`, until F36 TF36.5 retires it)
 uses `nav2_params_explore_real.yaml`, which already carries the Kilted fix.
 
+**Nav2 is one process (F42).** The `nav2` unit runs every Nav2 server as a
+component in `nav2_container`:
+
+- `ros2 component list` shows the servers; `ps` shows one
+  `component_container_isolated`, not `controller_server`, `planner_server`, …
+- Node names, topics and `ros2 lifecycle get /<server>` are unchanged.
+- All Nav2 output comes from that one process and its one log file.
+- A crash in any server takes down all of Nav2.
+- The launch file needs a terminal: started without one, the upstream include
+  is aborted and only an empty container is left.
+
 `nav_experiment`, `nav2_experiment_navigation` and `just_explorer` were deleted
 on 2026-11-19 (dome2 F05, TF05.3). Git history keeps them.
 

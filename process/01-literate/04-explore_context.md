@@ -1,6 +1,6 @@
 ---
-version: "1.2"
-generated: "2026-11-26"
+version: "1.3"
+generated: "2026-11-30"
 ---
 
 # The Exploration Contract — `explore_context.py`
@@ -135,7 +135,8 @@ class ExplorationAlgorithm(Protocol):
 
 The docstring lists the optional hooks the node calls if present:
 `marker_spec`, `frontier_count`, `exhaustion_report`, `failure_report`,
-`telemetry_extra`, `session_params`.
+`telemetry_extra`, `session_params`, `decision_record` (why the last goal
+was picked; see `X13-decision_record.md`).
 
 **Params are declared for the algorithm, not by it.** An algorithm with tuning
 sets a `tuning_cls` dataclass attribute and implements `apply_params`. The node

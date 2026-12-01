@@ -1,6 +1,6 @@
 ---
-version: "2.4"
-generated: "2026-11-26"
+version: "2.5"
+generated: "2026-11-30"
 ---
 
 # The Exploration Session Manager — `explorer_manager_node.py`
@@ -292,8 +292,24 @@ thresholds are tuned *relative to Nav2's own behavior*:
   "progress" means the distance-to-goal dropped by `STUCK_PROGRESS_EPS` or the
   robot moved `STUCK_MOVE_EPS`. It is set *above* Nav2's 10s progress_checker so
   Nav2's own behavior-tree recovery runs first.
-- **`check_goal_timeout`** cancels a goal after `GOAL_TIMEOUT_S` (25s) outright,
-  to break Nav2 BT recovery loops that would otherwise spin forever.
+- **`check_goal_timeout`** cancels a goal once it passes its own timeout, to
+  break Nav2 BT recovery loops that would otherwise spin forever.
+
+**The timeout is a ceiling that grows with distance** (F41). A fixed 25 s cut
+off goals that were still making progress: on the 2026-11-24 run, 8 of 17
+goals timed out. `send_nav_goal` now sets the limit per goal:
+
+```python
+self.goal_timeout_s = (
+    self.GOAL_TIMEOUT_BASE_S + goal_dist / self.GOAL_TIMEOUT_SPEED_MPS
+)
+```
+
+With a 30 s base and 0.1 m/s, a 2 m goal gets 50 s and a 5 m goal 80 s. The
+speed is deliberately slow, so `check_stuck` remains the main way a hopeless
+goal ends and the timeout only catches a goal that keeps "progressing"
+without arriving. The limit is logged as `timeout_s` on `goal_sent`, and a
+timeout's `goal_result` now carries the robot position.
 
 Both funnel into `abandon_active_goal` (a *stuck* abandonment also feeds
 `note_stuck`; a timeout does not), which cancels the goal *and* blacklists
@@ -395,6 +411,12 @@ A few consequences worth knowing:
   `session_outcome` to its name via `OUTCOME_NAMES`. Cancel now sets `STOPPED`
   *before* stopping; it used to record the default `EXPLORED_DONE`.
 
+**Decision records.** After a goal is accepted for sending, `write_decision`
+appends one record to a second file beside the telemetry file: the grid, the
+robot position, the blacklist and the algorithm's `decision_record()` result
+(`X13-decision_record.md`). A failed write logs a warning and the run goes on;
+losing a diagnostic file must not stop the robot.
+
 The algorithm's opaque `telemetry_extra()` still rides on `goal_sent` and
 `no_frontier`, so per-goal strategy state (e.g. novelty score) lands on the
 goals themselves. On an aborted goal the node still dumps rich failure
@@ -433,7 +455,7 @@ def call_hook(self, hook, *args, default=None):
   it. Opening the file per session would make one file per map, at the cost of
   more files.
 - **Watchdog thresholds are constants tuned to Nav2's defaults.** If Nav2's
-  `progress_checker` is reconfigured, `STUCK_T_S`/`GOAL_TIMEOUT_S` silently fall
+  `progress_checker` is reconfigured, `STUCK_T_S`/`GOAL_TIMEOUT_BASE_S` silently fall
   out of their intended ordering. Deriving them from the Nav2 params (or at least
   asserting the ordering) would keep them coupled on purpose rather than by
   coincidence.

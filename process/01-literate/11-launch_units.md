@@ -1,6 +1,6 @@
 ---
-version: "1.1"
-generated: "2026-11-24"
+version: "1.2"
+generated: "2026-11-30"
 ---
 
 # `launch_units.py` — dome_nav's placeable launch units
@@ -31,7 +31,7 @@ flowchart TD
     RL --> SU[launch_units.start_unit<br/>checks unit is offered]
     ML --> SU
     SU --> S[start_slam<br/>slam_toolbox + slam_manager]
-    SU --> N[start_nav2<br/>navigation_launch.py]
+    SU --> N[start_nav2<br/>nav2_container + navigation_launch.py]
     SU --> E[start_explorer<br/>explorer_manager_node]
 ```
 
@@ -44,7 +44,7 @@ exactly one unit: dome2, not dome_nav, decides the combination.
 | Unit | Starts | Placement |
 |------|--------|-----------|
 | `slam` | slam_toolbox (upstream include) + `slam_manager_node` | either |
-| `nav2` | upstream `navigation_launch.py`, whole | robot only, for now |
+| `nav2` | upstream `navigation_launch.py`, whole, in one container | robot only, for now |
 | `explorer` | `explorer_manager_node` | either |
 | `announcer` | `event_announcer_node` (speaks `/dome_nav/events`) | robot, next to `speech_output` |
 
@@ -109,14 +109,44 @@ better_launch**. They only call `bl.find`, `bl.include` and `bl.node`:
 
 ```python
 def start_nav2(bl, unit_args: UnitArgs) -> None:
+    params_file = bl.find("dome_nav", NAV2_EXPLORE_CONFIG)
+    bl.node(
+        "rclcpp_components",
+        "component_container_isolated",
+        name=NAV2_CONTAINER,
+        param_files=params_file,
+        use_sim_time=unit_args.sim_time,
+        log_level=unit_args.log_level,
+    )
     bl.include(
         "nav2_bringup",
         "navigation_launch.py",
-        params_file=bl.find("dome_nav", NAV2_EXPLORE_CONFIG),
+        params_file=params_file,
         use_sim_time=str(unit_args.sim_time).lower(),
         log_level=unit_args.log_level,
+        use_composition="True",
+        container_name=NAV2_CONTAINER,
     )
 ```
+
+### Nav2 in one process
+
+The Nav2 servers run as **components in one container** (F42), not as 11
+processes. Every ROS process is its own DDS participant, and participants
+discover each other pairwise, so discovery traffic grows roughly with the
+square of the process count. On the Pi that traffic reached 127,000–263,000
+loopback packets/s and made exploration unusable (I19).
+
+- The unit starts the container itself, then tells upstream
+  `navigation_launch.py` to load its servers into it by name.
+- The container gets the params file too, as upstream `bringup_launch.py`
+  does, because composed nodes read their parameters through it.
+- `component_container_isolated` gives each component its own executor
+  thread, so a busy controller should not starve the planner.
+- **The cost:** a crash in any server now takes down all of Nav2.
+
+This is the leading candidate fix for I19, not a proven one; the live
+measurement (TF42.4, TF42.5) decides whether it stays.
 
 `log_level` goes to upstream `navigation_launch.py`, which turns it into
 `--ros-args --log-level` on every Nav2 node. The default `warn` is what keeps
@@ -151,6 +181,9 @@ everything with behavior lives here.
 3. **`map_persist_path` creates `$DOME_HOME` as a side effect.** Fine at
    launch time, but a pure path function plus an explicit `makedirs` in
    `start_slam` would read more honestly.
-4. **No guard against double starts.** Selecting `slam` on both machines
+4. **Composition is unmeasured.** Whether one container lowers the Pi's
+   discovery load enough is still open (F42); if it does not, the change is
+   reverted.
+5. **No guard against double starts.** Selecting `slam` on both machines
    starts two slam_toolboxes. Decided to leave this to the operator; worth a
    visible warning in the docs if it bites.

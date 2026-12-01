@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # test_ros_free_modules.py — pure modules must import with no ROS installed (F39)
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-26
 # Updated: 2026-11-30
 # Open Source Under MIT license
@@ -21,6 +21,9 @@ PURE_MODULES = [
     "dome_nav.frontier_algorithm",
     "dome_nav.hello_world_algorithm",
     "dome_nav.explore_diagnostics",
+    "dome_nav.decision_record",
+    "dome_nav.explore_report",
+    "dome_nav.decision_replay",
 ]
 
 # Runs in a fresh interpreter: any import of a ROS package raises ImportError,
@@ -49,6 +52,7 @@ def test_module_imports_without_ros(module):
     result = subprocess.run(
         [sys.executable, "-I", "-c", BLOCKER, module, str(REPO_ROOT)],
         capture_output=True,
+        check=False,
         text=True,
     )
     assert result.returncode == 0, result.stderr

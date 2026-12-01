@@ -77,7 +77,7 @@ runs without ROS.
 
 ## TF39.5 — Update the node, tools and spec
 
-**Status**: code done 2026-11-26; node tests written but not run (need ROS: VM or dome2)
+**Status**: code done 2026-11-26; node tests run on the robot (dome-R1) 2026-11-30 and pass
 
 **Description**: Wire the node to the new declaration path and marker adapter;
 update `tools/algo_demo.py` imports; correct the spec's *Testability* section so
@@ -87,9 +87,16 @@ it lists exactly the modules the guard test covers.
 
 ## TF39.6 — Write the remaining tests
 
-**Status**: partly done 2026-11-26; ROS-side tests (`test_ros_params.py`, `test_costmap_diagnostics.py`, node tests) not yet run.
-Committed 2026-11-26 **unverified** on ROS: Mac run was 174 passed, 9 files not
-loadable without ROS
+**Status**: partly done 2026-11-26. ROS-side tests run on the robot (dome-R1)
+2026-11-30: `/usr/bin/python3 -m pytest test/` gave 374 passed, 4 failed. All 4
+failures are in `test_map_validation.py`, which is marked `manual` and needs a
+live stack (`/map`, `map→odom` TF); none was up. No collection errors.
+
+Guard check done 2026-11-30: with `import rclpy`, then
+`from nav_msgs.msg import OccupancyGrid`, appended to `frontier_algorithm.py`,
+`test_ros_free_modules.py` gave 2 failed, 7 passed both times
+(`frontier_algorithm`, and `decision_replay`, which imports it). File restored
+(checksum matched); 9 passed.
 
 **Description**: Dedicated test-writing task: review coverage across TF39.0–.5,
 add edge cases (empty clusters, unknown algorithm name still falls back, an

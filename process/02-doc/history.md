@@ -4,30 +4,28 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
-<<<<<<< HEAD
-## 2026-11-24 — F38 closed, F39 written, robot runs
+## 2026-11-30 — F41 and F42 code, F39 tests run, sim launch fix
 
-- **F38 closed.** TF38.9 passed live on `f38demo`. The run used `d sl n e vo
-  vi` plus the announcer, all on the robot.
-  - **Speech, log and telemetry all passed.** The files are
-    `explore-2026-11-24-f38demo.jsonl` and `slam-…-f38demo.jsonl`, and every
-    row has a `stamp`.
-  - **The run itself:** 17 goals and 4 reached. **10 timed out at the fixed
-    25 s.** All the reached goals were ≤ 2.3 m away, and the timeouts were
-    mostly 1.7–4.8 m.
-  - Goals 12 and 13 were aborted. Goals 15–17 got stuck, which fired the I14
-    wedge stop (`NO_TARGETS_BLOCKED`), working live. The robot was close to
-    an obstacle but not touching it.
-  - **Load:** the Pi's load average was 6.7 on 4 cores. `explorer_manager`
-    used 39% CPU and `dome_vision_ros` 38%.
-  - I18 happened again: the only map save was about 11 s after launch.
-- **F39** (`--unit` → `--options`) was written and approved, but not started.
-- **I18 and I19 lowered to low priority.**
-- **2026-11-23 evening runs:** `n2302` explored about 56 m² with 3 goals
-  reached, then wedged on an obstacle below the lidar plane, so F37 was
-  written and deferred. The I14 wedge stop worked (3 start-occupied failures
-  → `NO_TARGETS_BLOCKED`). The relaunches `n2303`–`n2305` were short.
-=======
+- **F41** code done (TF41.0–.7): goal timeout is a ceiling that grows with
+  distance; decision records; `tools/explore_report.py` and
+  `tools/explore_replay.py`. Two short robot runs recorded in the task file.
+- **F42** filed and coded (TF42.0–.3): the `nav2` unit runs the Nav2 servers
+  as components in `nav2_container`. Live checks open.
+- **F39:** the ROS-side tests ran for the first time, on the robot: 375 pass.
+  The guard test was shown to fail on an injected ROS import.
+- **Sim launch:** `sim_nav_full.launch.py` aborted on the VM with *"File name
+  too long"*; it now sets a short process title. Not yet confirmed on the VM.
+- **I19:** the overload was measured as a DDS discovery storm on loopback; it
+  did not return after a power cycle, but bursts did.
+
+## 2026-11-30 — merged the robot and Mac branches
+
+- Merge `4900dc6` left conflict markers in `current.md` and `history.md`;
+  resolved by hand.
+- Both branches had filed an F39. The ROS-free algorithm interface keeps
+  F39 (its code and tests cite it); `--unit` → `--options` became F40.
+  `design-pass1-scorer.md`'s suggested features shift to F41–F44.
+
 ## 2026-11-28 — survey goal redefined, design notes consolidated
 
 - New goal: a hierarchical map (rooms, doors, all obstacles). Agreed a
@@ -80,7 +78,30 @@ are the source of truth; this is a narrative supplement.
   `NO_TARGETS_BLOCKED`; `execute_explore` has `try/finally` and sets
   `STOPPED`. `04` and `08` also corrected; `07` was accurate.
 - Fixed the stale `CellCtx.clearance_cells` comment in `frontier_explorer.py`.
->>>>>>> f39ad8df1318f43d73a3c6b4a1a93d0036dc79b3
+
+## 2026-11-24 — F38 closed, F39 written, robot runs
+
+- **F38 closed.** TF38.9 passed live on `f38demo`. The run used `d sl n e vo
+  vi` plus the announcer, all on the robot.
+  - **Speech, log and telemetry all passed.** The files are
+    `explore-2026-11-24-f38demo.jsonl` and `slam-…-f38demo.jsonl`, and every
+    row has a `stamp`.
+  - **The run itself:** 17 goals and 4 reached. **8 timed out at the fixed
+    25 s.** All the reached goals were ≤ 2.3 m away, and the timeouts were
+    mostly 1.7–4.8 m.
+  - Goals 12 and 13 were aborted. Goals 15–17 got stuck, which fired the I14
+    wedge stop (`NO_TARGETS_BLOCKED`), working live. The robot was close to
+    an obstacle but not touching it.
+  - **Load:** the Pi's load average was 6.7 on 4 cores. `explorer_manager`
+    used 39% CPU and `dome_vision_ros` 38%.
+  - I18 happened again: the only map save was about 11 s after launch.
+- **F39** (`--unit` → `--options`) was written and approved, but not started.
+  Renumbered F40 on 2026-11-30 (number collision with the ROS-free F39).
+- **I18 and I19 lowered to low priority.**
+- **2026-11-23 evening runs:** `n2302` explored about 56 m² with 3 goals
+  reached, then wedged on an obstacle below the lidar plane, so F37 was
+  written and deferred. The I14 wedge stop worked (3 start-occupied failures
+  → `NO_TARGETS_BLOCKED`). The relaunches `n2303`–`n2305` were short.
 
 ## 2026-11-23 — j3 kit sync, spec rewrite, launch units (F36)
 

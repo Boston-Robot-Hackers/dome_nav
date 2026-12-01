@@ -1,6 +1,6 @@
 ---
-version: "1.3"
-generated: "2026-11-26"
+version: "1.4"
+generated: "2026-11-30"
 ---
 
 # The Frontier Algorithm — wrapping the pure core in a protocol
@@ -88,19 +88,21 @@ flowchart TD
     G -->|yes| I["GoalDecision.blocked"]
 ```
 
-`select_target` is a thin call into `pick_best_frontier`, plus one side effect:
-it stashes the winning goal's raw novelty count for telemetry, so per-goal
-algorithm state rides along with the goal itself.
+`select_target` is a thin call into `score_frontiers`, plus two side effects.
+It keeps the whole scored table in `latest_scored`, so the pick can be
+explained later, and it stashes the winning goal's raw novelty count for
+telemetry.
 
 ```python
 def select_target(
     self, clusters: list[list[int]], ctx: ExplorationContext,
     tuning: "FrontierTuning",
 ) -> tuple[float, float] | None:
-    target = pick_best_frontier(
+    self.latest_scored = score_frontiers(
         clusters, ctx.map_info, ctx.robot_xy, tuning,
         blacklist=ctx.blacklist, start_xy=ctx.start_xy, data=ctx.map_data,
     )
+    target = self.latest_scored.best_xy()
     if tuning.use_novelty_scoring and target is not None:
         self.latest_novelty = path_novelty_score(
             ctx.robot_xy, target, ctx.map_data, ctx.map_info
@@ -154,6 +156,38 @@ def session_params(self) -> dict:                                  # logged at s
 
 `telemetry_extra` is a good illustration of the pattern — it publishes the
 algorithm's private latest-tick state as an opaque dict the node merges blindly.
+
+### `decision_record`: why this goal
+
+One more hook (F41) answers *why was this goal picked?* The node calls it
+right after a goal is sent and stores the result in the decision record
+(`X13-decision_record.md`):
+
+```python
+def decision_record(self) -> dict:
+    scored = self.latest_scored
+    return {
+        "tuning": asdict(self.frontier_params),
+        "candidates": top_candidates(scored, CANDIDATE_COUNT, CANDIDATE_SPACING_M),
+        "nearest_candidate_m": round(
+            min(cell.dist_to_robot_m for cell in scored.survivors), 3
+        ),
+    }
+```
+
+- **`tuning`** is what the replay tool needs to re-run the pick.
+- **`nearest_candidate_m`** feeds the report's *jump* flag: a far goal chosen
+  while a near one was available.
+- **`candidates`** are the five lowest-cost cells, with their cost components.
+
+The candidates are **spaced out**. Neighbouring cells of one frontier have
+almost the same cost, so the plain top five would be five cells of the winner.
+`top_candidates` walks the cells in cost order and keeps one only if it is at
+least 0.5 m from every cell already kept, a greedy pass much like non-maximum
+suppression in object detection. The first entry is always the pick.
+
+Positions are frontier cells *before* the nudge toward the robot, so the first
+candidate is close to, but not exactly, the goal that was sent.
 
 ## The parameter plumbing (`frontier_params.py`)
 

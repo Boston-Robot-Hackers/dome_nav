@@ -1,6 +1,6 @@
 ---
-version: "1.0"
-generated: "2026-07-24"
+version: "1.1"
+generated: "2026-11-30"
 ---
 
 # Appendix — the split simulation launch files
@@ -104,6 +104,13 @@ better_launch runs `rclpy.init()` against its own private Context — a plain
 `create_node()` would raise `NotInitializedException`.
 
 ## A recurring `better_launch` gotcha: literal defaults only
+
+**A short process title.** Before creating `BetterLaunch()`, the launch
+function calls `setproctitle("sim_nav_full")`. ROS names each process's log
+file `<process title>_<pid>_<timestamp>.log`, and the title otherwise carries
+the launch file name plus every argument, defaults included. With this file's
+eight arguments that came to 261 characters, past the 255-character file name
+limit, and the launch aborted with *"File name too long"*.
 
 Both `sim_explore_node` and `sim_nav_full` carry an identical block of
 sim-only exploration defaults in their function signatures, with a comment

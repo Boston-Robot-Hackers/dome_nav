@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # explorer_manager_node.py — Nav2 exploration session manager, pluggable algorithm
 # Author: Pito Salas and Claude Code
-# Version: 4
+# Version: 5
 # Created: 2026-11-23
 # Updated: 2026-11-30
 # Open Source Under MIT license
@@ -32,6 +32,12 @@ from rclpy.qos import (
 from std_msgs.msg import String
 from visualization_msgs.msg import MarkerArray
 
+from dome_nav.costmap_diagnostics import (
+    LETHAL_THRESHOLD,
+    costmap_cell_cost,
+    format_failure_diagnostics,
+)
+from dome_nav.decision_record import DecisionWriter, encode_decision
 from dome_nav.explore_context import (
     ExplorationAlgorithm,
     ExplorationContext,
@@ -40,13 +46,8 @@ from dome_nav.explore_context import (
     MapInfo,
     RenderContext,
 )
-from dome_nav.costmap_diagnostics import (
-    LETHAL_THRESHOLD,
-    costmap_cell_cost,
-    format_failure_diagnostics,
-)
-from dome_nav.explore_markers import build_explore_markers
 from dome_nav.explore_events import EventEmitter, EventPublisher
+from dome_nav.explore_markers import build_explore_markers
 from dome_nav.explore_telemetry import TelemetryWriter
 from dome_nav.frontier_algorithm import FrontierAlgorithm
 from dome_nav.hello_world_algorithm import HelloWorldAlgorithm
@@ -89,8 +90,11 @@ class ExplorerManagerNode(Node):
     # before the node gives up and declares the session done.
     NO_TARGET_PATIENCE = 14
 
-    # Cancel active goal after this many seconds to break Nav2 BT recovery loops.
-    GOAL_TIMEOUT_S = 25.0
+    # Goal timeout is a ceiling that grows with goal distance: base plus the time
+    # to cover it at the slow speed measured on the robot. check_stuck is the main
+    # way a hopeless goal ends; this only breaks Nav2 BT recovery loops.
+    GOAL_TIMEOUT_BASE_S = 30.0
+    GOAL_TIMEOUT_SPEED_MPS = 0.1
 
     # No-progress goal-abandon timeout, set above Nav2's progress_checker (10s) so
     # its BT recovery runs before the explorer cancels. Progress = dist dropped by
@@ -163,6 +167,7 @@ class ExplorerManagerNode(Node):
 
         self.telemetry = TelemetryWriter(source="explore", map_name=self.map_name)
         self.events = EventEmitter(self.telemetry, self.get_logger(), self.events_pub)
+        self.decisions = DecisionWriter(self.telemetry.path)
 
         self.params = declare_dataclass_params(self, ExploreParams)
         if algorithm is not None:
@@ -237,7 +242,8 @@ class ExplorerManagerNode(Node):
     def session_start_params(self) -> dict:
         """Node shared params merged with the algorithm's opaque session_params."""
         params: dict = {
-            "timeout_s": self.GOAL_TIMEOUT_S,
+            "timeout_base_s": self.GOAL_TIMEOUT_BASE_S,
+            "timeout_speed_mps": self.GOAL_TIMEOUT_SPEED_MPS,
             "max_radius": self.params.max_explore_radius,
         }
         params.update(self.call_hook("session_params", default={}))
@@ -391,7 +397,7 @@ class ExplorerManagerNode(Node):
         return sum(1 for cell in grid.data if cell >= 0) * cell_area
 
     def check_stuck(self):
-        # Abandon a no-progress goal before GOAL_TIMEOUT_S; blacklisting also
+        # Abandon a no-progress goal before its timeout; blacklisting also
         # suppresses its blacklist_radius neighborhood so reselection avoids the wall.
         robot_xy = self.robot_xy_in_map()
         if robot_xy is None or self.current_goal_xy is None:
@@ -456,14 +462,28 @@ class ExplorerManagerNode(Node):
 
     def check_goal_timeout(self):
         # Caller guarantees an active goal (goal_start_time seeded in send_nav_goal).
-        if (time.monotonic() - self.goal_start_time) <= self.GOAL_TIMEOUT_S:
+        if (time.monotonic() - self.goal_start_time) <= self.goal_timeout_s:
             return
         elapsed = round(time.monotonic() - self.goal_start_time, 1)
         self.goals_failed += 1
         self.write_goal_result(
-            self.current_goal_xy, None, "timeout", elapsed, "cancelling, blacklisting"
+            self.current_goal_xy,
+            self.robot_xy_in_map(),
+            "timeout",
+            elapsed,
+            "cancelling, blacklisting",
         )
         self.abandon_active_goal()
+
+    def write_decision(self, ctx: ExplorationContext, goal_xy: XY):
+        """Record what the pick was made from; a failed write must not stop a run."""
+        record = encode_decision(
+            ctx, self.goal_count, goal_xy, self.call_hook("decision_record", default={})
+        )
+        try:
+            self.decisions.write(record)
+        except OSError as error:
+            self.get_logger().warning(f"Decision record not written: {error}")
 
     def find_and_send_goal(self):
         if self.latest_map is None:
@@ -495,6 +515,7 @@ class ExplorerManagerNode(Node):
         rejected: set[XY] = set()
         goal_xy = None
         decision = None
+        ctx = None
         for _ in range(self.MAX_GOAL_ATTEMPTS):
             ctx = ExplorationContext(
                 map_data=map_data,
@@ -522,7 +543,9 @@ class ExplorerManagerNode(Node):
             break
         if goal_xy is not None:
             self.no_target_count = 0
-            self.send_nav_goal(goal_xy)
+            self.send_nav_goal(goal_xy, robot_xy)
+            if self.has_active_goal:
+                self.write_decision(ctx, goal_xy)
             return
         # No goal: EXPLORED_DONE ends the session; anything else debounces.
         if decision is not None and decision.outcome is GoalOutcome.EXPLORED_DONE:
@@ -585,6 +608,7 @@ class ExplorerManagerNode(Node):
         self.goal_handle = None
         self.has_active_goal = False
         self.goal_start_time = None
+        self.goal_timeout_s = None
         self.current_goal_xy = None
         # No-progress tracking (see check_stuck); set fresh in send_nav_goal.
         self.best_dist_to_goal = None
@@ -624,7 +648,7 @@ class ExplorerManagerNode(Node):
             blacklisted=len(self.blacklist),
         )
 
-    def send_nav_goal(self, xy: XY):
+    def send_nav_goal(self, xy: XY, robot_xy: XY):
         if not self.nav_client.server_is_ready():
             self.get_logger().warning(
                 "NavigateToPose server not ready — will retry.",
@@ -642,10 +666,12 @@ class ExplorerManagerNode(Node):
         self.goal_start_time = time.monotonic()
         self.current_goal_xy = xy
         self.goal_count += 1
-        robot_xy = self.robot_xy_in_map()
-        goal_dist = dist(xy, robot_xy) if robot_xy is not None else -1.0
+        goal_dist = dist(xy, robot_xy)
+        self.goal_timeout_s = (
+            self.GOAL_TIMEOUT_BASE_S + goal_dist / self.GOAL_TIMEOUT_SPEED_MPS
+        )
         # Seed no-progress tracking for check_stuck.
-        self.best_dist_to_goal = goal_dist if goal_dist >= 0.0 else None
+        self.best_dist_to_goal = goal_dist
         self.last_progress_xy = robot_xy
         self.last_progress_time = time.monotonic()
         # telemetry_extra rides along so per-goal algorithm state (e.g.
@@ -658,6 +684,7 @@ class ExplorerManagerNode(Node):
             goal_num=self.goal_count,
             goal_xy=rounded(xy),
             dist_m=round(goal_dist, 3),
+            timeout_s=round(self.goal_timeout_s, 1),
             robot_xy=rounded(robot_xy),
             blacklisted=len(self.blacklist),
             **self.call_hook("telemetry_extra", default={}),
@@ -897,6 +924,7 @@ def main():
             node.session_outcome = ExploreArea.Result.STOPPED
             node.write_session_end("shutdown")
         node.telemetry.close()
+        node.decisions.close()
         node.destroy_node()
         rclpy.try_shutdown()
 

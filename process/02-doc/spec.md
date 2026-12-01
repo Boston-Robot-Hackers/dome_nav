@@ -196,6 +196,10 @@ by dome2's `test/test_launch_conventions.py`). What it means for dome_nav:
   contains the robot-only safety stop, **the `nav2` unit is robot-only until
   Nav2 is split**. Splitting it (to place the planner/controller remotely) is
   deferred.
+- **The `nav2` unit runs as one process** (F42, 2026-11-30). `launch_units`
+  starts a `nav2_container` and upstream loads its servers into it as
+  components. As 11 processes, each with its own DDS participant, their
+  discovery traffic overloaded the Pi (I19).
 - **One file, several units** — fixed by dome2 F10's per-entry launch
   arguments: `("dome_nav", "robot.launch.py", {"unit": "nav2"})`.
 - **Double starts are the operator's responsibility** (decided 2026-11-23).
@@ -254,14 +258,21 @@ dome_nav does **not** subscribe to `/intent` and has no `nav_status` topic
   clearance and optional path-novelty (F15) scorers. Goals are inset toward
   the robot and skipped if they land on a lethal costmap cell (F27).
 - **Recovery within a session:** failed or timed-out goals are blacklisted;
-  stuck detection; mid-goal redirect when a better frontier appears; capped
-  retries.
+  capped retries. **Stuck detection** (no progress for 20 s) is the main way a
+  hopeless goal ends. The **goal timeout** is only a ceiling that grows with
+  goal distance: 30 s plus the distance at 0.1 m/s, the speed measured on the
+  robot (F41).
 - **Ending:** `EXPLORED_DONE` when the algorithm finds no frontiers;
   `NO_TARGETS_BLOCKED` after a patience window with frontiers left but none
   usable.
 - **Precondition:** start in free space, ≥ 0.2 m from obstacles (start-wedge,
   F29 deferred).
 - **Telemetry:** one JSON file per session in `~/.dome/telemetry/` (F17).
+- **Decision record:** beside it, `<telemetry stem>.decisions.jsonl` holds one
+  line per goal sent: the map, robot pose, blacklist, tuning and the top
+  candidates with their score components (F41). `tools/explore_report.py`
+  prints a per-goal report from telemetry; `tools/explore_replay.py` re-runs
+  alternative scorers on the recorded decisions.
 - **Idle cost:** TF listener and grid subscriptions exist only during a
   session.
 
@@ -318,9 +329,10 @@ unchanged either way.
 
 - **Unit (no ROS):** pure modules — `explore_context.py`,
   `frontier_explorer.py`, `frontier_params.py`, `frontier_algorithm.py`,
-  `hello_world_algorithm.py`, `explore_diagnostics.py`, `launch_units.py` —
-  tested without rclpy; `test_ros_free_modules.py` fails if a ROS import
-  creeps into the first six. ROS-side adapters (`ros_params.py`,
+  `hello_world_algorithm.py`, `explore_diagnostics.py`, `decision_record.py`,
+  `explore_report.py`, `decision_replay.py`, `launch_units.py` — tested without
+  rclpy; `test_ros_free_modules.py` fails if a ROS import creeps into the first
+  nine. ROS-side adapters (`ros_params.py`,
   `costmap_diagnostics.py`, `explore_markers.py`) are tested where ROS exists. Launch
   files are tested with a stub better_launch (`test_launch_files.py`). Node tests mock ROS
   interfaces. Run with `python3 -m pytest test/`.

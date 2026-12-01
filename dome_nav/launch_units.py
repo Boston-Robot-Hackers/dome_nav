@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # launch_units — dome_nav's separately placeable launch units (F36)
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-23
-# Updated: 2026-11-24
+# Updated: 2026-11-30
 # Open Source Under MIT license
 """The nodes each dome_nav launch unit starts, shared by both launch files.
 
@@ -15,13 +15,17 @@ the functions here, so the two files can't drift apart.
 | Unit | Starts | Placement |
 |------|--------|-----------|
 | `slam` | slam_toolbox (upstream include) + slam_manager | either |
-| `nav2` | upstream `navigation_launch.py`, whole | robot only, for now |
+| `nav2` | upstream `navigation_launch.py`, whole, in one container | robot only, for now |
 | `explorer` | explorer_manager_node | either |
 | `announcer` | event_announcer_node (speaks `/dome_nav/events`) | robot, next to speech_output |
 
 `nav2` is robot-only because upstream `navigation_launch.py` also starts the
 robot-only safety stop (`collision_monitor`); splitting it is deferred. It
 uses the explore Nav2 config; nav mode's config comes with I13.
+
+The Nav2 servers run as components in one process (F42). As 11 processes
+each had its own DDS participant, and their discovery traffic overloaded the
+Pi (I19).
 
 Each function takes the shared `BetterLaunch` instance (duck-typed: only
 `find`, `include` and `node` are used), so this module imports no launch
@@ -72,6 +76,7 @@ EXPLORER_PARAMS = {
 }
 
 NAV2_EXPLORE_CONFIG = "nav2_params_explore_real.yaml"
+NAV2_CONTAINER = "nav2_container"
 SLAM_CONFIG = "mapper_params_online_async.yaml"
 
 
@@ -107,13 +112,28 @@ def start_slam(bl, unit_args: UnitArgs) -> None:
 
 
 def start_nav2(bl, unit_args: UnitArgs) -> None:
-    """Upstream Nav2 navigation stack with the explore config."""
+    """Upstream Nav2 with the explore config, composed into one process.
+
+    The container gets the params file as upstream `bringup_launch.py` gives
+    it; `navigation_launch.py` then loads the servers into it by name.
+    """
+    params_file = bl.find("dome_nav", NAV2_EXPLORE_CONFIG)
+    bl.node(
+        "rclcpp_components",
+        "component_container_isolated",
+        name=NAV2_CONTAINER,
+        param_files=params_file,
+        use_sim_time=unit_args.sim_time,
+        log_level=unit_args.log_level,
+    )
     bl.include(
         "nav2_bringup",
         "navigation_launch.py",
-        params_file=bl.find("dome_nav", NAV2_EXPLORE_CONFIG),
+        params_file=params_file,
         use_sim_time=str(unit_args.sim_time).lower(),
         log_level=unit_args.log_level,
+        use_composition="True",
+        container_name=NAV2_CONTAINER,
     )
 
 

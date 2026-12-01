@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # test_explorer_manager_node.py — unit tests for ExplorerManagerNode
 # Author: Pito Salas and Claude Code
-# Version: 5
+# Version: 6
 # Created: 2026-11-23
 # Updated: 2026-11-30
 # Open Source Under MIT license
@@ -369,7 +369,7 @@ def test_goal_sent_and_result_are_published(node):
     node.nav_client.server_is_ready = MagicMock(return_value=True)
     node.nav_client.send_goal_async = MagicMock()
     node.robot_xy_in_map = MagicMock(return_value=(0.0, 0.0))
-    node.send_nav_goal((1.0, 0.0))
+    node.send_nav_goal((1.0, 0.0), (0.0, 0.0))
     node.write_goal_result((1.0, 0.0), (1.0, 0.0), "reached", 3.0)
     assert published_events(node) == ["goal_sent", "goal_result"]
 
@@ -430,6 +430,7 @@ def test_feedback_frontiers_remaining_zero_without_hook(node):
 def test_timeout_not_expired_does_nothing(node):
     node.has_active_goal = True
     node.goal_start_time = time.monotonic()
+    node.goal_timeout_s = 30.0
     node.goal_handle = MagicMock()
     node.current_goal_xy = (0.7, 0.0)
     node.check_goal_timeout()
@@ -439,7 +440,8 @@ def test_timeout_not_expired_does_nothing(node):
 
 def test_timeout_expired_cancels_goal(node):
     node.has_active_goal = True
-    node.goal_start_time = 0.0  # ancient → always expired
+    node.goal_start_time = 0.0
+    node.goal_timeout_s = 30.0  # ancient → always expired
     mock_handle = MagicMock()
     node.goal_handle = mock_handle
     node.current_goal_xy = (4.7, 5.0)
@@ -450,6 +452,7 @@ def test_timeout_expired_cancels_goal(node):
 def test_timeout_expired_blacklists_goal(node):
     node.has_active_goal = True
     node.goal_start_time = 0.0
+    node.goal_timeout_s = 30.0
     node.goal_handle = MagicMock()
     node.current_goal_xy = (4.7, 5.0)
     node.blacklist = set()
@@ -460,12 +463,112 @@ def test_timeout_expired_blacklists_goal(node):
 def test_timeout_expired_clears_active_state(node):
     node.has_active_goal = True
     node.goal_start_time = 0.0
+    node.goal_timeout_s = 30.0
     node.goal_handle = MagicMock()
     node.current_goal_xy = (0.7, 0.0)
     node.check_goal_timeout()
     assert node.has_active_goal is False
     assert node.goal_start_time is None
     assert node.current_goal_xy is None
+
+
+def test_timeout_result_carries_robot_position(node):
+    node.has_active_goal = True
+    node.goal_start_time = 0.0
+    node.goal_timeout_s = 30.0
+    node.goal_handle = MagicMock()
+    node.current_goal_xy = (4.7, 5.0)
+    node.robot_xy_in_map = MagicMock(return_value=(1.25, -0.5))
+    node.check_goal_timeout()
+    row = node.telemetry.write_row.call_args.args[0]
+    assert row["status"] == "timeout"
+    assert row["robot_xy"] == [1.25, -0.5]
+
+
+# --- goal timeout is a ceiling that grows with goal distance (F41) ---
+
+
+def send_goal_at(node, goal_xy):
+    node.nav_client.server_is_ready = MagicMock(return_value=True)
+    node.nav_client.send_goal_async = MagicMock()
+    node.send_nav_goal(goal_xy, (0.0, 0.0))
+
+
+@pytest.mark.parametrize(
+    ("goal_dist_m", "expected_s"), [(0.0, 30.0), (2.0, 50.0), (4.8, 78.0)]
+)
+def test_goal_timeout_grows_with_distance(node, goal_dist_m, expected_s):
+    send_goal_at(node, (goal_dist_m, 0.0))
+    assert node.goal_timeout_s == pytest.approx(expected_s)
+
+
+def test_goal_sent_row_carries_timeout(node):
+    send_goal_at(node, (2.0, 0.0))
+    row = node.telemetry.write_row.call_args.args[0]
+    assert row["event"] == "goal_sent"
+    assert row["timeout_s"] == 50.0
+
+
+def test_far_goal_survives_past_old_fixed_timeout(node):
+    send_goal_at(node, (3.0, 0.0))  # ceiling 60 s
+    node.goal_handle = MagicMock()
+    node.goal_start_time = time.monotonic() - 26.0
+    node.check_goal_timeout()
+    assert node.has_active_goal is True
+    node.goal_start_time = time.monotonic() - 61.0
+    node.check_goal_timeout()
+    assert node.has_active_goal is False
+
+
+def test_stuck_still_ends_goal_before_its_timeout(node):
+    send_goal_at(node, (3.0, 0.0))
+    node.goal_handle = MagicMock()
+    node.robot_xy_in_map = MagicMock(return_value=(0.0, 0.0))
+    node.last_progress_time = time.monotonic() - (node.STUCK_T_S + 1.0)
+    node.check_stuck()
+    assert node.has_active_goal is False
+
+
+# --- decision record: one per goal sent (F41) ---
+
+
+def test_decision_recorded_for_each_goal_sent(node):
+    node.state = "EXPL"
+    node.latest_map = make_map()
+    node.robot_xy_in_map = MagicMock(return_value=(0.0, 0.0))
+    node.nav_client.server_is_ready = MagicMock(return_value=True)
+    node.nav_client.send_goal_async = MagicMock()
+    node.decisions = MagicMock()
+    node.algorithm = MockAlgorithm(GoalDecision.new_goal((1.0, 2.0)))
+    node.find_and_send_goal()
+    record = node.decisions.write.call_args.args[0]
+    assert record["goal_num"] == 1
+    assert record["goal_xy"] == [1.0, 2.0]
+    assert record["algorithm"] == {}  # MockAlgorithm has no decision_record hook
+
+
+def test_no_decision_recorded_when_goal_not_sent(node):
+    node.state = "EXPL"
+    node.latest_map = make_map()
+    node.robot_xy_in_map = MagicMock(return_value=(0.0, 0.0))
+    node.nav_client.server_is_ready = MagicMock(return_value=False)
+    node.decisions = MagicMock()
+    node.algorithm = MockAlgorithm(GoalDecision.new_goal((1.0, 2.0)))
+    node.find_and_send_goal()
+    node.decisions.write.assert_not_called()
+
+
+def test_decision_write_failure_does_not_stop_exploration(node):
+    node.state = "EXPL"
+    node.latest_map = make_map()
+    node.robot_xy_in_map = MagicMock(return_value=(0.0, 0.0))
+    node.nav_client.server_is_ready = MagicMock(return_value=True)
+    node.nav_client.send_goal_async = MagicMock()
+    node.decisions = MagicMock()
+    node.decisions.write.side_effect = OSError("disk full")
+    node.algorithm = MockAlgorithm(GoalDecision.new_goal((1.0, 2.0)))
+    node.find_and_send_goal()
+    assert node.has_active_goal is True
 
 
 # --- publish_status JSON shape ---
@@ -760,7 +863,7 @@ def test_find_and_send_goal_skips_lethal_candidate(node):
         ]
     )
     node.find_and_send_goal()
-    node.send_nav_goal.assert_called_once_with((0.5, 0.5))
+    node.send_nav_goal.assert_called_once_with((0.5, 0.5), (0.0, 0.0))
 
 
 # --- F22 T03: runtime algorithm selector ---
@@ -813,6 +916,7 @@ def test_unknown_explore_algorithm_param_falls_back_to_frontier(ros):
 def test_timeout_increments_goals_failed(node):
     node.has_active_goal = True
     node.goal_start_time = 0.0
+    node.goal_timeout_s = 30.0
     node.goal_handle = MagicMock()
     node.current_goal_xy = (4.7, 5.0)
     node.goals_failed = 0
@@ -823,6 +927,7 @@ def test_timeout_increments_goals_failed(node):
 def test_stuck_increments_goals_failed(node):
     node.has_active_goal = True
     node.goal_start_time = 0.0
+    node.goal_timeout_s = 30.0
     node.goal_handle = MagicMock()
     node.current_goal_xy = (5.0, 0.0)
     node.robot_xy_in_map = lambda: (0.0, 0.0)
@@ -840,6 +945,7 @@ def test_stuck_increments_goals_failed(node):
 def make_stuck(node, goal_xy, robot_xy):
     node.has_active_goal = True
     node.goal_start_time = 0.0
+    node.goal_timeout_s = 30.0
     node.goal_handle = MagicMock()
     node.current_goal_xy = goal_xy
     node.robot_xy_in_map = lambda: robot_xy
