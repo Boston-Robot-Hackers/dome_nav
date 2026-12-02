@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 # test_slam_manager.py — unit tests for SlamManagerNode lifecycle (mock ROS2)
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-24
-# Updated: 2026-11-24
+# Updated: 2026-12-02
 # Open Source Under MIT license
 
+import os
+import signal
 from unittest.mock import MagicMock, patch
 
 import pytest
 import rclpy
 from nav_msgs.msg import OccupancyGrid
+from rclpy.signals import SignalHandlerOptions
+from std_srvs.srv import Trigger
 
 
 @pytest.fixture(scope="module")
@@ -228,3 +232,71 @@ def test_shutdown_skips_save_when_no_map(node):
     node.save_map_sync = MagicMock()
     node.trigger_shutdown()
     node.save_map_sync.assert_not_called()
+
+
+# --- I18: the shutdown save must run while the context is still alive ---
+
+
+def test_main_saves_before_the_context_shuts_down():
+    from dome_nav import slam_manager_node as module
+
+    order = []
+    fake_node = MagicMock()
+    fake_node.trigger_shutdown.side_effect = lambda: order.append("node_shutdown")
+
+    def stop_from_outside(node, timeout_sec):
+        os.kill(os.getpid(), signal.SIGTERM)
+
+    handlers = {s: signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM)}
+    try:
+        with (
+            patch.object(module, "SlamManagerNode", return_value=fake_node),
+            patch.object(module.rclpy, "init") as init,
+            patch.object(module.rclpy, "spin_once", side_effect=stop_from_outside),
+            patch.object(
+                module.rclpy,
+                "shutdown",
+                side_effect=lambda: order.append("context_shutdown"),
+            ),
+        ):
+            module.main()
+    finally:
+        for signum, handler in handlers.items():
+            signal.signal(signum, handler)
+    # rclpy's own handlers would shut the context down before on_shutdown saves
+    assert init.call_args.kwargs["signal_handler_options"] is SignalHandlerOptions.NO
+    assert order == ["node_shutdown", "context_shutdown"]
+    fake_node.destroy_node.assert_called_once()
+
+
+# --- save on request: the explorer asks for a save when a session ends ---
+
+
+def test_configure_creates_save_service(node):
+    assert node.save_service is not None
+
+
+def test_save_request_refused_before_first_map(node):
+    node.map_ready = False
+    node.save_map_async = MagicMock()
+    response = node.on_save_request(Trigger.Request(), Trigger.Response())
+    assert response.success is False
+    assert response.message == "no map yet"
+    node.save_map_async.assert_not_called()
+
+
+def test_save_request_starts_a_save(node):
+    node.map_ready = True
+    node.serialize_client.wait_for_service = MagicMock(return_value=True)
+    node.serialize_client.call_async = MagicMock()
+    response = node.on_save_request(Trigger.Request(), Trigger.Response())
+    assert response.success is True
+    node.serialize_client.call_async.assert_called_once()
+
+
+def test_save_request_reports_missing_serialize_service(node):
+    node.map_ready = True
+    node.serialize_client.wait_for_service = MagicMock(return_value=False)
+    response = node.on_save_request(Trigger.Request(), Trigger.Response())
+    assert response.success is False
+    assert response.message == "serialize_map unavailable"

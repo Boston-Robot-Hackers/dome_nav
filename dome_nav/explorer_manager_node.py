@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # explorer_manager_node.py — Nav2 exploration session manager, pluggable algorithm
 # Author: Pito Salas and Claude Code
-# Version: 6
+# Version: 7
 # Created: 2026-11-23
-# Updated: 2026-12-01
+# Updated: 2026-12-02
 # Open Source Under MIT license
 
 import functools
@@ -30,6 +30,7 @@ from rclpy.qos import (
     QoSReliabilityPolicy,
 )
 from std_msgs.msg import String
+from std_srvs.srv import Trigger
 from visualization_msgs.msg import MarkerArray
 
 from dome_nav.costmap_diagnostics import (
@@ -114,6 +115,7 @@ class ExplorerManagerNode(Node):
     def __init__(self, algorithm: ExplorationAlgorithm | None = None):
         super().__init__("explore_manager_node")
         self.nav_client = ActionClient(self, NavigateToPose, "navigate_to_pose")
+        self.save_map_client = self.create_client(Trigger, "/dome_nav/save_map")
         self.status_pub = self.create_publisher(String, "/explore/status", 10)
         self.marker_pub = self.create_publisher(MarkerArray, "/explore/markers", 10)
         self.events_pub = EventPublisher(self)
@@ -783,6 +785,17 @@ class ExplorerManagerNode(Node):
         self.stop_grids()
         self.publish_status(new_state)
         self.write_session_end(new_state)
+        self.request_map_save()
+
+    def request_map_save(self):
+        # Saved here, while the stack is up: the save at shutdown races
+        # slam_toolbox's own exit. slam_manager reports how the save ended.
+        if not self.save_map_client.service_is_ready():
+            self.get_logger().warning(
+                "save_map service not available — map not saved at session end."
+            )
+            return
+        self.save_map_client.call_async(Trigger.Request())
 
     def write_session_end(self, reason: str):
         outcome = OUTCOME_NAMES[self.session_outcome]

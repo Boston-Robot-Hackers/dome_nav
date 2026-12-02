@@ -202,6 +202,20 @@ slam_toolbox serializes two files: `.posegraph` (pose graph nodes and edges) and
 `.data` (raw scan data). Both required to resume. Occupancy grid PNG is separate
 and only needed for Nav2 static layer on localization-only runs.
 
+**When the map is saved (F44):** at the first `/map`, at every exploration
+session end, and at shutdown. To save by hand, for example while mapping by
+teleop:
+
+```bash
+ros2 service call /dome_nav/save_map std_srvs/srv/Trigger
+```
+
+**`slam_manager_node` handles SIGINT and SIGTERM itself.** rclpy's own
+handlers shut the context down first, which finalizes a lifecycle node
+before `on_shutdown` runs, so nothing in `on_shutdown` can call a service.
+Any other lifecycle node that must do ROS work while stopping needs the same
+(`rclpy.init(signal_handler_options=SignalHandlerOptions.NO)`).
+
 ### Resume — re-running a map name continues it
 
 `slam_manager_node` both loads and saves, keyed by `map_persist_path`

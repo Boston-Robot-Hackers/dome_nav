@@ -51,3 +51,19 @@ service call can't be made and the save silently doesn't happen.
 
 Related: I16 (legacy `.pgm`/`.yaml` export, intermittent), I13 (where the
 error was first logged and mislabelled harmless).
+
+## Closed 2026-12-02 — fixed by F44
+
+- **Reproduced** on an isolated ROS domain with a stand-in for
+  `slam_toolbox`: with SIGINT or SIGTERM the old code made no save at stop
+  and logged the transition error.
+- **Cause, confirmed:** rclpy's signal handler shuts the context down first,
+  which finalizes the lifecycle node; `main()`'s `trigger_shutdown()` is then
+  refused and `on_shutdown`, which holds the save, never runs. So the theory
+  above was close: it is not that the save runs on a dead context, it never
+  runs at all.
+- **Fix:** `slam_manager_node` handles the signals itself, and the explorer
+  also asks for a save at every session end.
+- **Not yet checked on the robot** with the real `slam_toolbox` (TF44.6).
+
+Detail: `process/03-features/done/F44-save-map-at-session-end.md`.

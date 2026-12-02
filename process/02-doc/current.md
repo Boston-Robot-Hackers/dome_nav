@@ -14,6 +14,9 @@ facts (architecture, params, launch, commands) → `notes.md`.
 - **Two stalls with nothing in the way** (I21): goal 11 started 0.20 m from
   a mapped wall, start-in-inflation suspected; goal 4 is unexplained.
 - **The ending is not explained by the frontier filters** (I20).
+- **Maps are now saved** at every session end and at shutdown (F44, closes
+  I18). Checked on an isolated domain only; **TF44.6, the robot check, is
+  open** and can ride on the bag run.
 - **F42:** loopback bursts came back mid-run with one ACK timeout; load was
   lower. Keep or revert still open.
 - **`dome_vision` F72 closed** and committed there (`3e139a2`).
@@ -37,9 +40,9 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
 2. **Room probe, next test** (`scratchpad/room_probe/`): width wall to wall
    (reads short; two false doors remain), then a complete multi-room map
    from a run's decision file.
-3. **File F44 (B2, metre cost)** with the minimum-distance guard; add the
+3. **File F45 (B2, metre cost)** with the minimum-distance guard; add the
    guard to F30 (`min_frontier_dist` must apply to the inset goal first).
-4. **F40**, then the **I19** wifi test, **I18**, **I16**.
+4. **F40**, then the **I19** wifi test and **I16**.
 
 ### Process kit
 
@@ -110,7 +113,6 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
 - **I13:** the real-robot Nav2 and SLAM params aren't migrated to Kilted.
 - **I16:** the `.pgm`/`.yaml` map export fails on some runs (intermittent).
 - **I17:** a phantom obstacle under a stopped robot never clears.
-- **I18 (low):** the map isn't saved on shutdown.
 - **I19 (low):** the Pi becomes unreachable during split runs (packet
   bursts). F42 is the candidate fix.
 - **I20 (medium):** a session ends `NO_TARGETS_BLOCKED` with usable
@@ -119,7 +121,6 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
   the way. **I22 (low):** a goal declared stuck 0.06 m from its target.
 - **I24 (medium):** goals keep returning to the same hard frontier.
 - **I29 (medium):** `session_end` written three times; ticks after it.
-- **Low:** I25 (failure dump names `/intent`), I28 (`--help` crashes;
-  launch files need a terminal).
+- **I25 (low):** the failure dump names `/intent`.
 - **I14** works live (2026-11-24). **I15** (clean stop mid-session) still
   needs a live check. Both are in `closed/`.

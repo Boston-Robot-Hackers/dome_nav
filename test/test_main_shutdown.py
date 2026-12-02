@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # test_main_shutdown — node main() functions exit cleanly when a launch is stopped
 # Author: Pito Salas and Claude Code
+# Version: 1
+# Created: 2026-12-02
+# Updated: 2026-12-02
 # Open Source Under MIT license
 """Regression test: stopping a launch must not print a traceback.
 
@@ -8,6 +11,10 @@ On SIGTERM or Ctrl-C, rclpy's signal handler shuts the context down and
 `rclpy.spin` raises `ExternalShutdownException`. Each `main()` must treat
 that as a normal stop and still destroy its node and shut rclpy down.
 `rclpy` and the node class are replaced, so no ROS graph is needed.
+
+`slam_manager_node` is not here: it handles the signals itself so that its
+final map save runs before the context shuts down (I18). Its stop path is
+tested in `test_slam_manager.py`.
 """
 
 import importlib
@@ -18,7 +25,6 @@ from rclpy.executors import ExternalShutdownException
 
 NODE_MAINS = [
     ("dome_nav.explorer_manager_node", "ExplorerManagerNode"),
-    ("dome_nav.slam_manager_node", "SlamManagerNode"),
 ]
 
 

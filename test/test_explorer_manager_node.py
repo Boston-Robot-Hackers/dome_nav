@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_explorer_manager_node.py — unit tests for ExplorerManagerNode
 # Author: Pito Salas and Claude Code
-# Version: 7
+# Version: 8
 # Created: 2026-11-23
-# Updated: 2026-12-01
+# Updated: 2026-12-02
 # Open Source Under MIT license
 
 import json
@@ -1270,3 +1270,23 @@ def test_blacklist_clear_is_an_important_event(node):
     node.handle_no_target((0.0, 0.0))
     assert published_events(node)[-1] == "blacklist_cleared"
     assert node.blacklist == set()
+
+
+# --- I18: a session end asks slam_manager to save the map ---
+
+
+def test_stop_exploring_requests_a_map_save(node):
+    node.save_map_client.service_is_ready = MagicMock(return_value=True)
+    node.save_map_client.call_async = MagicMock()
+    node.stop_exploring("DONE")
+    node.save_map_client.call_async.assert_called_once()
+
+
+def test_stop_exploring_warns_when_save_service_is_absent(node):
+    node.save_map_client.service_is_ready = MagicMock(return_value=False)
+    node.save_map_client.call_async = MagicMock()
+    warning = MagicMock()
+    node.get_logger = MagicMock(return_value=MagicMock(warning=warning))
+    node.stop_exploring("DONE")
+    node.save_map_client.call_async.assert_not_called()
+    assert "map not saved" in warning.call_args.args[0]

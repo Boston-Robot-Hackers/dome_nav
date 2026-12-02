@@ -1,23 +1,30 @@
 #!/usr/bin/env python3
 # slam_manager_node.py — lifecycle node: watches /map, persists slam_toolbox pose graph
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-24
-# Updated: 2026-11-24
+# Updated: 2026-12-02
 # Open Source Under MIT license
 
 import os
+import signal
+import threading
 
 import rclpy
 from nav_msgs.msg import OccupancyGrid
-from rclpy.executors import ExternalShutdownException
 from rclpy.lifecycle import LifecycleNode, LifecycleState, TransitionCallbackReturn
+from rclpy.signals import SignalHandlerOptions
 from slam_toolbox.srv import DeserializePoseGraph, SaveMap, SerializePoseGraph
 from std_msgs.msg import String
+from std_srvs.srv import Trigger
 
 from dome_nav.explore_events import EventEmitter, EventPublisher
 from dome_nav.explore_telemetry import TelemetryWriter
 from dome_nav.utils import dome_home
+
+SAVE_MAP_SERVICE = "/dome_nav/save_map"
+# How often main() looks for a stop signal between callbacks.
+STOP_POLL_S = 0.5
 
 
 def default_map_path() -> str:
@@ -48,6 +55,7 @@ class SlamManagerNode(LifecycleNode):
         self.serialize_client = None
         self.save_map_client = None
         self.deserialize_client = None
+        self.save_service = None
 
     def on_configure(self, state: LifecycleState) -> TransitionCallbackReturn:
         self.map_sub = self.create_subscription(OccupancyGrid, "/map", self.on_map, 10)
@@ -60,6 +68,9 @@ class SlamManagerNode(LifecycleNode):
         self.save_map_client = self.create_client(SaveMap, "/slam_toolbox/save_map")
         self.deserialize_client = self.create_client(
             DeserializePoseGraph, "/slam_toolbox/deserialize_map"
+        )
+        self.save_service = self.create_service(
+            Trigger, SAVE_MAP_SERVICE, self.on_save_request
         )
         self.get_logger().debug(f"Configured. path={self.map_persist_path}")
         return TransitionCallbackReturn.SUCCESS
@@ -136,6 +147,9 @@ class SlamManagerNode(LifecycleNode):
         if self.deserialize_client is not None:
             self.destroy_client(self.deserialize_client)
             self.deserialize_client = None
+        if self.save_service is not None:
+            self.destroy_service(self.save_service)
+            self.save_service = None
 
     def ensure_map_dir(self):
         parent = os.path.dirname(self.map_persist_path)
@@ -153,11 +167,31 @@ class SlamManagerNode(LifecycleNode):
         if first_map:
             self.save_map_async()
 
-    def save_map_async(self):
+    def on_save_request(
+        self, request: Trigger.Request, response: Trigger.Response
+    ) -> Trigger.Response:
+        """Save now, for a caller such as the explorer at session end.
+
+        The reply says only whether the save was started. How it ended is
+        reported by the map_saved or map_save_failed event.
+        """
+        if not self.map_ready:
+            response.success = False
+            response.message = "no map yet"
+            return response
+        response.success = self.save_map_async()
+        response.message = (
+            "save started" if response.success else "serialize_map unavailable"
+        )
+        return response
+
+    def save_map_async(self) -> bool:
+        """Start a pose-graph save; False when it could not be started."""
         if not self.prepare_save():
-            return
+            return False
         future = self.serialize_client.call_async(self.serialize_request())
         future.add_done_callback(self.on_save_done)
+        return True
 
     def save_map_sync(self):
         if not self.prepare_save():
@@ -222,22 +256,28 @@ class SlamManagerNode(LifecycleNode):
 
 
 def main():
-    rclpy.init()
+    """Run until SIGINT or SIGTERM, then save the map and shut down.
+
+    rclpy's own signal handlers shut the context down first, which finalizes
+    the lifecycle node before on_shutdown runs, so the final save was never
+    made. The signals are handled here and the context stays alive until the
+    save has finished.
+    """
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+    stop_requested = threading.Event()
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(signum, lambda *_: stop_requested.set())
     node = SlamManagerNode()
     node.trigger_configure()
     node.trigger_activate()
     try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass  # Ctrl-C or the launcher's SIGTERM: a normal stop
+        while not stop_requested.is_set():
+            rclpy.spin_once(node, timeout_sec=STOP_POLL_S)
+        node.trigger_shutdown()
     finally:
-        try:
-            node.trigger_shutdown()
-        except Exception as e:
-            node.get_logger().warning(f"trigger_shutdown failed on exit: {e}")
         node.telemetry.close()
         node.destroy_node()
-        rclpy.try_shutdown()
+        rclpy.shutdown()
 
 
 if __name__ == "__main__":

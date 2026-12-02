@@ -229,6 +229,8 @@ by dome2's `test/test_launch_conventions.py`). What it means for dome_nav:
 
 - `/map` (OccupancyGrid) — slam_toolbox (`slam`, `explore`) or map_server (`nav`).
 - `/dome_nav/slam_status` (String) — `slam_manager_node`.
+- `/dome_nav/save_map` (`std_srvs/Trigger` service) — `slam_manager_node`;
+  see *Map persistence*.
 - `/explore/status` (String, JSON) — explorer state, goal count, blacklist
   size, current goal and distance.
 - `/explore/markers` (MarkerArray) — frontiers yellow, blacklist red, goal cyan.
@@ -294,9 +296,16 @@ dome_nav does **not** subscribe to `/intent` and has no `nav_status` topic
 - **Resume:** on activate, `slam_manager_node` loads `<name>.posegraph` if it
   exists, so re-running a map name **continues** that map. A missing file maps
   fresh.
-- **Save timing:** once when the first `/map` arrives, and again on clean
-  shutdown. **Not** when an exploration session ends. **OPEN:** whether
-  `EXPLORED_DONE` should trigger a save.
+- **Save timing** (F44):
+  - once when the first `/map` arrives;
+  - **when an exploration session ends, whatever the outcome:** the explorer
+    calls `/dome_nav/save_map`;
+  - on shutdown (SIGINT or SIGTERM). This last save is best-effort: it
+    needs `slam_toolbox` to still be answering.
+- **`/dome_nav/save_map`** (`std_srvs/Trigger`, served by
+  `slam_manager_node`) saves now. The reply says only whether a save was
+  started; `map_saved` or `map_save_failed` on `/dome_nav/events` reports
+  how it ended. Also the operator's manual save in teleop mapping.
 - `map_start_at_dock: true` — every map starts at the dock origin; resume
   matches the graph's first node.
 
@@ -377,6 +386,7 @@ unchanged either way.
    arguments). Both await approval.
 4. ~~**`explore` launch**~~ — settled: the units `slam` + `nav2` +
    `explorer` (F36).
-5. **Save on done:** should `EXPLORED_DONE` trigger a map save?
+5. ~~**Save on done**~~ — settled 2026-12-02 (F44): every session end
+   saves the map, not only `EXPLORED_DONE`.
 6. **`nav` map:** make the map name a launch arg instead of hard-coded
    `basement1`?
