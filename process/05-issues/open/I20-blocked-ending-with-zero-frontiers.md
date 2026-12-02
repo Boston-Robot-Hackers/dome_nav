@@ -65,3 +65,14 @@ would not be 0 there, so it fits the symptom less well.
 
 - Spec open decision 5 (save the map on `EXPLORED_DONE`) depends on this
   ending being right.
+
+## Robot run `f41full3-3` (2026-12-02)
+
+The same ending on the robot, with the counts in telemetry: 86 clusters, 14
+at or above `min_frontier_size`, blacklist empty. **So "only small clusters
+were left" does not hold for this run.** A replay of the last recorded map
+finds 8 large clusters with cells that pass every frontier filter. The likely
+cause is the node dropping candidates whose inset goal is lethal in the
+global costmap; those drops are not in telemetry. Detail:
+`process/04-tasks/results/TF41-results.md`, *Fourth result*.
+

@@ -102,3 +102,28 @@ up. The robot did not move.
   run; this run had them only at startup. **One clean run does not prove the
   storm is gone;** `f41demo3` had no storm either.
 - **Keep or revert:** not decided.
+
+**Second result 2026-12-02 (robot, `f41full3-3`, 360 s of exploration, 5 s
+`sar` with load average, `~/.dome/sar/sar-2026-12-02-f41full3.log`):**
+
+- **The log starts at the goal (07:05:20), not at launch,** so stack startup
+  is not in it.
+- **Loopback:** median 302 packets/s. Three samples above 9,000: 31,465 at
+  07:05:20 (the goal being sent), **19,296 at 07:07:00 and 24,052 at
+  07:09:20, both mid-run.** `f41full2` had none after its first minute.
+- **wlan0:** median 643 packets/s, peak 10,795 at 07:07:00.
+- **Load average (1 min):** median 3.0, peak 6.88 at 07:05:55.
+- **Nav2 log:** 5 *missed its desired rate* warnings, **1 ACK timeout**
+  (`compute_path_to_pose`, 07:06:59) with the planner at 1.85 Hz one second
+  later, 2 *"Failed to get result for follow_path in node halt"* at the
+  moments goals 4 and 9 were abandoned. No *"Costmap timed out"*, no
+  transform errors.
+- **The 07:07:00 burst and the ACK timeout coincide.** The 07:09:20 burst
+  falls 3 s after two missed-rate warnings.
+- **Report:** 11 goals, 7 reached, 4 stuck.
+- **No `ros2` CLI calls were made during the run,** so unlike `f41full2`
+  nothing here is contaminated.
+- **Reading:** bursts are not confined to startup with F42. Peaks are in the
+  `f41demo3` range (21,500), load is lower (6.9 against 13.9). Keep or
+  revert is still not decided.
+

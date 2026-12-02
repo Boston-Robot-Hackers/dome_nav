@@ -6,54 +6,53 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Pick up here (2026-12-01, late) — F72 measured; process kit being revised
+### Pick up here (2026-12-02) — robot run `f41full3-3` ended blocked; F72 closed
 
-- **Camera:** extended disparity is the robot default (`dome_vision`
-  TF72.2–TF72.4 done, **uncommitted there**; TF72.5 tests open). Minimum
-  depth about 0.2 m. No mount change. The patterned brick shows only as
-  stripes at every range, so the detector must accept stripes plus missing
-  readings. Results: `design-survey.md` §6.
-- **Process kit, done:** task files open with a `## Status` table and
-  results live in `process/04-tasks/results/`; `/checkpoint` reads the style
-  guide only for code; `/start` skips what the hook printed; Fable tier
-  added. Copied to `~/j3`, **uncommitted there**.
-- **Process kit, agreed but not done:** `uv`-neutral `/checkpoint` and ruff
-  hook; `verify/` folder for features awaiting a live check; `ruff.toml`
-  here; rules for investigations, cross-repo work and one-line issues;
-  deselect `manual` tests in `setup.cfg`; move TF26 to `deferred/`.
-- **Set aside:** tighter `process.md` (`scratchpad/process-tight.md`); a kit
-  sync script (11 sibling repos are behind; `dome_vision`, `dome_control`
-  and `dome_voice` have local kit edits to read first).
-- **This file is over its 6 KB budget** until the "found" list below is
-  filed as issues.
-- **`/oak/camera_info` does not describe the depth image** (not filed).
-- **Room probe passed its first test:** two small false doors remain, and
-  the width measure reads short.
-- **Still no full-length run:** `f41full2` wedged at a low barrier.
-- **Clearance causes the jumps** (supports B2 / F43, not filed). B2 and F30
-  first need `min_frontier_dist` applied to the inset goal.
+- **Run `f41full3-3`** (barrier removed): 11 goals, 7 reached, 4 stuck, ended
+  `NO_TARGETS_BLOCKED` after 360 s. Still no full-length run. Detail:
+  `TF41-results.md` and `TF42-results.md`.
+- **Two stalls with nothing in the way** (goals 4 and 11). Goal 11 started
+  0.20 m from a mapped wall: `xy_goal_tolerance` 0.5 m let goal 10 count as
+  reached there. Start-in-inflation suspected (`notes.md` *Bug 2*), not
+  confirmed. Goal 4 is unexplained.
+- **The ending is not explained by the frontier filters:** 8 large clusters
+  still passed them. Suspected: candidates dropped as lethal in the global
+  costmap, which telemetry does not record (I20 updated).
+- **F42:** loopback bursts came back mid-run with one ACK timeout; load was
+  lower. Keep or revert still open.
+- **`dome_vision` F72 closed** (tests pass), **uncommitted there**.
+- **This file is over its 6 KB budget** until the "found" list is filed.
 - **Stale literate docs:** `06`, `07`, `08`, `09`, `13`, `X14`, `X06`,
   `X08`, `X10`, `X11`, `X12`; `path_distance.py` has none.
 
 **Goal:** a *hierarchical map* (rooms, doors, all obstacles), not faster
 exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
-`design-pass1-scorer.md` is the staged proposal (stage A plus the timeout fix
-→ F41; the rest on hold).
+`design-pass1-scorer.md` is the staged proposal.
 
 **Next, in order:**
 
-1. **`dome_vision` TF72.5:** write F72's tests, then close it.
-2. **Full-length robot run, low barrier moved away:** closes TF41.8 and
-   TF41.9, is F42's second data point (TF42.5), and gives the probe a fuller
-   map. Repeat with `use_path_distance` on for TF30.11.
-3. **Room probe, next test** (`scratchpad/room_probe/`): measure width wall
-   to wall, then run on a complete map with several rooms. Take the map from
-   the run's decision file; the saved `.pgm` grids are useless (I18).
-4. **File F43 (B2, metre cost)** with the minimum-distance guard; add the
-   guard to F30.
-5. **Exploration-failure bag** (recipe in `notes.md` *Exploration control*).
-6. **F40**, then the **I19** wifi test (commands in its issue file), **I18**,
-   **I16**.
+1. **Diagnostic bag run on the robot** (decided 2026-12-02): `--options
+   "d sl n e vo"`, the exploration-failure bag (`notes.md` *Exploration
+   control*) plus `/global_costmap/costmap`, Nav2 at `info` (how to pass the
+   log level through `dome2` is unchecked). TF30.11's `use_path_distance`
+   run waits for it.
+2. **Room probe, next test** (`scratchpad/room_probe/`): measure width wall
+   to wall (it reads short; two small false doors remain), then a complete
+   multi-room map from a run's decision file (`.pgm` grids are useless, I18).
+3. **File F43 (B2, metre cost)** with the minimum-distance guard; add the
+   guard to F30. Clearance causes the jumps; `min_frontier_dist` must apply
+   to the inset goal first.
+4. **F40**, then the **I19** wifi test, **I18**, **I16**.
+
+### Process kit
+
+- **Done, uncommitted in `~/j3`:** status tables, results folder, lighter
+  `/checkpoint` and `/start`, Fable tier.
+- **Agreed, not done:** `uv`-neutral `/checkpoint` and ruff hook; `verify/`
+  folder; `ruff.toml` here; rules for investigations, cross-repo work and
+  one-line issues; deselect `manual` tests; move TF26 to `deferred/`.
+- **Set aside:** tighter `process.md` (`scratchpad/process-tight.md`); a kit
+  sync script (11 sibling repos behind; three have local kit edits).
 
 ### Found, not yet filed
 
@@ -67,6 +66,12 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
 - `better_launch` leaves every argument in the process title; other launch
   files with long argument lists could hit the same limit.
 - `bl <launch file> --help` crashes; launch files need a terminal (TF42.4).
+- `session_end` written three times in `f41full3-3`, with ticks after the
+  first.
+- Costmap-rejected goal candidates are logged at debug only, not in telemetry.
+- `/oak/camera_info` does not describe the depth image.
+- The camera detector must accept stripes plus missing readings (patterned
+  brick, `design-survey.md` §6).
 
 ### Decisions pending
 
@@ -114,10 +119,10 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
 - **F36:** robot + VM run; TF36.3 blocked on I13.
 - **F40:** `--unit` → `--options`; approved, not started.
 - **F41:** measure exploration, timeout ceiling. Code done. TF41.8 (A3 on
-  new runs) and TF41.9 (live) open; three runs filed, none full-length.
+  new runs) and TF41.9 (live) open; four runs filed, none full-length.
 - **F42:** Nav2 composed in one process. Works with the full stack after the
-  `enable_stamped_cmd_vel` fix (`chores.md`); loopback bursts only at
-  startup. TF42.5 has one run. **Keep or revert: not decided.**
+  `enable_stamped_cmd_vel` fix (`chores.md`). TF42.5 has two runs; the
+  second had bursts mid-run. **Keep or revert: not decided.**
 
 ### Deferred (`process/03-features/deferred/`)
 

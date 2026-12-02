@@ -82,6 +82,54 @@ The longest run so far, but cut short again.
   error 205, *"Start occupied"*, at (-2.15, 2.43). The user saw the robot
   against a low barrier, wheels spinning (F37, I17 / F29).
 
+**Fourth result 2026-12-02 (robot, `f41full3-3`, low barrier removed):** one
+run, 360 s, 11 goals, ended `NO_TARGETS_BLOCKED` again. Shorter than
+`f41full2`; still not full-length.
+
+- **Outcome:** 7 reached, 4 stuck, no timeouts, no aborts. Speeds of the
+  reached goals 0.05–0.15 m/s.
+- **Goals reached after 25 s:** three (2, 6, 10); goal 10 took 51.9 s.
+- **Jumps 1, revisits 1.** Goal 8 at 7.03 m (it then stuck); goal 10 was the
+  revisit. Whether clearance caused the jump was not checked per goal.
+- **Replay:** live reproduces 11 of 11. `no_clearance` changes 11 of 11 picks
+  (mean −0.59 m), `no_clearance_bonus` 11 of 11 (−0.34 m), `metre_cost` 11 of
+  11 (−1.80 m), `path_distance` 8 of 11 (−0.47 m, no unreachable picks).
+- **Two stuck goals barely moved the robot:** goal 4 (0.17 m in 27.8 s) and
+  goal 11 (0.02 m in 20.8 s), each abandoned after 20 s without progress.
+  **The user saw both stalls and no obstacle in the way.**
+- **Goal 11 started 0.20 m from a mapped wall cell** (recorded map; the
+  robot radius is 0.17 m), the closest start of the run. That fits the
+  start-in-inflation pattern (`notes.md`, *Bug 2*), but Nav2 did not abort
+  and the warn-level log shows no *"Start occupied"*, so it is not confirmed.
+- **How it got there:** goal 10 itself had 0.47 m of clearance, but
+  `xy_goal_tolerance` is 0.5 m and the robot was counted as arrived 0.24 m
+  short of it, at the 0.20 m spot. The inscribed ring is 0.17 m
+  (`robot_radius`) and a map cell is 0.05 m, so the robot was within one
+  cell of it. The user's reading is the same: it drove into the inflation
+  round an obstacle and could not get out.
+- **Goal 4 started 0.50 m clear;** its stall is unexplained. The only log
+  line in either window is *"Failed to get result for follow_path in node
+  halt"* as goal 4 was abandoned.
+- **Goals 8 and 9 were also stuck, after moving** 3.38 m and 1.90 m.
+
+**Why it ended (replay of the last recorded map, 23 s before the end):**
+
+- The live telemetry said 86 clusters, 14 of them large, none blacklisted
+  after the one clearing, and still nothing usable.
+- On the recorded map, with an empty blacklist, **8 large clusters have
+  cells that pass every frontier filter** (size, distance, clearance floor
+  0.22 m). So the frontier filters do not explain the ending.
+- **Likely cause, unverified:** the node drops a candidate whose inset goal
+  is on a lethal global-costmap cell or outside the costmap
+  (`explorer_manager_node.py`, the `MAX_GOAL_ATTEMPTS` loop). Each dropped
+  candidate also blocks 0.5 m around it for that tick. These drops are
+  logged at debug level only and are not in telemetry, and the costmap is
+  not recorded, so this cannot be confirmed from this run.
+- **`session_end` was written three times** (07:11:17.957, 07:11:19.352,
+  07:11:19.774), with ticks 15 and 16 after the first. Not filed.
+- Script: session scratch, not kept; it used `decode_context`,
+  `find_frontier_clusters` and the three cell filters.
+
 ## TF41.9 — Live verify
 
 **Partial result 2026-11-30 (robot, `f41demo1`):** every *Expected output*
@@ -102,3 +150,13 @@ met on a 15-goal run: the `.decisions.jsonl` file was written; four goals
 were kept past 25 s and reached; the timed-out goal has a `robot_xy`; the
 live scorer reproduces 15 of 15 picks; the jump column flagged goals 4, 9
 and 13. The run ended wedged after 408 s, so it is still not full-length.
+
+**Fourth result 2026-12-02 (robot, `f41full3-3`):** every *Expected output*
+item met on an 11-goal run: the `.decisions.jsonl` file was written; three
+goals were kept past 25 s and reached; no goal timed out, so the `robot_xy`
+item had nothing to show; the live scorer reproduces 11 of 11 picks; the jump
+column flagged goal 8. The run ended blocked after 360 s, so it is still not
+full-length. The first two telemetry files (`f41full3`, `f41full3-2`) were
+empty and have been deleted: the user launched and stopped the stack twice
+while setting up.
+

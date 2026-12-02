@@ -4,6 +4,18 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-12-02 — robot run `f41full3-3`, `dome_vision` F72 closed, disk cleanup
+
+- **Run `f41full3-3`** (low barrier removed): 11 goals in 360 s, 7 reached,
+  4 stuck, ended `NO_TARGETS_BLOCKED`. Recorded as the fourth result in
+  `TF41-results.md` and the second in `TF42-results.md`; I20 updated.
+- **`dome_vision` F72 closed:** TF72.5 tests written (config defaults, YAML,
+  misspelt key, robot default, four mode combinations on both pipelines);
+  229 + 91 pass. Task file given a `## Status` table.
+- **Disk cleaned:** 12 unreferenced maps and old telemetry from `~/.dome`,
+  ROS logs from before 2026-11-30, and 8 bags including `f72_sub`, `f72_ext`
+  and `f72_both`. 6.1 GB free → 8.7 GB.
+
 ## 2026-12-01 — process kit: status tables, token savings, Fable tier
 
 - **Task files** (34) open with a `## Status` table; per-step status lines
