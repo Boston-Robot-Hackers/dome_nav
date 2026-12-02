@@ -4,8 +4,10 @@ Raised from `dome_semantic`'s TF36.7 robot runs, 2026-11-13.
 
 ## Symptom
 
-`robot_map.launch.py` loads `config/nav2_params_real.yaml`, and two things
-break on Kilted:
+Loading `config/nav2_params_real.yaml` breaks two things on Kilted. It was
+first seen through `robot_map.launch.py`, which no longer exists;
+**`robot_nav.launch.py` loads the same file today**, with
+`nav2_params_localization_real.yaml`:
 
 - **`bt_navigator` dies at startup** with exit code −11 (segfault), so Nav2
   can't run navigation goals.
@@ -28,11 +30,17 @@ Teleop is unaffected, since it publishes plain `Twist` straight to `gendrv`.
 - The same two settings are missing from
   `nav2_params_localization_real.yaml` (`error_code_names` at line 82) and
   `nav2_params_explore_real_mini.yaml` (line 93).
+- **Re-checked 2026-12-02:** all of the above still holds. Two changes
+  since: no launch file loads `nav2_params_explore_real_mini.yaml` any more
+  (F25's file; it is passed by hand with `--nav2_config` if at all), and the
+  symptom's launch file is gone, as noted above.
 
 ## Theory
 
 These three files were missed when the explore files were migrated. Apply
-the same two changes to them.
+the same two changes to `nav2_params_real.yaml` and
+`nav2_params_localization_real.yaml`. For the mini file, decide first
+whether to keep it: migrate it or delete it.
 
 Not yet confirmed that `error_code_names` is what causes the segfault, as
 opposed to only a startup error. Check after the change that
