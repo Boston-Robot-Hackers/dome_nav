@@ -2,8 +2,9 @@
 
 Date: 2026-11-28, revised 2026-11-30 (data found on the robot; sections 5–6)
 
-Status: **agreed direction, nothing filed, nothing built, nothing measured.**
-Recorded data to probe exists on the robot (section 5).
+Status: **agreed direction, nothing filed, nothing built.** The place graph
+has had one probe on real maps (section 6, *Probe result*); the camera is
+unmeasured.
 This is the single current design note for surveying. It replaces seven
 earlier notes (section 12). The pass 1 scorer fix has its own file,
 `design-pass1-scorer.md`.
@@ -186,6 +187,10 @@ layer 3. A table usually shows as four leg dots in the lidar plane.
 - **The camera may not support pass 2.** It sits about 0.145 m above the
   floor (URDF figure). Its minimum range, useful depth range and floor
   false-alarm rate are **[unverified]**. This is the first thing to test.
+  - **The mounting is not fixed** (user, 2026-12-01): the camera can be moved
+    up or down or tilted forward, and a second camera can be added. So a poor
+    result at the present mounting is a reason to try another, not yet a
+    reason to drop pass 2.
 - **Pass 1 can still wedge on obstacles below the lidar.** F37 in the local
   costmap is still needed.
 - **Recording depth on the Pi may be too heavy.** **[unverified]**
@@ -211,6 +216,31 @@ layer 3. A table usually shows as four leg dots in the lidar plane.
    - does the place graph give clean doors and rooms, and how many loops
      before and after clutter filtering;
    - do the size thresholds separate clutter from real islands.
+   **Probe result 2026-12-01** (`scratchpad/room_probe/`, picture
+   `rooms_all.png`):
+
+   - **The 13 saved `.pgm` grids are unusable:** all are snapshots from the
+     first seconds of a run, 4–12 m² (I18). The probe used the last map
+     snapshot in three decision files instead (`f41demo1`, `f41demo3`,
+     `f41full2`), 40–46 m² each, all partial.
+   - **One real opening, found on all three maps.** Cutting there gives two
+     rooms of about 20 m² each. The user confirmed it: two large rooms
+     joined by an opening about 1.3 m wide.
+   - **Clutter erasing is needed:** loops fall from 7–10 to 1–4, and doors
+     from 4–7 per map to 1–2.
+   - **Two false doors remain:** a 0.7 m gap between clutter that cut
+     nothing off, and a 0.58 m gap that split off a 1 m² alcove. A minimum
+     room size removes the second.
+   - **The door width read 0.9 m, not 1.3 m.** Twice the clearance at the
+     narrowest skeleton point reads short on an irregular opening; straight
+     across, the grid shows about 1.4 m. Measure wall to wall instead.
+   - **Cutting rooms with a wall-to-wall line leaked** on one map. Cutting
+     the graph at the door and giving each free cell to its nearest graph
+     part worked on all three.
+   - Raising the maximum door width from 1.2 m to 2.0 m changed nothing.
+   - **Thin evidence:** one doorway, one house, thresholds not tuned. A
+     complete map with several rooms and an ordinary narrow door is the next
+     test.
 2. **Record one bag by hand, for the camera.** Teleoperate the robot through
    one room and a doorway, recording lidar, depth, TF and `/map`. No
    exploration code.
@@ -223,8 +253,62 @@ layer 3. A table usually shows as four leg dots in the lidar plane.
    - Probe offline: what the depth camera sees on the floor, how far out, how
      many false marks on bare floor, and how much floor it covered on an
      ordinary drive.
-3. **Decide.** If the camera can't check the floor, pass 2 and layer 2 are
-   dropped. If it can, file features: the offline builder first, pass 2
+
+   **Recording result 2026-12-01** (`~/bags/survey1`, `~/bags/survey2`;
+   scripts and pictures in `scratchpad/survey_probe/`):
+
+   - **The floor is seen well:** a clean plane from 0.37 m to 1.5 m ahead,
+     height noise 1–3 mm. Beyond 1.5 m the floor height drifts by 10–65 mm.
+   - **Nothing is measured closer than 0.36 m.**
+   - **How far a low object is seen depends on the object:**
+
+     | Object (true height) | Seen to | Height read |
+     |---|---|---|
+     | Brick, printed pattern (78 mm) | 0.6 m | 69–76 mm |
+     | Can on its side | 1.1 m, partly to 1.4 m | 63 mm near, 51 mm at 1.3 m |
+     | Box (70 mm) | about 1.5 m | 71 mm at 0.6 m, 55 mm at 1.5 m |
+     | Ukulele (90 mm) | about 1.9 m | merged with things beside it |
+
+   - **The brick was approached once, the can once;** the box and ukulele
+     are single-frame readings. Distances come from odometry anchored on one
+     clear frame, not from a floor mark.
+   - **Cause of the coarse depth: whole-pixel disparity.** A depth frame
+     holds 95 distinct values (34.2 m / 1…95). Steps are about 3 cm at 1 m
+     and 12 cm at 2 m; the 0.36 m minimum is disparity 95. `dome_vision`
+     sets neither subpixel nor extended disparity. Filed there as **F72**.
+   - **F72 measured 2026-12-01** (`~/bags/f72_appr_ext`, `f72_appr_ext2`;
+     full table in `dome_vision` TF72.3). With extended disparity on:
+     - **The near limit is fixed:** the box is a solid block from 2.0 m down
+       to 0.15 m. Extended disparity is now the robot default.
+     - **The patterned brick is poorly seen at every range,** 2.0 m to
+       0.2 m: thin horizontal stripes covering 16–26% of its face, the rest
+       no reading. The "seen to 0.6 m" row above understates it near and
+       overstates it far. This is the printed pattern, not range.
+     - **Box, ukulele and upright can are seen further than the table
+       above says** (box and ukulele from 2.0 m, can from 1.4 m). Those
+       earlier figures were single-frame readings.
+     - **Subpixel stays off:** no gain on floor noise, and with extended it
+       turns the median filter off.
+   - **`/oak/camera_info` does not describe the depth image.** It is for the
+     512×512 colour preview; the depth image is 1920×1080. The floor fit
+     with the lens at 0.145 m (measured by the user) gives a focal length of
+     about 1,390 px, so about 42° vertically.
+   - **The horizon row moves from frame to frame** (420–497), so the floor
+     must be fitted on each frame.
+   - **False alarm:** white tape on the carpet reads as 3–5 cm high.
+   - **Raising the camera does not help depth steps.** In a model of one
+     depth step, the height error grows in proportion to camera height
+     (4 mm at 1 m at the present mount, 14 mm at 0.45 m with 30° tilt). The
+     model says nothing about the brick pattern.
+   - **Mounting recommendation (2026-12-01): no change.** The near limit
+     was the one thing a new mount might have fixed, and the setting fixes
+     it. The brick is a pattern problem. **Untested:** whether a tilted or
+     rolled camera sees the brick pattern better.
+   - **For the obstacle detector:** stripes plus missing readings above the
+     floor must count as an obstacle; a solid block cannot be required.
+3. **Decide.** If the camera can't check the floor at its present mounting,
+   try another height or tilt, or a second camera (section 5), and record
+   again. Pass 2 and layer 2 are dropped only if no mounting works. If it can, file features: the offline builder first, pass 2
    driving second.
 
 Stage A of `design-pass1-scorer.md` can go ahead in parallel.

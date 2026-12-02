@@ -4,6 +4,21 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-12-01 — camera recordings, F72 measured, room probe first test
+
+- **Camera recorded** (`~/bags/survey1`, `survey2`): floor seen well from
+  0.37 m to 1.5 m; nothing under 0.36 m. Cause: whole-pixel stereo depth,
+  filed as `dome_vision` F72.
+- **F72 measured** (`~/bags/f72_sub`, `f72_ext`, `f72_both`, `f72_appr_ext`,
+  `f72_appr_ext2`): extended disparity brings the minimum depth to about
+  0.2 m and is now the robot default; subpixel stays off. The box reads
+  solid from 2.0 m to 0.15 m; the patterned brick shows only stripes at
+  every range.
+- **Mounting recommendation: no change.**
+- **Room probe, first test:** found the one real opening on three partial
+  maps.
+- Scripts: `scratchpad/survey_probe/` (untracked).
+
 ## 2026-12-01 — robot run `f41full2`, Nav2 bringup fix, I20
 
 - **Nav2 bringup fixed:** with the full stack, composed Nav2 (F42) aborted

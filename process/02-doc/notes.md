@@ -150,6 +150,20 @@ Every telemetry writer under `~/.dome/telemetry/` follows one shape:
 dome_nav's writer migrated in F38. `dome_control` (`telemetryDDMMYY.csv`) and
 `dome_telemetry` (`MM-DD-telemetry`) have chores in their own repos.
 
+## Battery (read 2026-12-01)
+
+- **Monitor:** an INA219 at address `0x41` on I2C bus 1. The user is in the
+  `i2c` group and Python's `smbus` is installed, so it can be read directly.
+- **Read-only method:** read the bus-voltage and shunt-voltage registers.
+  Positive shunt voltage means charging (convention in
+  `dome_telemetry/ups_status.py`).
+- **The chip's own current and power registers need calibration.** The
+  telemetry node writes it at startup; when the node isn't running the
+  calibration register reads 0. Derive current from the shunt voltage with
+  the 0.01 Ω shunt the driver assumes (not measured).
+- **The driver's percentage reads 100% on charge:** the voltage sits above
+  its "full" figure, so it means "charging and near full".
+
 ## Collision monitor probe commands (F29 investigation, deferred)
 
 ```bash

@@ -6,20 +6,26 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Pick up here (2026-12-01, afternoon) — robot run `f41full2`; Nav2 bringup fixed
+### Pick up here (2026-12-01, night) — F72 measured: extended disparity on, no mount change
 
-- **Run `f41full2` (robot, 408 s, 15 goals):** 9 reached, 5 aborted, 1
-  timeout. Ended wedged at a low barrier the lidar can't see, so it is still
-  not full-length. Results in TF41.8, TF41.9, TF42.4, TF42.5.
+- **Extended disparity is the robot default** (`dome_vision` TF72.2–TF72.4
+  done, uncommitted there; TF72.5 tests open). Minimum depth is about 0.2 m,
+  was 0.36 m. Subpixel stays off. Results: `design-survey.md` §6.
+- **Patterned brick is poorly seen at every range** (stripes over 16–26% of
+  its face). The obstacle detector must accept stripes plus missing
+  readings; it cannot require a solid block.
+- **No camera mount change recommended.** Untested: tilt or roll for the
+  brick pattern.
+- **`/oak/camera_info` does not describe the depth image** (not filed).
+- **Room probe passed its first test** (`design-survey.md` §6): it found the
+  one real opening (about 1.3 m, confirmed by the user) on three partial
+  maps. Two small false doors remain, and the width measure reads short.
+- **Still no full-length run:** `f41full2` wedged at a low barrier.
 - **Clearance causes the jumps:** 3 jumps, all gone in replay without the
   clearance bonus; 4 of 4 with `f41demo3`. This supports B2 (F43, not filed).
 - **B2 and F30 need a guard first:** the metre cost picked a goal inside
   Nav2's 0.5 m tolerance on 6 of 15 goals, path distance on 1. Apply
   `min_frontier_dist` to the inset goal.
-- **F42 works with the full stack** after a fix: `behavior_server` and
-  `docking_server` lacked `enable_stamped_cmd_vel: false` (`chores.md`).
-  Loopback bursts only at startup. **Keep or revert: not decided.**
-- **F30:** code and tests done, flag off. TF30.11 (live) open.
 - **Stale literate docs** (run `/literate`): `06`, `07`, `08`, `09`, `13`,
   `X14`, `X06`, `X08`, `X10`, `X11`, `X12`; `path_distance.py` has none.
 - **Don't run `ros2` CLI checks while the robot explores:** ten in a row
@@ -32,24 +38,21 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
 
 **Next, in order:**
 
-1. **File F43 (B2, metre cost)** with the minimum-distance guard; add the
+1. **`dome_vision` TF72.5:** write F72's tests, then close it.
+2. **Full-length robot run, low barrier moved away:** closes TF41.8 and
+   TF41.9, is F42's second data point (TF42.5), and gives the probe a fuller
+   map. Repeat with `use_path_distance` on for TF30.11.
+3. **Room probe, next test** (`scratchpad/room_probe/`): measure width wall
+   to wall, then run on a complete map with several rooms. Take the map from
+   the run's decision file; the saved `.pgm` grids are useless (I18).
+4. **File F43 (B2, metre cost)** with the minimum-distance guard; add the
    guard to F30.
-2. **Full-length run on the robot, low barrier moved away:** closes TF41.8
-   and TF41.9, and is F42's second data point (TF42.5). Repeat with
-   `use_path_distance` on for TF30.11.
-3. **Skeleton probe on saved grids (no robot):** 12 grids are in
-   `~/.dome/slam_maps/*.pgm` on the robot; some may be early snapshots (I18).
-   Does the place graph give clean doors and rooms (`design-survey.md` §6)?
-4. **Survey bag (needs the robot), for the camera:** one teleoperated run
-   through a room and a doorway: lidar, `/oak/depth` (`camera.depth` on), TF,
-   `/map`; check `/oak/camera_info`. **If the camera can't check the floor,
-   pass 2 and the depth layer are dropped.**
 5. **Exploration-failure bag:** `--options "d sl n e vo"`, nudge first (I17);
    record `/tf /tf_static /odom /scan /map /plan /local_costmap/costmap
    /cmd_vel /cmd_vel_smoothed /navigate_to_pose/_action/status
    /explore/markers /explore/status /dome_nav/events` into `~/bags/<name>`.
-6. **F40** (`--unit` → `--options`): approved, not started.
-7. **I19** wifi test (commands in its issue file), then **I18**, **I16**.
+6. **F40**, then the **I19** wifi test (commands in its issue file), **I18**,
+   **I16**.
 
 **Found, not yet filed:**
 
@@ -83,7 +86,7 @@ CLI checks need `ros2 node list --no-daemon --spin-time 10`.
 - **F36:** how `nav2` picks the nav-mode config, as an argument or a second
   unit. Decide at I13.
 
-### Next
+### Later
 
 - **TF36.5:** re-run on the robot, then retire `robot_explore.launch.py`.
   List the deletions for approval first. The `f38demo` run used units on the
@@ -109,23 +112,24 @@ CLI checks need `ros2 node list --no-daemon --spin-time 10`.
   heuristic gap.
 - **F09:** T04 live smoke test.
 - **F30:** path distance for frontier goals (stage B1). Code and tests done
-  2026-12-01 (TF30.0–.10, 411 pass), flag off. TF30.11 (live) open.
+  (411 pass), flag off. TF30.11 (live) open.
 - **F10:** T06/T07 live verify, parked behind the start-wedge (F29).
 - **F15:** T05 live verify.
 - **F36:** robot + VM run; TF36.3 blocked on I13.
 - **F40:** `--unit` → `--options`; approved, not started.
-- **F41:** measure exploration, timeout ceiling; code done 2026-11-30
-  (TF41.0–.7, 372 pass). TF41.8 (A3 on new runs) and TF41.9 (live) open.
-  Three runs are in the task file; none full-length.
-- **F42:** Nav2 composed in one process. TF42.4 passed on the robot; TF42.5
-  has one run. Keep or revert open.
+- **F41:** measure exploration, timeout ceiling. Code done. TF41.8 (A3 on
+  new runs) and TF41.9 (live) open; three runs filed, none full-length.
+- **F42:** Nav2 composed in one process. Works with the full stack after the
+  `enable_stamped_cmd_vel` fix (`chores.md`); loopback bursts only at
+  startup. TF42.5 has one run. **Keep or revert: not decided.**
 
 ### Deferred (`process/03-features/deferred/`)
 
 - **F37:** low obstacles from OAK-D depth (local costmap only). The lidar
   can't see below about 0.1 m; caused the `n2302` wedge. Worth reviving.
 - **F29:** BackUp escape, the start-wedge cure. Probe script:
-  `scratchpad/count_footprint_points.py` (R=0.17, min_points=6).
+  `scratchpad/count_footprint_points.py` (R=0.17, min_points=6); not in the
+  robot's checkout.
 - **F26, F28, F32.**
 
 ### Known nav tuning
@@ -140,9 +144,8 @@ CLI checks need `ros2 node list --no-daemon --spin-time 10`.
 - **I16:** the `.pgm`/`.yaml` map export fails on some runs (intermittent).
 - **I17:** a phantom obstacle under a stopped robot never clears.
 - **I18 (low):** the map isn't saved on shutdown.
-- **I19 (low):** the Pi becomes unreachable during split runs. The storm did
-  not return after the power cycle, but bursts of 10,000–21,500 packets/s
-  did. F42 is the candidate fix.
+- **I19 (low):** the Pi becomes unreachable during split runs (packet
+  bursts). F42 is the candidate fix.
 - **I20 (medium):** a session ends `NO_TARGETS_BLOCKED` with `frontiers_remaining` 0.
   Theory: only clusters below `min_frontier_size` were left. Unverified.
 - **I14** works live (2026-11-24). **I15** (clean stop mid-session) still
