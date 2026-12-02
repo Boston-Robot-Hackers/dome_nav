@@ -24,3 +24,9 @@ name too long"*.
 Any launch file with a long argument list can hit the same limit. Either
 apply the same short title to each, or fix it once in `better_launch`. The
 launch files are moving to `dome2` option sets, so check there first.
+
+## Closed 2026-12-02 — moot
+
+Fixed in the one launch file that hit the limit (`sim_nav_full.launch.py`)
+and documented in `notes.md` *Sim troubleshooting*. No other launch file has
+hit it. Reopen if one does.

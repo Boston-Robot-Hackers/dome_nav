@@ -22,3 +22,9 @@ parameters or of a decision record.
 Leave it until F15's live check (TF15 T05) decides whether novelty scoring
 stays. Then either turn it on or remove the weight from the launch
 parameters.
+
+## Closed 2026-12-02 — moot
+
+By design, not a fault: the weight applies only when `use_novelty_scoring`
+is on, and `tunable_parameters.md` and `frontier_params.py` say so. Whether
+novelty scoring stays is tracked by F15 (TF15 T05).

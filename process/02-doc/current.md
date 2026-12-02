@@ -119,7 +119,7 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
   the way. **I22 (low):** a goal declared stuck 0.06 m from its target.
 - **I24 (medium):** goals keep returning to the same hard frontier.
 - **I29 (medium):** `session_end` written three times; ticks after it.
-- **Low:** I23 (`w_novelty` unused), I25 (failure dump names `/intent`),
-  I26 (no staleness check), I27 and I28 (`better_launch` title, terminal).
+- **Low:** I25 (failure dump names `/intent`), I28 (`--help` crashes;
+  launch files need a terminal).
 - **I14** works live (2026-11-24). **I15** (clean stop mid-session) still
   needs a live check. Both are in `closed/`.

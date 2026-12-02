@@ -20,3 +20,10 @@ Code reading only. Not seen to cause a fault in a recorded run.
 Warn, and skip the tick, when either message is older than a limit. Decide
 the limit from the publish rates. Related: the telemetry design's snapshot
 records would show the age of the data behind each decision.
+
+## Closed 2026-12-02 — never observed
+
+Not moot, but found by code reading only and never seen to cause a fault.
+The snapshot records planned in the telemetry design
+(`dome_telemetry/process/02-doc/design-telemetry.md`, stage 4) would show
+stale data behind a decision. Reopen if it is seen.
