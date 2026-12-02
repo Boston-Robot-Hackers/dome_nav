@@ -4,6 +4,17 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-12-01 — process kit: status tables, token savings, Fable tier
+
+- **Task files** (34) open with a `## Status` table; per-step status lines
+  removed. Results moved out of TF30, TF41 and TF42 into
+  `process/04-tasks/results/`. TF20 and TF21 had no status lines.
+- **`/checkpoint`** reads the style guide only when `.py` files changed;
+  **`/start`** does not reload the hook's handoff.
+- **`process.md`:** "spend tokens on purpose" rule; `current.md` budget
+  6 KB / 120 lines; four model tiers with Fable 5.2 at the top.
+- **`current.md`:** durable items moved to `notes.md`.
+
 ## 2026-12-01 — camera recordings, F72 measured, room probe first test
 
 - **Camera recorded** (`~/bags/survey1`, `survey2`): floor seen well from

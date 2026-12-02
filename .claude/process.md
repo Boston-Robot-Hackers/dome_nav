@@ -7,10 +7,11 @@
 * Exception: simple bug fixes/refactors (no spec/behavior change) skip the feature/task pair — log as a chore.
 * Any bug fix or regression gets a test.
 * Switching between task/feature/chore: stop and ask permission first.
+* **Spend tokens on purpose.** Read the part of a file you need, not the whole file; filter or trim command output before printing it.
 * Fix visible, low-risk follow-on inconsistencies from a change in the same pass — an unfilled template placeholder, a stale cross-reference, mismatched numbering — rather than pausing to ask permission for each one separately.
 
 # current.md
-* `process/02-doc/current.md` is read at every session start, so its size costs every session. Budget: **about 8 KB / 150 lines**.
+* `process/02-doc/current.md` is read at every session start, so its size costs every session. Budget: **about 6 KB / 120 lines**.
 * It holds only `## Open`. The first subsection is `### Pick up here (YYYY-MM-DD)`: the latest session's handoff, replaced each checkpoint. The SessionStart hook prints only that subsection.
 * After it, grouped lists of what is still open, one or two lines per item, e.g. `### Next`, `### Waiting on people`, `### Decisions pending`, `### Chores`, `### Blocked`, `### Open issues`.
 * Done → `history.md` (newest first). Durable facts (how things work, hazards, commands, architecture) → `notes.md`. Detail lives in feature, task and issue files; current.md points to them.
@@ -27,6 +28,7 @@
 
 # tasks
 * Full task list before any design/code. `TFNN-<slug>.md` (`NN` matches the feature) in `process/04-tasks/{notdone,done,deferred}/`; `template.md` shows the format.
+* **Status lives in one table at the top** (`## Status`: step, title, status), not in each step, so the open steps can be read without reading the file. Results of runs and measurements longer than a few lines go in `process/04-tasks/results/TFNN-results.md`, under the step's heading; the task file keeps the description.
 * Each step is numbered `TFNN.N`, matching the file's own `TFNN` (e.g. `TF03.0`, `TF03.1`, ...), starting at `.0` — not a bare `T0N`.
 * `Date Created:` in the header, absolute ISO `YYYY-MM-DD`, set when the file is first written and never changed afterwards. It is the task file's own creation date, which may be later than its feature's.
 * Every step says what its test will check, where a test is feasible (else record why). **The tests themselves are written once, in the feature's dedicated test-writing task, after the behaviour has settled** — not step by step while the design is still moving, when each change of mind means correcting them. A step may still be checked by running it. Exception: a bug fix or regression gets its test with the fix.
@@ -48,7 +50,8 @@
 * Default subagent dispatch to haiku; upgrade only when the task needs judgment, not just data-gathering.
 * **haiku** — file/log discovery, "where is X defined", dependency-closure scans, counting, formatting. Use the `explorer` agent (`.claude/agents/explorer.md`).
 * **sonnet** — analysis, code review, writing, moderate reasoning, synthesis across subagent findings. Use the `reviewer` agent (`.claude/agents/reviewer.md`).
-* **opus** — architecture decisions, novel debugging, cross-cutting design tradeoffs. Use the `architect` agent (`.claude/agents/architect.md`).
+* **opus** — hard but contained reasoning: novel debugging, deep review of one tricky module. Use the `reviewer` agent with `model: opus`.
+* **fable** (Fable 5.2) — the top tier: architecture decisions, cross-cutting design tradeoffs, anything with broad or hard-to-reverse consequences. Use the `architect` agent (`.claude/agents/architect.md`).
 
 # bootstrap
 * `.claude/bootstrap.md` is the scaffold spec. Run `/bootstrap` to bootstrap a new project — don't follow it ad hoc from a mention in conversation.

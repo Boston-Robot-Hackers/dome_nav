@@ -8,9 +8,20 @@ Each step is numbered `TFNN.N`, starting at `.0`. Tests that need ROS run on
 the VM or dome2 (`/usr/bin/python3 -m pytest`); this Mac has no ROS, which is
 the point of the feature.
 
-## TF39.0 — Guard test, written first
+## Status
 
-**Status**: done
+| Step | Title | Status |
+|---|---|---|
+| TF39.0 | Guard test, written first | done |
+| TF39.1 | Split the ROS param machinery | done |
+| TF39.2 | Plain-data viz hook and RenderContext without ROS Time | done |
+| TF39.3 | Split `explore_diagnostics.py` | done |
+| TF39.4 | `frontier_count` in the protocol and the frontier algorithm | done |
+| TF39.5 | Update the node, tools and spec | done (code 2026-11-26; node tests run on the robot, dome-R1, 2026-11-30 and pass) |
+| TF39.6 | Write the remaining tests | done 2026-11-30. Written 2026-11-26; ROS-side tests run on the robot (dome-R1) 2026-11-30: `/usr/bin/python3 -m pytest test/` gave 374 passed, 4 failed. All 4 failures are in `test_map_validation.py`, which is marked `manual` and needs a live stack (`/map`, `map→odom` TF); none was up. No collection errors. |
+| TF39.7 | Verify on the VM and in sim | done 2026-11-30 |
+
+## TF39.0 — Guard test, written first
 
 **Description**: Add `test/test_ros_free_modules.py`. For each pure module
 (`explore_context`, `frontier_explorer`, `frontier_params`, `frontier_algorithm`,
@@ -22,8 +33,6 @@ for TF39.1–.4.
 **Test**: this is the test.
 
 ## TF39.1 — Split the ROS param machinery
-
-**Status**: done
 
 **Description**: Create `ros_params.py` holding `ros_descriptor_for` and
 `declare_dataclass_params`. `tuning_field` stays in `explore_context.py`.
@@ -37,8 +46,6 @@ tests move to a ROS-side test file.
 
 ## TF39.2 — Plain-data viz hook and RenderContext without ROS Time
 
-**Status**: done
-
 **Description**: Remove `RenderContext.now`. Replace `render_markers(rc) ->
 MarkerArray` with a pure hook returning a small dataclass of world points
 (frontier cells, blacklist, goal, exploring flag). Keep `explore_markers.py` as
@@ -50,8 +57,6 @@ the node-side adapter that builds the `MarkerArray` and stamps it. Remove the
 for the same input.
 
 ## TF39.3 — Split `explore_diagnostics.py`
-
-**Status**: done
 
 **Description**: Keep the plain-data formatters (`cluster_centroid`,
 `format_frontier_exhaustion`, its helpers, `format_cluster_summary`) in
@@ -65,8 +70,6 @@ runs without ROS.
 
 ## TF39.4 — `frontier_count` in the protocol and the frontier algorithm
 
-**Status**: done
-
 **Description**: Add `frontier_count(rc) -> int` to the protocol docstring and to
 `FrontierAlgorithm` (count of clusters passing the size filter, from
 `latest_clusters`). The node's feedback already calls it.
@@ -77,8 +80,6 @@ runs without ROS.
 
 ## TF39.5 — Update the node, tools and spec
 
-**Status**: done (code 2026-11-26; node tests run on the robot, dome-R1, 2026-11-30 and pass)
-
 **Description**: Wire the node to the new declaration path and marker adapter;
 update `tools/algo_demo.py` imports; correct the spec's *Testability* section so
 it lists exactly the modules the guard test covers.
@@ -86,11 +87,6 @@ it lists exactly the modules the guard test covers.
 **Test**: `test_explorer_manager_node.py` updated and passing on the VM.
 
 ## TF39.6 — Write the remaining tests
-
-**Status**: done 2026-11-30. Written 2026-11-26; ROS-side tests run on the robot (dome-R1)
-2026-11-30: `/usr/bin/python3 -m pytest test/` gave 374 passed, 4 failed. All 4
-failures are in `test_map_validation.py`, which is marked `manual` and needs a
-live stack (`/map`, `map→odom` TF); none was up. No collection errors.
 
 Guard check done 2026-11-30: with `import rclpy`, then
 `from nav_msgs.msg import OccupancyGrid`, appended to `frontier_algorithm.py`,
@@ -107,8 +103,6 @@ is deliberately added.
 **Test**: the suite itself.
 
 ## TF39.7 — Verify on the VM and in sim
-
-**Status**: done 2026-11-30
 
 **Description**: Full `python3 -m pytest test/` on the VM; one sim exploration
 run checking RViz markers and `frontiers_remaining`. Then ruff on changed files

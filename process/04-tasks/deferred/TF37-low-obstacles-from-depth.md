@@ -11,9 +11,18 @@ For each task step, add a test when feasible. If not feasible, note why.
 
 **Deferred 2026-11-23** by the user: written, not started.
 
-## TF37.0 — Survey the depth stream on the robot
+## Status
 
-**Status**: not done
+| Step | Title | Status |
+|---|---|---|
+| TF37.0 | Survey the depth stream on the robot | not done |
+| TF37.1 | Depth → point cloud | not done |
+| TF37.2 | Cloud as a local-costmap observation source | not done |
+| TF37.3 | Optional `collision_monitor` source | not done |
+| TF37.4 | Test-writing pass | not done |
+| TF37.5 | Verify on the robot | not done |
+
+## TF37.0 — Survey the depth stream on the robot
 
 **Description**: With `--options "d vi"` running, record:
 
@@ -28,8 +37,6 @@ Record findings in `process/02-doc/notes.md`.
 
 ## TF37.1 — Depth → point cloud
 
-**Status**: not done
-
 **Description**: Start `depth_image_proc` `point_cloud_xyz` (outside package)
 from a dome_nav launch unit, remapped to the depth topic and camera info
 found in TF37.0. Downsample to keep CPU in check.
@@ -39,8 +46,6 @@ found in TF37.0. Downsample to keep CPU in check.
 remaps. Manual: `ros2 topic hz` on the cloud.
 
 ## TF37.2 — Cloud as a local-costmap observation source
-
-**Status**: not done
 
 **Description**: Add the cloud to the local costmap's `voxel_layer`
 `observation_sources` in `nav2_params_explore_real.yaml` (and the other real
@@ -52,8 +57,6 @@ Config-only; no Python to unit-test.
 
 ## TF37.3 — Optional `collision_monitor` source
 
-**Status**: not done
-
 **Description**: Decide with the user whether the cloud also feeds
 `collision_monitor`. If yes, add it as a `pointcloud` source with matching
 height limits.
@@ -62,16 +65,12 @@ height limits.
 
 ## TF37.4 — Test-writing pass
 
-**Status**: not done
-
 **Description**: Make sure the launch-unit changes are covered and the suite
 passes with `python3 -m pytest test/`.
 
 **Test**: the suite itself.
 
 ## TF37.5 — Verify on the robot
-
-**Status**: not done
 
 **Description**: Run the F37 demo: a low obstacle in the path, the robot
 plans around it. Record CPU before and after.

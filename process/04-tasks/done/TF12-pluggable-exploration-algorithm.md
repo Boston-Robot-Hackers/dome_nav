@@ -5,8 +5,19 @@
 Note: All new files are additive. The existing explore_manager_node.py and its tests
 are left unchanged so the old non-pluggable approach keeps working side by side.
 
+## Status
+
+| Step | Title | Status |
+|---|---|---|
+| T01 | Create explore_context.py | done |
+| T02 | Create frontier_algorithm.py | done |
+| T03 | Create pluggable_explore_manager_node.py | done |
+| T04 | Create test_frontier_algorithm.py | done |
+| T05 | Create test_pluggable_explore_manager_node.py | done |
+| T07 | CLI demo: algo_demo.py | done |
+| T06 | Full suite regression | done |
+
 ## T01 — Create explore_context.py
-**Status**: done
 **Description**: New file `dome_nav/dome_nav/explore_context.py`. Define `ExploreParams`
 dataclass (min_frontier_size, blacklist_radius, min_frontier_dist, goal_inset_m,
 max_explore_radius), `ExplorationContext` dataclass (map_data, map_info, robot_xy,
@@ -15,7 +26,6 @@ Import `MapInfo` from `frontier_explorer`. File header, MIT license, shebang per
 **Test**: Import the module in a plain Python REPL — no ROS2 required. Verified.
 
 ## T02 — Create frontier_algorithm.py
-**Status**: done
 **Description**: New file `dome_nav/dome_nav/frontier_algorithm.py`. Implement
 `FrontierAlgorithm` class with `latest_clusters` and `latest_diag` attributes and a
 `next_goal(ctx)` method that calls `find_frontier_clusters`, `pick_best_frontier`,
@@ -24,7 +34,6 @@ Import `MapInfo` from `frontier_explorer`. File header, MIT license, shebang per
 **Test**: Covered by T04 (test_frontier_algorithm.py).
 
 ## T03 — Create pluggable_explore_manager_node.py
-**Status**: done
 **Description**: New file `dome_nav/dome_nav/pluggable_explore_manager_node.py`. Copy
 from `explore_manager_node.py` and modify: accept `algorithm: ExplorationAlgorithm | None`
 in `__init__`. Build `self.params = ExploreParams(...)` from ROS parameters. Default to
@@ -37,7 +46,6 @@ Original `explore_manager_node.py` stays unchanged.
 **Test**: Covered by T05.
 
 ## T04 — Create test_frontier_algorithm.py
-**Status**: done
 **Description**: New file `test/test_frontier_algorithm.py`. Pure Python,
 zero ROS2. Reuse `make_info` / `flat_map` helpers from `test_frontier_explorer.py`.
 Tests: `next_goal` returns None on fully-explored map; returns valid `(x, y)` on map
@@ -46,7 +54,6 @@ when returning None and cleared otherwise; blacklist respected; `goal_inset_m` n
 **Test**: `python3 -m pytest test/test_frontier_algorithm.py -v`
 
 ## T05 — Create test_pluggable_explore_manager_node.py
-**Status**: done
 **Description**: New file `test/test_pluggable_explore_manager_node.py`. Copy from
 `test_explore_manager_node.py` and adapt: inject a `MockAlgorithm` at node construction
 instead of patching module-level functions. Remove `PATCH_FFC` / `PATCH_PBF` patch
@@ -56,7 +63,6 @@ telemetry, blacklisting, goal timeout, and marker publishing carried over. Origi
 **Test**: `python3 -m pytest test/test_pluggable_explore_manager_node.py -m "not manual" -v`
 
 ## T07 — CLI demo: algo_demo.py
-**Status**: done
 **Description**: New file `tools/algo_demo.py`. Pure Python, no ROS2. Provides an
 interactive terminal visualization of the FrontierAlgorithm running on small hand-crafted
 maps. Features:
@@ -73,7 +79,6 @@ maps. Features:
 steps through until done.
 
 ## T06 — Full suite regression
-**Status**: done
 **Description**: Run complete pure-Python test suite. ROS2-dependent tests
 (test_explore_manager_node.py, test_pluggable_explore_manager_node.py) require a ROS2
 environment and must be run on the robot. Pure Python suite: 42 tests passing

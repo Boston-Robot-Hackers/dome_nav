@@ -8,8 +8,19 @@ Guard rename is already done (see `process/04-tasks/chores.md`, 2026-07-18):
 `goal_in_global_costmap` → `goal_within_costmap_bounds` — bounds-only meaning made
 honest. T03 records it for traceability. The lethal check is the new work.
 
+## Status
+
+| Step | Title | Status |
+|---|---|---|
+| T01 | Choose and unify the global-costmap cost scale | done — kept `/global_costmap/costmap` (OccupancyGrid); added |
+| T02 | Add the lethal-goal guard (post-nudge) | done — added `goal_is_lethal(xy)` (None cost ⇒ not lethal, permissive); wired into the reselect loop as an early-continue after the bounds guard, on the final post-nudge candidate; skip logs "on a lethal costmap cell". Unit + reselect-integration tests added. |
+| T03 | Rename bounds guard (already done) | done |
+| T04 | Tests | done — `test_explorer_manager_node.py`: `goal_is_lethal` truth table (no-costmap/free/lethal/inscribed/below-threshold/out-of-bounds) + |
+| T05 | Docs + literate | done — `process/02-doc/current.md` notes the guard + single scale; |
+| T06 | Sim verification | done (2026-07-29) — hard to truly verify: forcing a nudged goal onto a lethal cell on demand is not deterministic, so the skip path can't be reliably provoked in sim. Guard is unit-tested (T04 truth table + reselect integration) and live-observed working; marked done on that basis, not a clean staged sim repro. |
+| T07 | Live (real-robot) verification | done (2026-07-29) — same caveat as T06: very hard to really verify. Can't force a nudged frontier goal onto a lethal cell on the real robot on demand, so no clean staged repro of the skip. Guard is unit-tested + live-observed not misbehaving; marked done on that basis. |
+
 ## T01 — Choose and unify the global-costmap cost scale
-**Status**: done — kept `/global_costmap/costmap` (OccupancyGrid); added
 `LETHAL_COST=100`/`INSCRIBED_COST=99`/`LETHAL_THRESHOLD=99` constants in
 `explore_diagnostics.py`; fixed `costmap_radius_costs` (XXX on `>= LETHAL_COST`,
 `???` on `v < 0`) and the failure legend to the scaled values. Regression tests added.
@@ -44,10 +55,6 @@ unknown/out-of-bounds cells on the chosen scale; `explore_diagnostics` formattin
 labels a lethal cell correctly (regression for the `254`-never-fires bug).
 
 ## T02 — Add the lethal-goal guard (post-nudge)
-**Status**: done — added `goal_is_lethal(xy)` (None cost ⇒ not lethal, permissive);
-wired into the reselect loop as an early-continue after the bounds guard, on the final
-post-nudge candidate; skip logs "on a lethal costmap cell". Unit + reselect-integration
-tests added.
 **Description**: Add a distinct, well-named guard (e.g. `goal_is_lethal(xy) -> bool`)
 that reads the global costmap cell cost via `costmap_cell_cost` and returns True when
 the cell is lethal. Reject band: lethal **+ inscribed** (`>= 99` scaled / `>= 253`
@@ -65,7 +72,6 @@ guard False (permissive); guard is applied after nudge (a frontier goal nudged o
 lethal cell is rejected).
 
 ## T03 — Rename bounds guard (already done)
-**Status**: done
 **Description**: `goal_in_global_costmap` → `goal_within_costmap_bounds`, done as a
 chore on 2026-07-18 (call site, tests, literate updated; pure rename, no behavior
 change). Recorded here so the F27 scope item is accounted for. The bounds guard and
@@ -75,8 +81,6 @@ protection; lethal = safety).
 green after the rename).
 
 ## T04 — Tests
-**Status**: done — `test_explorer_manager_node.py`: `goal_is_lethal` truth table
-(no-costmap/free/lethal/inscribed/below-threshold/out-of-bounds) +
 `test_find_and_send_goal_skips_lethal_candidate` (reselect through the loop).
 `test_explore_diagnostics.py`: lethal renders `XXX` at 100 + scaled legend regression.
 Full suite 229 passed, 4 deselected.
@@ -88,15 +92,10 @@ lethal-labeling regression. Ensure the full suite stays green.
 **Test**: this task is the tests; `python3 -m pytest test/ -m "not manual"` passes.
 
 ## T05 — Docs + literate
-**Status**: done — `process/02-doc/current.md` notes the guard + single scale;
 `process/01-literate/09-explorer_manager_node.md` regenerated (v1.2) with the two-guard
 narrative. Feature stays open pending T06/T07; move to `done/` only after both.
 
 ## T06 — Sim verification
-**Status**: done (2026-07-29) — hard to truly verify: forcing a nudged goal onto a
-lethal cell on demand is not deterministic, so the skip path can't be reliably
-provoked in sim. Guard is unit-tested (T04 truth table + reselect integration) and
-live-observed working; marked done on that basis, not a clean staged sim repro.
 **Description**: Run the sim explore stack
 (`bl dome_nav sim_nav_full.launch.py --map_name f27test --world_name multi_room`).
 Drive exploration so a frontier goal (post-nudge) would fall on a lethal
@@ -108,10 +107,6 @@ skipping to next candidate", a different goal is dispatched, and no
 continued past the lethal candidate.
 
 ## T07 — Live (real-robot) verification
-**Status**: done (2026-07-29) — same caveat as T06: very hard to really verify. Can't
-force a nudged frontier goal onto a lethal cell on the real robot on demand, so no
-clean staged repro of the skip. Guard is unit-tested + live-observed not misbehaving;
-marked done on that basis.
 **Description**: On the real robot (Mode E), run explore in a space where a nudged
 frontier goal can land on a lethal cell near a wall. Confirm the guard skips it and
 exploration proceeds without a lethal-goal abort. Deferred until hardware is

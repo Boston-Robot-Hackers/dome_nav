@@ -6,8 +6,17 @@ Sequenced so the suite stays green after each task. T01 is the keystone (it remo
 the two biggest leaks); T02/T03 are independent and can follow in either order; T04
 is the verification gate; T05 closes out.
 
+## Status
+
+| Step | Title | Status |
+|---|---|---|
+| T01 | Intent-carrying result type for `next_goal` | done |
+| T02 | Move visualization + diagnostics off the protocol | done |
+| T03 | Split params: general vs frontier-owned | done |
+| T04 | Verify decoupling (gate) | done |
+| T05 | Tests, literate, close-out | done |
+
 ## T01 — Intent-carrying result type for `next_goal`
-**Status**: done
 **Test**: extend `test_frontier_algorithm.py` + `test_hello_world_algorithm.py`:
 `next_goal` returns the new result; assert `NEW_GOAL` carries an `(x,y)`,
 `EXPLORED_DONE` when the algorithm is finished, `NO_TARGETS_BLOCKED` when clusters
@@ -28,7 +37,6 @@ dataclass `GoalDecision`: `NEW_GOAL(xy) | NO_TARGETS_BLOCKED | EXPLORED_DONE`.
   untouched (navigation concerns, correctly node-side).
 
 ## T02 — Move visualization + diagnostics off the protocol
-**Status**: done
 **Test**: a node test with a stub algorithm exposing NO clusters publishes markers
 without error and writes no-frontier telemetry; assert the protocol no longer
 requires `latest_clusters`/`latest_diag`.
@@ -69,7 +77,6 @@ any frontier knowledge.
 Chose (b): one node-owned publisher, algorithm payload treated as opaque.
 
 ## T03 — Split params: general vs frontier-owned
-**Status**: done
 **Test**: unit-test that `FrontierAlgorithm` reads its tuning from `FrontierParams`
 (construct with non-defaults, assert behavior); node test that a plugin needing only
 the shared params runs without the frontier params declared.
@@ -154,7 +161,6 @@ with non-default `FrontierParams` and asserts `min_frontier_size`, `min_frontier
 instead of an `ExploreParams`.
 
 ## T04 — Verify decoupling (gate)
-**Status**: done
 **Test**: `grep -iE 'frontier|cluster|Frontier' dome_nav/explorer_manager_node.py`
 returns ONLY the `main()` registry line — add as an assertion / CI-style check where
 feasible, else record the grep result here.
@@ -195,7 +201,6 @@ Fixes applied:
 Tests: `pytest -m "not manual"` → 203 passed.
 
 ## T05 — Tests, literate, close-out
-**Status**: done
 **Test**: full `pytest` green (note the pre-existing `min_frontier_size`
 default-mismatch failure separately); harness/robot demo per F23 "How to Demo".
 Tests exist and were verified green in the ROS workspace during prior work; this

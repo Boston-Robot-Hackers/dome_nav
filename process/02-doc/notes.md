@@ -45,6 +45,13 @@
   `NO_TARGET_PATIENCE` 14, `GOAL_TIMEOUT_S` 25, `STUCK_T_S` 20,
   `MAX_GOAL_ATTEMPTS` 8.
 
+**Known tuning notes:**
+
+- **Planner:** the real configs use SmacPlanner2D and sim uses NavFn.
+- **MPPI CPU on the real robot is high.** Untried: `batch_size` 1000 → 500
+  and 20 → 10 Hz.
+
+
 ## Launch
 
 ```bash
@@ -93,6 +100,11 @@ on 2026-11-19 (dome2 F05, TF05.3). Git history keeps them.
   `ros2 node list --no-daemon --spin-time 10`.
 - **dome2's tests** run with the system Python: `/usr/bin/python3 -m pytest`.
 
+- **Cross-machine CLI checks** need `ros2 node list --no-daemon --spin-time 10`.
+- **Mac test runs** need `--continue-on-collection-errors`. `uv` and `ruff`
+  are on the Mac's PATH; `uv` is not installed on the robot.
+
+
 ## Exploration control
 
 Exploration is the `ExploreArea` action (`dome_nav_msgs`) served at
@@ -109,6 +121,17 @@ ros2 topic echo /dome_nav/events           # same rows, live
 Empty `map_name` means the running session's map. Result `outcome`:
 `EXPLORED_DONE`, `STOPPED`, `NO_TARGETS_BLOCKED`. `/explore/markers`:
 frontiers yellow, blacklist red, goal cyan.
+
+**Don't run `ros2` CLI checks while the robot explores.** Ten in a row pushed
+the load to 10 and tripped a collision-monitor stop (2026-12-01).
+
+**Exploration-failure bag.** Launch with `--options "d sl n e vo"`, nudge the
+robot first (I17), and record into `~/bags/<name>`:
+
+```bash
+ros2 bag record -s mcap -o ~/bags/<name> /tf /tf_static /odom /scan /map /plan /local_costmap/costmap /cmd_vel /cmd_vel_smoothed /navigate_to_pose/_action/status /explore/markers /explore/status /dome_nav/events
+```
+
 
 ## Sim troubleshooting
 

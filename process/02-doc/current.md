@@ -1,35 +1,39 @@
 # dome_nav — Current Session Handoff
 
-Read at every session start. Shape and size budget (~8 KB / 150 lines) are in
+Read at every session start. Shape and size budget (~6 KB / 120 lines) are in
 `.claude/process.md`'s *current.md* rules. Done work → `history.md`; durable
 facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Pick up here (2026-12-01, night) — F72 measured: extended disparity on, no mount change
+### Pick up here (2026-12-01, late) — F72 measured; process kit being revised
 
-- **Extended disparity is the robot default** (`dome_vision` TF72.2–TF72.4
-  done, uncommitted there; TF72.5 tests open). Minimum depth is about 0.2 m,
-  was 0.36 m. Subpixel stays off. Results: `design-survey.md` §6.
-- **Patterned brick is poorly seen at every range** (stripes over 16–26% of
-  its face). The obstacle detector must accept stripes plus missing
-  readings; it cannot require a solid block.
-- **No camera mount change recommended.** Untested: tilt or roll for the
-  brick pattern.
+- **Camera:** extended disparity is the robot default (`dome_vision`
+  TF72.2–TF72.4 done, **uncommitted there**; TF72.5 tests open). Minimum
+  depth about 0.2 m. No mount change. The patterned brick shows only as
+  stripes at every range, so the detector must accept stripes plus missing
+  readings. Results: `design-survey.md` §6.
+- **Process kit, done:** task files open with a `## Status` table and
+  results live in `process/04-tasks/results/`; `/checkpoint` reads the style
+  guide only for code; `/start` skips what the hook printed; Fable tier
+  added. Copied to `~/j3`, **uncommitted there**.
+- **Process kit, agreed but not done:** `uv`-neutral `/checkpoint` and ruff
+  hook; `verify/` folder for features awaiting a live check; `ruff.toml`
+  here; rules for investigations, cross-repo work and one-line issues;
+  deselect `manual` tests in `setup.cfg`; move TF26 to `deferred/`.
+- **Set aside:** tighter `process.md` (`scratchpad/process-tight.md`); a kit
+  sync script (11 sibling repos are behind; `dome_vision`, `dome_control`
+  and `dome_voice` have local kit edits to read first).
+- **This file is over its 6 KB budget** until the "found" list below is
+  filed as issues.
 - **`/oak/camera_info` does not describe the depth image** (not filed).
-- **Room probe passed its first test** (`design-survey.md` §6): it found the
-  one real opening (about 1.3 m, confirmed by the user) on three partial
-  maps. Two small false doors remain, and the width measure reads short.
+- **Room probe passed its first test:** two small false doors remain, and
+  the width measure reads short.
 - **Still no full-length run:** `f41full2` wedged at a low barrier.
-- **Clearance causes the jumps:** 3 jumps, all gone in replay without the
-  clearance bonus; 4 of 4 with `f41demo3`. This supports B2 (F43, not filed).
-- **B2 and F30 need a guard first:** the metre cost picked a goal inside
-  Nav2's 0.5 m tolerance on 6 of 15 goals, path distance on 1. Apply
-  `min_frontier_dist` to the inset goal.
-- **Stale literate docs** (run `/literate`): `06`, `07`, `08`, `09`, `13`,
-  `X14`, `X06`, `X08`, `X10`, `X11`, `X12`; `path_distance.py` has none.
-- **Don't run `ros2` CLI checks while the robot explores:** ten in a row
-  pushed the load to 10 and tripped a collision-monitor stop.
+- **Clearance causes the jumps** (supports B2 / F43, not filed). B2 and F30
+  first need `min_frontier_dist` applied to the inset goal.
+- **Stale literate docs:** `06`, `07`, `08`, `09`, `13`, `X14`, `X06`,
+  `X08`, `X10`, `X11`, `X12`; `path_distance.py` has none.
 
 **Goal:** a *hierarchical map* (rooms, doors, all obstacles), not faster
 exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
@@ -47,14 +51,11 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
    the run's decision file; the saved `.pgm` grids are useless (I18).
 4. **File F43 (B2, metre cost)** with the minimum-distance guard; add the
    guard to F30.
-5. **Exploration-failure bag:** `--options "d sl n e vo"`, nudge first (I17);
-   record `/tf /tf_static /odom /scan /map /plan /local_costmap/costmap
-   /cmd_vel /cmd_vel_smoothed /navigate_to_pose/_action/status
-   /explore/markers /explore/status /dome_nav/events` into `~/bags/<name>`.
+5. **Exploration-failure bag** (recipe in `notes.md` *Exploration control*).
 6. **F40**, then the **I19** wifi test (commands in its issue file), **I18**,
    **I16**.
 
-**Found, not yet filed:**
+### Found, not yet filed
 
 - `f41demo1`: goal 5 declared stuck 0.06 m from its goal; goal 6, robot did
   not move for 20.8 s.
@@ -67,16 +68,11 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
   files with long argument lists could hit the same limit.
 - `bl <launch file> --help` crashes; launch files need a terminal (TF42.4).
 
-**Open:** the builder stretches F35's "primitives only" scope; settle it when
-the first survey feature is filed. `tunable_parameters.md` not audited against
-F39. Three chores from the old critique are in `chores.md`.
-
-**Watch out:** Mac runs need `--continue-on-collection-errors`. `uv` and `ruff`
-are on the Mac's PATH (CLAUDE.md says `uv` is not installed). Cross-machine
-CLI checks need `ros2 node list --no-daemon --spin-time 10`.
-
 ### Decisions pending
 
+- **Scope and audits:** the builder stretches F35's "primitives only" scope; settle it when
+  the first survey feature is filed. `tunable_parameters.md` not audited against
+  F39. Three chores from the old critique are in `chores.md`.
 - **I17:** bring the obstacle layer back, or keep the teleop-nudge workaround.
 - **Spec open decisions 1, 2, 5, 6:**
   - the VM as nav's remote host
@@ -131,12 +127,6 @@ CLI checks need `ros2 node list --no-daemon --spin-time 10`.
   `scratchpad/count_footprint_points.py` (R=0.17, min_points=6); not in the
   robot's checkout.
 - **F26, F28, F32.**
-
-### Known nav tuning
-
-- **Planner:** the real configs use SmacPlanner2D and sim uses NavFn.
-- **MPPI CPU on the real robot is high.** Try `batch_size` 1000 → 500 and
-  20 → 10 Hz.
 
 ### Open issues
 

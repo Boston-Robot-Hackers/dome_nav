@@ -4,8 +4,17 @@
 
 Do T01 first; its findings may revise T02/T03 before any code is written.
 
+## Status
+
+| Step | Title | Status |
+|---|---|---|
+| T01 | Critique the pluggable (F12) architecture | done |
+| T02 | Implement `HelloWorldAlgorithm` | done |
+| T03 | Runtime selection mechanism | done |
+| T04 | Unit tests (dedicated test task) | done |
+| T05 | Literate docs + on-robot demo | done |
+
 ## T01 — Critique the pluggable (F12) architecture
-**Status**: done
 **Test**: not feasible — analysis/design task. Deliverable is a written critique
 section appended to this file (## Critique, below), not code. Any concrete fix it
 yields becomes a new task step, a chore, or an issue, each of which carries its own
@@ -103,7 +112,6 @@ the whole design). Pure churn to fix (touches tests/imports); no behavior change
 (scope balloon); T02/T03 unchanged.
 
 ## T02 — Implement `HelloWorldAlgorithm`
-**Status**: done
 **Test**: `test/test_hello_world_algorithm.py` (see T04) — first `next_goal` returns
 a goal ~`preferred_goal_distance` ahead in map +x; second call returns `None`.
 **Description**: New `dome_nav/hello_world_algorithm.py`. Full `ExplorationAlgorithm`
@@ -118,7 +126,6 @@ protocol, least code that still drives:
 - Adjust per any T01 interface change adopted into F22.
 
 ## T03 — Runtime selection mechanism
-**Status**: done
 **Test**: unit-test the registry lookup helper (name→class, unknown→fallback) with
 no ROS spin; extract the mapping into a pure function so it is testable.
 **Description**: Edit `explorer_manager_node.py`:
@@ -129,7 +136,6 @@ no ROS spin; extract the mapping into a pure function so it is testable.
   unchanged; production launches untouched.
 
 ## T04 — Unit tests (dedicated test task)
-**Status**: done
 **Test**: this IS the test task. `pytest` green, zero ROS deps.
 **Description**: New `test/test_hello_world_algorithm.py`:
 - first goal ~`preferred_goal_distance` ahead in +x from a given `robot_xy`;
@@ -139,7 +145,6 @@ Plus the registry-lookup test from T03 in `test/test_algorithm_registry.py`. Con
 `test_frontier_algorithm.py` still passes (no regression from T03 main() edit).
 
 ## T05 — Literate docs + on-robot demo
-**Status**: done
 **Test**: run the F22 "How to Demo" steps on hardware/harness; `explore_algorithm:=hello`
 sends exactly one step goal then declares done; default launch = old frontier
 behavior. Tests exist; run `pytest -m "not manual"` in the Pi ROS workspace to

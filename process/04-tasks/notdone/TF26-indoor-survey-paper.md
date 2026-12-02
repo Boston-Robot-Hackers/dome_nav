@@ -9,8 +9,17 @@ small pluggable-architecture section; venue = arXiv / tech report. Tests are n/a
 for all writing tasks (document deliverables, no code) — claim hygiene via the
 T03 evidence inventory is the quality gate instead.
 
+## Status
+
+| Step | Title | Status |
+|---|---|---|
+| T01 | Background synthesis | not done |
+| T02 | Literature survey | not done |
+| T03 | Paper plan | not done |
+| T04 | Runbook for missing quantitative data | not done |
+| T05 | Draft sections | not done |
+
 ## T01 — Background synthesis
-**Status**: not done
 **Description**: Digest the background sources into the paper's evidence base:
 `dome_vision/02-doc/paper_plan.md` (structural model, claim-hygiene rules),
 `dome_vision/02-doc/survey-exploration.md` (room-survey spec), dome_nav
@@ -21,7 +30,6 @@ paper-plan doc listing every candidate claim and its evidence source.
 **Test**: n/a (document); output is reviewed with the author as part of T03.
 
 ## T02 — Literature survey
-**Status**: not done
 **Description**: Structured review of published algorithms for comprehensive
 indoor surveying/exploration: frontier-based exploration (Yamauchi et al.),
 coverage/boustrophedon sweeps, next-best-view planning, receding-horizon NBV,
@@ -32,7 +40,6 @@ work verified to exist — no hallucinated references.
 inclusion.
 
 ## T03 — Paper plan
-**Status**: not done
 **Description**: Write the paper plan (same style as the oak-roboflow plan):
 working title, claim scope (what the paper does and does NOT claim about
 F14/F15), section-by-section outline, evidence inventory mapping every claim to
@@ -42,7 +49,6 @@ analysis; venue is arXiv/tech report). Review with the author before T04/T05.
 **Test**: n/a (document); gate = author sign-off.
 
 ## T04 — Runbook for missing quantitative data
-**Status**: not done
 **Description**: From the T03 experimental plan, produce a step-by-step runbook
 of experiments the author executes to generate missing data. Expected entries
 (detail settled in T03): F15 sim live-verification (TF15 T05: novelty on vs. off,
@@ -54,7 +60,6 @@ commands, configs/params, duration, metrics to record, where to save the data.
 checked against current launch files and params.
 
 ## T05 — Draft sections
-**Status**: not done
 **Description**: Write the draft per the T03 outline: algorithms (F14/F15,
 formal description + analysis), evaluation (data from T04), literature
 positioning, the small ROS2 section, the small pluggable-architecture section

@@ -2,11 +2,18 @@
 
 **Date Created:** 2026-07-13
 
+## Status
+
+| Step | Title | Status |
+|---|---|---|
+| T01 | Change DEFAULT_SAVE_PERIOD_SEC 60 → 120 | done |
+| T02 | Add export_legacy_map param + SaveMap service client | done |
+| T03 | Tests | done |
+| T04 | Update feature file and current.md | done |
+
 ## T01 — Change DEFAULT_SAVE_PERIOD_SEC 60 → 120
-**Status**: done
 
 ## T02 — Add export_legacy_map param + SaveMap service client
-**Status**: done
 **Description**: New ROS param `export_legacy_map: bool = True`. New `save_map_client`
 for `/slam_toolbox/save_map` (slam_toolbox_msgs/srv/SaveMap). Created in `on_configure`,
 cleaned up in `destroy_entities`. After each successful posegraph save, if
@@ -14,7 +21,6 @@ cleaned up in `destroy_entities`. After each successful posegraph save, if
 Best-effort: logs warning on failure, never crashes periodic save.
 
 ## T03 — Tests
-**Status**: done
 **Description**: Added to `test_slam_manager.py`:
 - `test_default_save_period_is_120`
 - `test_export_legacy_map_default_true`
@@ -25,4 +31,3 @@ Best-effort: logs warning on failure, never crashes periodic save.
 - `test_legacy_save_service_unavailable_logs_warning`
 
 ## T04 — Update feature file and current.md
-**Status**: done

@@ -6,7 +6,7 @@ Close out feature: $ARGUMENTS (an `NN` or `FNN`)
 1. Find `process/03-features/notdone/FNN-*.md` and
    `process/04-tasks/notdone/TFNN-*.md` for that number. If either is missing,
    stop and report it.
-2. Confirm every task in the `TFNN` file is marked done. If any are not, stop
+2. Confirm every step in the `TFNN` file's `## Status` table is marked done. If any are not, stop
    and list what's outstanding instead of closing.
 3. Confirm a full test suite exists for the feature and run it. If tests are
    missing or failing, stop — per `.claude/process.md`, a feature is not closed

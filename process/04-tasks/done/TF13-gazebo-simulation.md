@@ -2,8 +2,17 @@
 
 **Date Created:** 2026-07-13
 
+## Status
+
+| Step | Title | Status |
+|---|---|---|
+| T01 | Verify Gazebo availability and choose simulator path | done |
+| T03 | Create sim_explore.launch.py | done |
+| T04 | Sim stack integration, debugging, and tuning | done |
+| T05 | End-to-end exploration smoke test | done — robot confirmed driving and covering multi_room.world (~16 goals, ~9×9 m area). See `process/02-doc/current.md`. |
+| T06 | Update feature file and current.md | not done |
+
 ## T01 — Verify Gazebo availability and choose simulator path
-**Status**: done
 **Decision**: Use Gazebo Harmonic (`gz sim`) with `ros_gz_bridge`. Do NOT use `linorobot2_gazebo` (requires Classic). `gz sim 8.11.0` confirmed installed via `gz_sim_vendor`.
 
 ## T02a — Create simple_room.world
@@ -15,11 +24,9 @@
 **Description**: `config/dome3_sim.urdf` — diff-drive robot with inertia, friction, gpu_lidar sensor, JointStatePublisher plugin. Note: sensor must be `type="gpu_lidar"` not `type="lidar"` — the plain lidar type is not driven by the Sensors system and produces no output.
 
 ## T03 — Create sim_explore.launch.py
-**Status**: done
 **Description**: `launch/sim_explore.launch.py` exists. Superseded as primary launch by `sim_nav_full.launch.py` (T04b), but retained as an alternative single-file launch.
 
 ## T04 — Sim stack integration, debugging, and tuning
-**Status**: done
 **Summary of what was built and why:**
 - `sim_nav_full.launch.py` — single-command full stack (Gazebo + spawn + bridge + RSP + laser TF + slam + Nav2 + explore node + slam_manager). Gazebo launched inside `sim_robot.launch.py` via `gazebo.gazebo_launch()`.
 - `sim_robot.launch.py`, `sim_slam.launch.py`, `sim_nav2.launch.py`, `sim_explore_node.launch.py`, `sim_rviz.launch.py` — split single-job files for step-by-step debugging.
@@ -46,8 +53,6 @@
 **Status**: done — standalone config files in `config/`: `slam_real.yaml`, `slam_sim.yaml`, `nav2_real.yaml`, `nav2_localization_real.yaml`, `nav2_explore_real.yaml`, `nav2_explore_sim.yaml`. No merge/patch at runtime.
 
 ## T05 — End-to-end exploration smoke test
-**Status**: done — robot confirmed driving and covering multi_room.world (~16 goals, ~9×9 m area). See `process/02-doc/current.md`.
 
 ## T06 — Update feature file and current.md
-**Status**: not done
 **Description**: Set `Done: yes`, `Tests Written: yes`, `Test Passing: yes` in `F13-gazebo-simulation.md`. Move feature to `process/03-features/done/` and this task file to `process/04-tasks/done/`. Update `process/02-doc/current.md`.

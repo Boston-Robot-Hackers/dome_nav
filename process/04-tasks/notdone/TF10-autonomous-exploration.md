@@ -10,39 +10,46 @@ it is blocked on the start-wedge problem (F29). T08's orphan-node removal is **d
 `explorer_manager_node.py` in commit `206a93f` (verified 2026-07-29); the old
 "pending removal" note was stale.
 
+## Status
+
+| Step | Title | Status |
+|---|---|---|
+| T01 | Verify explore_lite available | N/A — superseded |
+| T02 | Add explore_param_patch.yaml | done |
+| T03 | Create robot_explore.launch.py | done |
+| T04 | Create explore_manager_node.py | done |
+| T05 | Add nav.explore / nav.explore.stop to dome_control | done |
+| T06 | Resolve open hardware questions | not done — hardware, blocked on start-wedge (F29) |
+| T08 | Converge real robot onto pluggable_explore_manager_node | done (launch switch) — orphaned original node not yet removed |
+| T07 | Manual live smoke test | not done — hardware, blocked on start-wedge (F29) |
+
 ## T01 — Verify explore_lite available
-**Status**: N/A — superseded
 **Description**: Originally planned to use `ros-jazzy-explore-lite`. Decided instead to
 build custom `frontier_explorer.py` (pure Python, no external ROS package dependency).
 This task is moot.
 
 ## T02 — Add explore_param_patch.yaml
-**Status**: done
 **Description**: `config/explore_param_patch.yaml` created with conservative exploration
 settings: `desired_linear_vel` 0.12 m/s, `max_velocity` [0.15, 0.0, 1.0], plus
 frontier params (`MIN_FRONTIER_SIZE`, `MIN_FRONTIER_DIST`, `BLACKLIST_RADIUS`,
 `GOAL_INSET_M`, `max_explore_radius`).
 
 ## T03 — Create robot_explore.launch.py
-**Status**: done
 **Description**: `launch/robot_explore.launch.py` (explore mode) exists. Requires `map_name`
 arg (error if missing). Includes slam_toolbox online_async + nav2 + explore_manager_node.
 Accepts `max_explore_radius` arg (default 0.0 = unlimited).
 
 ## T04 — Create explore_manager_node.py
-**Status**: done
 **Description**: `dome_nav/explore_manager_node.py` subscribes `/intent`, routes
 `exploration_start` / `exploration_stop` intents → Nav2 NavigateToPose goals via
 custom `frontier_explorer.py`. Blacklisting, nudge inset, 2 Hz timer loop,
 publishes `/explore/status`. 84 tests pass including frontier_explorer pure tests.
 
 ## T05 — Add nav.explore / nav.explore.stop to dome_control
-**Status**: done
 **Description**: dome_control `nav explore` and `nav explore stop` publish
 `exploration_start` / `exploration_stop` intents with correct JSON payload.
 
 ## T06 — Resolve open hardware questions
-**Status**: not done — hardware, blocked on start-wedge (F29)
 **Description**: Answer on hardware:
 1. Does explore auto-stop cleanly when no frontiers remain?
 2. What speed cap avoids slam_toolbox degradation? (real config now vx 0.4 m/s
@@ -52,7 +59,6 @@ Record answers in `process/02-doc/notes.md`. Adjust params or auto-stop logic as
 **Test**: Manual — run explore mode on real robot, observe, record findings.
 
 ## T08 — Converge real robot onto pluggable_explore_manager_node
-**Status**: done (launch switch) — orphaned original node not yet removed
 **Description**: Per the standing 2026-07-04 architecture decision (sim and real should
 share one explorer code path, differing only by parameter values), switched
 `robot_explore.launch.py` from the original `explore_manager_node` to
@@ -70,7 +76,6 @@ hardware (real-robot run is T07).
 console entry at `explorer_manager_node`. Nothing left to delete.
 
 ## T07 — Manual live smoke test
-**Status**: not done — hardware, blocked on start-wedge (F29)
 **Description**: Full end-to-end on real robot:
 1. `bl dome_nav robot_explore.launch.py --map_name basement_explore`
 2. `nav explore` from dome_control CLI

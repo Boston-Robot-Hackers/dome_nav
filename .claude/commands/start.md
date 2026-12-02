@@ -1,10 +1,13 @@
 ---
 description: Orient for this session — read context, summarize open work, wait for approval
-allowed-tools: Read Glob
+allowed-tools: Read Glob Grep
 ---
 To orient for this session do every step listed here:
 
-1. Read @process/02-doc/current.md. `.claude/process.md` is already loaded
+1. Read `process/02-doc/current.md`. The SessionStart hook has already printed
+   its `### Pick up here` subsection: if that is in context and complete, find
+   the second `### ` heading with Grep and read from there on. If it is missing
+   or cut short, read the whole file. `.claude/process.md` is already loaded
    through CLAUDE.md; read it only if it is not in context.
 2. Do **not** read `.claude/style_guide.md` or `process/02-doc/notes.md` now.
    Read the style guide before writing or reviewing code, and `notes.md` when

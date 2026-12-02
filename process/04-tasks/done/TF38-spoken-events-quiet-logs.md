@@ -2,9 +2,22 @@
 
 **Date Created:** 2026-11-24
 
-## TF38.0 — Telemetry convention in notes.md
+## Status
 
-**Status**: done
+| Step | Title | Status |
+|---|---|---|
+| TF38.0 | Telemetry convention in notes.md | done |
+| TF38.1 | Migrate dome_nav's telemetry writer | done |
+| TF38.2 | Single event emitter | done |
+| TF38.3 | slam_manager map events | done |
+| TF38.4 | Demote chatty INFO lines | done |
+| TF38.5 | Launch log level | done |
+| TF38.6 | Move `Announcement.msg` to `dome_voice_msgs` (cross-repo) | done |
+| TF38.7 | `event_announcer` node (dome_nav) | done |
+| TF38.8 | Test-writing pass | done |
+| TF38.9 | Live verify | done |
+
+## TF38.0 — Telemetry convention in notes.md
 
 **Description**: Write the `~/.dome/telemetry/` convention into
 `process/02-doc/notes.md`: the file name pattern and the required fields
@@ -15,8 +28,6 @@
 
 ## TF38.1 — Migrate dome_nav's telemetry writer
 
-**Status**: done
-
 **Description**: Change `explore_telemetry.py` so files are named
 `explore-<YYYY-MM-DD>[-<map>][-N].jsonl` and every row carries `source` and
 `stamp`. This replaces the F17 name.
@@ -25,8 +36,6 @@
 and required fields.
 
 ## TF38.2 — Single event emitter
-
-**Status**: done
 
 **Description**: Add `explore_events.py`: `emit(event, **fields)` writes the
 telemetry row, logs one plain-words INFO line and publishes JSON on
@@ -40,16 +49,12 @@ to all three; repeated `no_frontier` goes to telemetry only.
 
 ## TF38.3 — slam_manager map events
 
-**Status**: done
-
 **Description**: Emit `map_loaded`, `map_fresh`, `map_saved` and
 `map_save_failed` from `slam_manager_node.py` through the same emitter.
 
 **Test**: unit test that the save and load paths emit the right event.
 
 ## TF38.4 — Demote chatty INFO lines
-
-**Status**: done
 
 **Description**: Move the remaining INFO calls in our nodes that aren't events
 to DEBUG, including the exhaustion report and the "ready" and "configured"
@@ -60,8 +65,6 @@ emitter.
 
 ## TF38.5 — Launch log level
 
-**Status**: done
-
 **Description**: Add a `log_level` launch argument (default `warn`) to the
 `nav2` unit, passed to upstream `navigation_launch.py`'s `log_level`.
 slam_toolbox's upstream launch has no such argument, so it stays at INFO.
@@ -70,8 +73,6 @@ dome_nav nodes stay at INFO.
 **Test**: unit test that the unit builders pass the argument through.
 
 ## TF38.6 — Move `Announcement.msg` to `dome_voice_msgs` (cross-repo)
-
-**Status**: done
 
 **Description**: Create the `dome_voice_msgs` package (ament_cmake, rosidl)
 holding `Announcement.msg`, unchanged. Remove the message from dome_control.
@@ -95,8 +96,6 @@ The `ros2 topic info` check is part of TF38.9.
 
 ## TF38.7 — `event_announcer` node (dome_nav)
 
-**Status**: done
-
 **Description**: Add `dome_nav/event_announcer_node.py`. It subscribes to
 `/dome_nav/events`, maps each event to the phrase in F38's table and
 publishes `/announcement` at `PRIORITY_STATUS` with `source="dome_nav"`.
@@ -111,16 +110,12 @@ and the node's published `Announcement`.
 
 ## TF38.8 — Test-writing pass
 
-**Status**: done
-
 **Description**: Review that TF38.1–TF38.7 tests cover every event in the F38
 table, then run the whole suite.
 
 **Test**: `python3 -m pytest test/` passes.
 
 ## TF38.9 — Live verify
-
-**Status**: done
 
 **Description**: Run the F38 demo on the robot: hear the events, check the log
 is short and the new telemetry file name is used.

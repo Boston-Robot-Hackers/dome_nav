@@ -13,7 +13,9 @@ Run a full checkpoint in this order:
   session's, fold the previous one's still-open items into the grouped lists,
   move completed items to `process/02-doc/history.md` and durable facts to
   `process/02-doc/notes.md`; keep the file within its size budget
-- Review changed code against judgment rules in @.claude/style_guide.md (design, error handling, naming semantics)
+- If any `.py` file changed, read `.claude/style_guide.md` and review the changed
+  code against its judgment rules (design, error handling, naming semantics).
+  With no code changes, skip this and do not read the style guide
 - List the literate docs that are stale (a source module they cover has changed
   since the doc's `generated` date), leaving out any module CLAUDE.md says gets
   no literate doc. Do **not** regenerate them: that is `/literate`'s job, run

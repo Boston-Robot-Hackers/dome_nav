@@ -5,8 +5,17 @@
 Order matters: the deprecated-wire chores land **first** (they shrink the
 `fields()` surface), then T01–T05.
 
+## Status
+
+| Step | Title | Status |
+|---|---|---|
+| T01 | `fields()`-driven declare/read + merge dedup | done (2026-07-30) |
+| T02 | Declare `blacklist_radius` as a ROS param | done (2026-07-30) |
+| T03 | Settle shared vs frontier field ownership | done (2026-07-30) |
+| T04 | Launch-exposure reconciliation | done (2026-07-30) |
+| T05 | Full verification + literate + docs | done (2026-07-30) |
+
 ## T01 — `fields()`-driven declare/read + merge dedup
-**Status**: done (2026-07-30)
 **Description**: Replace the hand-listing in `declare_frontier_params`
 (`frontier_params.py:90-123`) with a `dataclasses.fields()` loop: declare each
 field name/default, then construct `FrontierParams(**{f.name:
@@ -77,7 +86,6 @@ temporary field requires zero edits outside the dataclass (prove it, then
 remove the temp field).
 
 ## T02 — Declare `blacklist_radius` as a ROS param
-**Status**: done (2026-07-30)
 **Description**: `explorer_manager_node.py` declares `blacklist_radius`
 (default 0.5, matching `ExploreParams`) and wires it into `ExploreParams` —
 currently undeclared, so it's silently pinned to 0.5 (critique-doc bug #2,
@@ -89,7 +97,6 @@ Regression: `merge_tuning` validation still fires on `radius <= goal_inset_m`
 when the override is out of bounds.
 
 ## T03 — Settle shared vs frontier field ownership
-**Status**: done (2026-07-30)
 **Decision**: ownership rule = *shared (`ExploreParams`) iff the node itself
 reads it for its own policy* (radius gating / blacklist reselection); a telemetry
 echo does not count. `preferred_goal_distance` (scorer-only) moved to
@@ -125,7 +132,6 @@ stability — telemetry key names must not change even if the owning dataclass
 does).
 
 ## T04 — Launch-exposure reconciliation
-**Status**: done (2026-07-30)
 **Result**: the `preferred_goal_distance` move is transparent to launch — all
 five files still set it by the same name, now declared by `FrontierAlgorithm` in
 the node namespace instead of the node's `ExploreParams`. No launch file sets a
@@ -147,7 +153,6 @@ equivalent dry inspection per file); manual diff of tunable_parameters.md
 matrix against the launch sources.
 
 ## T05 — Full verification + literate + docs
-**Status**: done (2026-07-30)
 **Result**: full suite green (281 passed; 4 live-stack `test_map_validation`
 need a robot). `colcon build` clean. Literate regenerated: `07-frontier_params.md`
 (two-field overlay + ownership rule), `08-frontier_algorithm.md` (stale

@@ -11,15 +11,18 @@ For each task step, say what its test will check, when a test is feasible; if
 not, note why. The tests are written once, in the dedicated test-writing task,
 after the behaviour has settled.
 
-## TFxx.0 — task 0 is described
+## Status
 
-**Status**: done | not done
+| Step | Title | Status |
+|---|---|---|
+| TFxx.0 | task 0 title | done (YYYY-MM-DD) \| not done |
+| TFxx.1 | task 1 title | not done |
+
+## TFxx.0 — task 0 is described
 
 **Description**: What the task is
 
 ## TFxx.1 — task 1 is described
-
-**Status**: done | not done
 
 **Description**: what this task is
 
