@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # explorer_manager_node.py — Nav2 exploration session manager, pluggable algorithm
 # Author: Pito Salas and Claude Code
-# Version: 7
+# Version: 8
 # Created: 2026-11-23
 # Updated: 2026-12-02
 # Open Source Under MIT license
@@ -9,7 +9,9 @@
 import functools
 import json
 import math
+import threading
 import time
+from datetime import datetime
 
 import rclpy
 import tf2_ros
@@ -53,6 +55,13 @@ from dome_nav.explore_telemetry import TelemetryWriter
 from dome_nav.frontier_algorithm import FrontierAlgorithm
 from dome_nav.hello_world_algorithm import HelloWorldAlgorithm
 from dome_nav.ros_params import declare_dataclass_params
+from dome_nav.snapshot_record import (
+    DEFAULT_SNAPSHOT_MODE,
+    SnapshotWriter,
+    encode_snapshot,
+    grid_from_msg,
+    validate_snapshot_mode,
+)
 
 XY = tuple[float, float]
 
@@ -170,6 +179,17 @@ class ExplorerManagerNode(Node):
         self.telemetry = TelemetryWriter(source="explore", map_name=self.map_name)
         self.events = EventEmitter(self.telemetry, self.get_logger(), self.events_pub)
         self.decisions = DecisionWriter(self.telemetry.path)
+        self.snapshots = SnapshotWriter(self.telemetry.path)
+        self.declare_parameter("costmap_snapshots", DEFAULT_SNAPSHOT_MODE)
+        self.snapshot_mode = validate_snapshot_mode(
+            self.get_parameter("costmap_snapshots").value
+        )
+        # Candidates the node dropped on the latest tick (F45).
+        self.last_rejected: list[dict] = []
+        # A tick slower than the 1Hz timer would otherwise overlap itself in
+        # the reentrant group and end a session several times (I29).
+        self.tick_lock = threading.Lock()
+        self.stop_lock = threading.Lock()
 
         self.params = declare_dataclass_params(self, ExploreParams)
         if algorithm is not None:
@@ -373,6 +393,14 @@ class ExplorerManagerNode(Node):
     def explore_tick(self):
         self.publish_status(self.state)
         self.publish_markers()
+        if not self.tick_lock.acquire(blocking=False):
+            return  # the previous tick is still running
+        try:
+            self.advance_session()
+        finally:
+            self.tick_lock.release()
+
+    def advance_session(self):
         if self.state != "EXPL":
             return
         if self.paused_on_failure:
@@ -515,6 +543,7 @@ class ExplorerManagerNode(Node):
         # costmap or lethal/inscribed). Checks run on the post-nudge candidate;
         # rejected is per-tick so a grown/cleared costmap re-evaluates fresh.
         rejected: set[XY] = set()
+        self.last_rejected = []
         goal_xy = None
         decision = None
         ctx = None
@@ -537,9 +566,11 @@ class ExplorerManagerNode(Node):
                     "outside the global costmap — skipping to next candidate."
                 )
                 rejected.add(candidate)
+                self.note_rejected(candidate, "outside_costmap")
                 continue
             if self.goal_is_lethal(candidate):
                 rejected.add(candidate)
+                self.note_rejected(candidate, "lethal")
                 continue
             goal_xy = candidate
             break
@@ -548,6 +579,8 @@ class ExplorerManagerNode(Node):
             self.send_nav_goal(goal_xy, robot_xy)
             if self.has_active_goal:
                 self.write_decision(ctx, goal_xy)
+                if self.snapshot_mode == "all":
+                    self.write_snapshot("goal_sent", goal_xy, robot_xy)
             return
         # No goal: EXPLORED_DONE ends the session; anything else debounces.
         if decision is not None and decision.outcome is GoalOutcome.EXPLORED_DONE:
@@ -556,6 +589,35 @@ class ExplorerManagerNode(Node):
             self.stop_exploring("DONE")
             return
         self.handle_no_target(robot_xy)
+
+    def note_rejected(self, xy: XY, why: str):
+        self.last_rejected.append(
+            {
+                "xy": rounded(xy),
+                "why": why,
+                "cost": costmap_cell_cost(self.latest_global_costmap, xy),
+            }
+        )
+
+    def write_snapshot(self, trigger: str, goal_xy: XY | None, robot_xy: XY | None):
+        """Record the map and global costmap; a failed write must not stop a run."""
+        if self.snapshot_mode == "off":
+            return
+        record = encode_snapshot(
+            stamp=datetime.now().isoformat(timespec="milliseconds"),
+            trigger=trigger,
+            goal_num=self.goal_count,
+            goal_xy=goal_xy,
+            robot_xy=robot_xy,
+            blacklist=self.blacklist,
+            rejected=self.last_rejected,
+            map_grid=grid_from_msg(self.latest_map),
+            costmap_grid=grid_from_msg(self.latest_global_costmap),
+        )
+        try:
+            self.snapshots.write(record)
+        except OSError as error:
+            self.get_logger().warning(f"Snapshot not written: {error}")
 
     def handle_no_target(self, robot_xy: XY):
         self.no_target_count += 1
@@ -573,9 +635,14 @@ class ExplorerManagerNode(Node):
             tick=self.no_target_count,
             patience=self.NO_TARGET_PATIENCE,
             blacklisted=len(self.blacklist),
+            rejected=self.last_rejected,
             **self.call_hook("telemetry_extra", default={}),
         )
+        # The streak's first tick, and the tick its patience runs out on.
+        if self.no_target_count == 1:
+            self.write_snapshot("no_target_first", None, robot_xy)
         if self.no_target_count >= self.NO_TARGET_PATIENCE:
+            self.write_snapshot("no_target_last", None, robot_xy)
             # Blocked, not done (done comes via EXPLORED_DONE). Clear the blacklist
             # once in case the growing map reopened stale entries; then give up.
             if not self.blacklist_cleared_once:
@@ -649,6 +716,8 @@ class ExplorerManagerNode(Node):
             robot_xy=rounded(robot_xy),
             blacklisted=len(self.blacklist),
         )
+        if not is_reached:
+            self.write_snapshot(f"goal_result:{status}", xy, robot_xy)
 
     def send_nav_goal(self, xy: XY, robot_xy: XY):
         if not self.nav_client.server_is_ready():
@@ -694,6 +763,7 @@ class ExplorerManagerNode(Node):
             timeout_s=round(self.goal_timeout_s, 1),
             robot_xy=rounded(robot_xy),
             blacklisted=len(self.blacklist),
+            rejected=self.last_rejected,
             **self.call_hook("telemetry_extra", default={}),
         )
         future = self.nav_client.send_goal_async(goal)
@@ -710,7 +780,9 @@ class ExplorerManagerNode(Node):
             # goal_start_time showed the dead goal in status and markers until
             # the next tick overwrote it.
             self.clear_active_goal()
-            self.dump_failure_diagnostics(xy, self.robot_xy_in_map(), "rejected", 0.0)
+            robot_xy = self.robot_xy_in_map()
+            self.dump_failure_diagnostics(xy, robot_xy, "rejected", 0.0)
+            self.write_snapshot("goal_result:rejected", xy, robot_xy)
             return
         self.goal_handle = handle
         result_future = handle.get_result_async()
@@ -776,11 +848,16 @@ class ExplorerManagerNode(Node):
         return is_start_occupied
 
     def stop_exploring(self, new_state: str):
+        # A session ends once: the tick and the action's cancel path run on
+        # different threads and may both get here (I29).
+        with self.stop_lock:
+            if self.state != "EXPL":
+                return
+            self.state = new_state
         if self.goal_handle is not None:
             self.goal_handle.cancel_goal_async()
             self.goal_handle = None
         self.has_active_goal = False
-        self.state = new_state
         self.stop_tf()
         self.stop_grids()
         self.publish_status(new_state)
@@ -943,6 +1020,7 @@ def main():
             node.write_session_end("shutdown")
         node.telemetry.close()
         node.decisions.close()
+        node.snapshots.close()
         node.destroy_node()
         rclpy.try_shutdown()
 

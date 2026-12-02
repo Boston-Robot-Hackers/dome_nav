@@ -12,7 +12,7 @@
 | TF44.3 | Explorer saves at session end | done (2026-12-02) |
 | TF44.4 | Tests | done (2026-12-02) |
 | TF44.5 | Spec and notes | done (2026-12-02) |
-| TF44.6 | Live check on the robot | not done; carried in `current.md` |
+| TF44.6 | Live check on the robot | done (2026-12-02); shutdown save failed, see I30 |
 
 ## TF44.0 — Reproduce I18
 
@@ -88,3 +88,12 @@ decision 5; `notes.md` *Map persistence details*.
 ride on the next robot run.
 
 **Test**: manual; record the result here.
+
+### Result 2026-12-02 (robot, `f45run1`)
+
+- **Session-end save: works.** `map_saved` 0.1 s after `session_end`; the
+  map files took that time.
+- **Manual save:** not tried.
+- **Shutdown save: did not land.** The launcher stops `slam_toolbox` three
+  seconds before `slam_manager`. Filed as I30.
+- No *"Unable to start transition 7"* error from `slam_manager`.

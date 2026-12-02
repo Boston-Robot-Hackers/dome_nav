@@ -1,19 +1,26 @@
 # Design: fixing the pass 1 frontier scorer, in measured stages
 
 Date: 2026-11-27, trimmed 2026-11-28, revised 2026-11-30 against the 11-24
-robot run (section 3, *What the 11-24 run showed*), and 2026-12-01 against
-the two 11-30 runs (*What the 11-30 runs showed*)
+robot run (section 3, *What the 11-24 run showed*), 2026-12-01 against
+the two 11-30 runs (*What the 11-30 runs showed*), and **2026-12-02 against
+the 12-01 and 12-02 runs, which changed the stage order** (section 3, *What
+the 12-01 and 12-02 runs showed*; section 9, decision 7)
 
-Status: **stage order and decisions agreed 2026-11-30** (section 9).
-**Stage A and C3 are built (F41)**; its two live steps wait for a full-length
-run. **B1 is built (F30, 2026-12-01)**, with its flag off; its live step
-(TF30.11) is open. This is the pass 1 part of `design-survey.md`: lidar frontier exploration that gets walls
-and openings.
+Status: decisions 1–6 agreed 2026-11-30 (section 9). **The order was revised
+and confirmed on 2026-12-02 (decision 7).**
 
-**On hold:** stages B3, C1, C2, C4 and D, until pass 1 is shown to need them.
-Stage A can start at any time, and **the timeout fix (C3) goes with it**: the
-11-24 run shows the fixed timeout is the main cause of failed goals. B1 and B2
-follow if A's replay supports them.
+- **Built:** stage A and C3 (F41); B1 (F30, flag off); **A4 (F45,
+  2026-12-02), with its first robot run** (`f45run1`,
+  `TF45-results.md`).
+- **Next:** stage R, finish a run. The first run confirms R1's cause and
+  shows a second one: the controller commanding zero near an obstacle.
+- **Waiting for stage R's gate:** every live step that needs a complete run
+  (TF41.8, TF41.9, TF30.11) and B2.
+- **On hold:** B3, C2, C4 and D, until pass 1 is shown to need them. C1's
+  node half may be pulled into stage R (see there).
+
+This is the pass 1 part of `design-survey.md`: lidar frontier exploration
+that gets walls and openings.
 
 "The review", "the room design" and "the camera design" below are notes
 deleted on 2026-11-28. Their conclusions are in `design-survey.md` §9, their
@@ -30,11 +37,16 @@ assumed. Reading the scorer with the robot's real parameters gives a simpler
 and likelier cause of P1 (back-and-forth) than missing room structure. It is
 explained in section 3.
 
-The plan has five stages. Each one is small, has a test, and must show a gain
+The plan has six stages. Each one is small, has a test, and must show a gain
 before the next starts:
 
 - **A. Measure.** A per-goal report from telemetry, and a record of each
-  decision so a new scorer can be replayed on old maps.
+  decision so a new scorer can be replayed on old maps. **A4, added
+  2026-12-02:** record why a run ends.
+- **R. Finish a run** (added 2026-12-02, placed before B2). No robot run has
+  yet ended because the area was explored; each was cut short by a stall, a
+  wedge or a blocked ending. A better pick does not help a run that cannot
+  finish, and stage B's gate cannot be measured on runs that stop early.
 - **B. Memoryless scorer.** Path distance, a cost in metres with no min-max
   normalisation, and a filter that ignores small enclosed unknown pockets.
 - **C. Interface.** A ranked candidate list, goal-result hooks, a timeout
@@ -172,6 +184,49 @@ Two short robot runs with F41 built, `f41demo1` (7 goals) and `f41demo3`
   loop-in-place case of section 7. **B2 must apply the minimum to the nudged
   goal.**
 
+### What the 12-01 and 12-02 runs showed
+
+Two longer robot runs, `f41full2` (15 goals, 408 s) and `f41full3-3`
+(11 goals, 360 s). Detail: `process/04-tasks/results/TF41-results.md`, third
+and fourth results.
+
+**On the scorer, section 3 holds:**
+
+- **Four jumps of four are clearance-caused in replay** (three in
+  `f41full2`, one in `f41demo3`). Without the clearance bonus each pick is
+  0.9–2.5 m away, not 4–7 m. The one jump in `f41full3-3` was not checked.
+- **Two of `f41full2`'s three jumps then failed,** so a jump costs more than
+  the drive.
+- **Without clearance the pick sits at 2.0 m on 11 of 15 goals:** that is
+  `preferred_goal_distance`, not the nearest frontier. B2 retires it.
+- **`metre_cost` picks inside the 0.5 m goal tolerance on 6 of 15 goals.**
+  The minimum distance must be tested on the inset goal (already in B2).
+
+**On what ends runs, nothing in stage B applies:**
+
+| Run | How it ended | Cause |
+|---|---|---|
+| `f41demo3` | *"Start occupied"* wedge | start-in-inflation (I17, F29) |
+| `f41full2` | *"Start occupied"* at a low barrier | an obstacle below the lidar (F37) |
+| `f41full3-3` | `NO_TARGETS_BLOCKED` with usable frontiers left | suspected: candidates rejected by the costmap (I20) |
+
+- **Stalls with nothing in the way** (I21): in `f41full3-3` the robot did
+  not move for two whole goals. Goal 11 started 0.20 m from a mapped wall,
+  against a 0.17 m `robot_radius`.
+- **The goal tolerance parks the robot badly.** Goal 10 had 0.47 m of
+  clearance, but with `xy_goal_tolerance` 0.5 m it counted as reached 0.24 m
+  short, at that 0.20 m spot. The clearance floor is tested on the goal
+  cell, not on where the robot may stop.
+- **A blocked ending does not say why.** The node drops a candidate that is
+  lethal in the global costmap or outside it, and blocks 0.5 m around it for
+  that tick; none of that is recorded.
+- **4 of 11 goals ended stuck** in `f41full3-3`; 5 of 15 aborted in
+  `f41full2`.
+
+**Conclusion:** the scorer hypothesis is supported and B2 is the right
+scorer change. But the runs are ended by navigation and by the node's goal
+handling, as section 8's second risk warned. **Finishing a run comes first.**
+
 ## 4. The plan
 
 ### Stage A — Measure (no behaviour change)
@@ -211,7 +266,56 @@ component. The files go next to the telemetry file.
 how much nearer it is by path. **If replay shows no jumps caused by
 clearance, stage B2 is reworked before it is built.**
 
+**A4. Record why a run ends (added 2026-12-02; no behaviour change).**
+
+- On `goal_sent` and `no_frontier` rows, the candidates the node rejected:
+  position, reason (`lethal` or `outside_costmap`) and cost.
+- A snapshot of the map and the global costmap on a goal that was not
+  reached, and on the first and last tick of a no-target streak.
+- One recorded run with velocity commands and the local costmap (the
+  exploration-failure bag in `notes.md`), for the stalls.
+- These are stages 2 and 4 of the telemetry design
+  (`dome_telemetry/process/02-doc/design-telemetry.md`), which also fixes
+  the repeated `session_end` (I29).
+- Tests: a rejected candidate appears in the row with its reason; a snapshot
+  is written on a failed goal and not on a reached one.
+
+### Stage R — Finish a run (added 2026-12-02)
+
+**Each item is tied to one observed ending and is built only when A4's
+record confirms the cause.** Until then these are candidates, not designs.
+
+**R1. Do not leave the robot inside the inflation ring.** Two ways, to be
+chosen from A4's evidence:
+
+- *Prevent it:* require clearance over the whole area where Nav2 may stop,
+  not only at the goal cell. With the tolerance at 0.5 m that rules out most
+  goals near walls, so it probably means a smaller `xy_goal_tolerance` as
+  well. Section 7 explains why that also affects the minimum goal distance.
+- *Cure it:* an escape that backs out of an occupied start (F29, deferred).
+- Suspected cause of I21's goal 11 and of the `f41demo3` ending; I17 is the
+  phantom-obstacle form of the same wedge.
+
+**R2. A blocked ending only when nothing is reachable.**
+
+- If A4 shows candidates being rejected by the costmap while usable cells
+  remain, the node should try further cells before giving up, and a rejected
+  candidate should not block 0.5 m around itself.
+- This is the node half of C1 (ranked candidates), pulled forward.
+- I20 tracks it. The report must then say which frontiers were left and why.
+
+**R3. Obstacles below the lidar** are F37, outside this note. Until F37
+exists, runs are made with the floor cleared.
+
+**Stage R gate.** Two robot runs in a row, in the same rooms, end without
+operator help. Each ends `EXPLORED_DONE`, or blocked with every remaining
+frontier explained in the record.
+
 ### Stage B — A memoryless scorer
+
+**B2 and the live steps of B1 start after stage R's gate.** B2 is behind a
+flag and can be checked in replay at any time; it is not switched on on the
+robot until runs finish.
 
 Each item is opt-in behind a `FrontierParams` flag until it is shown on the
 robot, as F15 and F30 already planned.
@@ -365,6 +469,8 @@ replay after B still shows straggler returns. The review's objection to the
 
 Every comparison uses the same metrics, from A1's report:
 
+- **whether the run finished without operator help, and how it ended**
+  (added 2026-12-02; the other metrics mean little on a run cut short);
 - **time to 95% of final known area** (main metric), total time, distance;
 - goals reached and failed, jumps, revisits;
 - parked frontiers at the end, and whether any room was missed (checked by
@@ -381,21 +487,27 @@ pass, or allowing numpy in the pure modules (section 9, decision 3).
 
 ## 6. Order of work and suggested features
 
-Numbering follows the repo rule. F41 is built and F30 is revived; F42 went to
-Nav2 composition and F43 to the `domelog` plug-in and F44 to the map save (both 2026-12-02), so
-the next new feature is F45.
+Revised 2026-12-02. **Features that are not filed have no number here:** a
+number is taken when the feature is filed, as the repo rule says. Earlier
+versions of this table reserved numbers, and each one was taken by other
+work first.
 
-| Stage | Work | Feature |
-|---|---|---|
-| A1–A3, C3 | Goal report, decision record, replay, timeout ceiling | F41 (built) |
-| B1 | Path distance, path nudge | F30 (built 2026-12-01, flag off) |
-| B2, B3 | Metre cost, pocket filter | new F45 |
-| C1, C2, C4 | Ranked list, hooks, heading | new F46 |
-| D1–D3 | Parking, final sweep, continuity, viewpoints | new F47 (absorbs F28's reason tags) |
+| Order | Stage | Work | Feature |
+|---|---|---|---|
+| done | A1–A3, C3 | Goal report, decision record, replay, timeout ceiling | F41 (built; live steps wait for stage R) |
+| done | B1 | Path distance, path nudge | F30 (built, flag off; live step waits for stage R) |
+| 1 | A4 | Rejected candidates, costmap snapshots, one bag run | F45 (done 2026-12-02) |
+| 2 | R1, R2 | Inflation ring; blocked ending | not filed; F29 may be revived for R1 |
+| 3 | B2 | Metre cost, minimum distance on the inset goal | not filed |
+| on hold | B3 | Pocket filter | not filed |
+| on hold | C1 (rest), C2, C4 | Ranked list, hooks, heading | not filed |
+| on hold | D1–D3 | Parking, final sweep, continuity, viewpoints | not filed (absorbs F28's reason tags) |
 
-F37 (low obstacles) runs in parallel and is unchanged. I19 (wifi) and I18
-(map save) don't block any of this; A1 needs only the telemetry files from
-the robot.
+- **F37** (low obstacles) runs in parallel and is unchanged; it is R3.
+- **D1 is the first of the held stages to look at again.** I24 (goals
+  returning to the same hard frontier) is what parking is for, but it has
+  no numbers behind it yet. A4's record will show how often it happens.
+- **I19** (wifi) does not block any of this.
 
 ## 7. Two choices explained
 
@@ -427,6 +539,12 @@ the robot.
   supports this (section 3): slow driving and the fixed timeout, on a loaded
   Pi. C3 and the A1 report separate these. No scorer fixes a goal Nav2 cannot
   reach, and **lowering the Pi's load may gain more than any scorer change**.
+  **This risk has since been borne out** (2026-12-02): four robot runs with
+  F41 built, none finished, none ended by goal choice. Stage R is the answer.
+- **Stage R's causes are suspected, not confirmed.** A4 comes first so that
+  R1 and R2 are built against a record, not a guess.
+- **A smaller goal tolerance may slow every goal:** the robot has to settle
+  closer, on a loaded Pi. Measure it before keeping it.
 - **P3 is outside this plan.** Only F37 helps with low obstacles.
 - **Replay flatters.** It shows the pick, not what happens after it. Gate
   decisions on Gazebo and robot runs, not replay alone.
@@ -435,12 +553,11 @@ the robot.
   next to the robot's known space, so the nearer frontier gets picked first;
   watch for "blocked" endings with unreached clusters.
 
-## 9. Decisions (made 2026-11-30)
+## 9. Decisions (1–6 made 2026-11-30, 7 on 2026-12-02)
 
 1. **Stage order accepted.** A comes before any scorer change, and the
    timeout ceiling (C3) is built alongside A.
-2. **F30 is revived for B1 only.** It is not folded into the B2/B3 feature
-   (F45).
+2. **F30 is revived for B1 only.** It is not folded into the B2/B3 feature.
 3. **No numpy in the pure modules yet.** If pure Python misses the Pi budget,
    try a coarse grid first.
 4. **"Done with gaps" goes in telemetry and the result text first.** An
@@ -449,3 +566,7 @@ the robot.
 5. **No arrival images saved for now.**
 6. **The timeout is the ceiling in C3,** `30 + L / 0.1` seconds, not a larger
    constant.
+7. **Order revised 2026-12-02, confirmed by the owner the same day.** A4, then
+   stage R, then B2. Decision 1's rule is kept: measure before changing.
+   What changed is what is measured next: why runs end, not how goals are
+   picked. B3, C2, C4 and D stay on hold.

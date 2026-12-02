@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # explore_telemetry.py — JSONL telemetry writer for dome_nav sessions
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-24
-# Updated: 2026-11-24
+# Updated: 2026-12-02
 # Open Source Under MIT license
 """JSON-lines telemetry under ``~/.dome/telemetry/`` (DOME convention, F38).
 
@@ -29,15 +29,21 @@ class TelemetryWriter:
         self.source = source
         filename = build_telemetry_filename(source, map_name)
         self.path = os.path.join(telemetry_dir(), filename)
-        self.file = open(self.path, "w")
+        # Opened on the first row: a launch stopped before any event leaves
+        # no empty file behind (F45).
+        self.file = None
 
     def write_row(self, row: dict):
         """Append one row built by build_row (see explore_events.EventEmitter)."""
+        if self.file is None:
+            # Held open for the session; closed in close().
+            self.file = open(self.path, "w")  # noqa: SIM115
         self.file.write(json.dumps(row) + "\n")
         self.file.flush()
 
     def close(self):
-        self.file.close()
+        if self.file is not None:
+            self.file.close()
 
 
 def build_row(source: str, event: str, fields: dict, now: datetime | None = None):

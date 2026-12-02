@@ -24,3 +24,15 @@ ticks reach the end-of-session path again. An action client such as
 `dome_mission` may see more than one result. Fix planned as stage 2 of the
 telemetry design (`dome_telemetry/process/02-doc/design-telemetry.md`), with
 a test.
+
+## Closed 2026-12-02 — fixed by F45 (TF45.1)
+
+- **Cause, confirmed:** a tick slower than the 1 Hz timer overlaps itself,
+  because the timer is in a reentrant callback group under a multi-threaded
+  executor. A probe showed up to three running at once. Each one reached the
+  end-of-session path.
+- **The theory above was wrong:** the timer does not need stopping; a tick
+  that starts after the end already does nothing.
+- **Fix:** overlapping ticks are skipped, and a session can end only once.
+  Detail: `process/04-tasks/results/TF45-results.md`.
+- **Not yet seen on the robot** (TF45.8).

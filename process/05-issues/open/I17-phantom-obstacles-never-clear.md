@@ -44,3 +44,10 @@ The run ended in a *"Start occupied"* wedge (planner error 205) at robot pose
 (-3.31, 1.54). Detail: `process/04-tasks/results/TF41-results.md`, *Second partial
 result*.
 
+## Related evidence 2026-12-02 (run `f45run1`)
+
+The run ended *"Start occupied"* with the robot's own cell at cost 99 in the
+global costmap, 0.10 m from a small obstacle that **is** in the SLAM map.
+The local costmap showed the robot's cell free. This is the wedge without a
+phantom: a real mapped object. Detail:
+`process/04-tasks/results/TF45-results.md`, TF45.8.

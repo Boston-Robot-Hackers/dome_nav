@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # test_explorer_manager_node.py — unit tests for ExplorerManagerNode
 # Author: Pito Salas and Claude Code
-# Version: 8
+# Version: 9
 # Created: 2026-11-23
 # Updated: 2026-12-02
 # Open Source Under MIT license
@@ -64,6 +64,7 @@ def node(ros):
         ),
     ):
         n = ExplorerManagerNode(algorithm=MockAlgorithm())
+    n.snapshots = MagicMock()
     yield n
     n.destroy_node()
 
@@ -83,6 +84,7 @@ def frontier_node(ros):
         ),
     ):
         n = ExplorerManagerNode(algorithm=FrontierAlgorithm())
+    n.snapshots = MagicMock()
     yield n
     n.destroy_node()
 
@@ -377,6 +379,7 @@ def test_goal_sent_and_result_are_published(node):
 def test_session_end_carries_outcome(node):
     node.events_pub.publisher.publish = MagicMock()
     node.session_outcome = ExploreArea.Result.NO_TARGETS_BLOCKED
+    node.state = "EXPL"
     node.stop_exploring("DONE")
     row = json.loads(node.events_pub.publisher.publish.call_args.args[0].data)
     assert row["event"] == "session_end"
@@ -1278,6 +1281,7 @@ def test_blacklist_clear_is_an_important_event(node):
 def test_stop_exploring_requests_a_map_save(node):
     node.save_map_client.service_is_ready = MagicMock(return_value=True)
     node.save_map_client.call_async = MagicMock()
+    node.state = "EXPL"
     node.stop_exploring("DONE")
     node.save_map_client.call_async.assert_called_once()
 
@@ -1287,6 +1291,200 @@ def test_stop_exploring_warns_when_save_service_is_absent(node):
     node.save_map_client.call_async = MagicMock()
     warning = MagicMock()
     node.get_logger = MagicMock(return_value=MagicMock(warning=warning))
+    node.state = "EXPL"
     node.stop_exploring("DONE")
     node.save_map_client.call_async.assert_not_called()
     assert "map not saved" in warning.call_args.args[0]
+
+
+# --- F45: a session ends once (I29) ---
+
+
+def test_session_ends_once_when_stopped_twice(node):
+    node.save_map_client.service_is_ready = MagicMock(return_value=True)
+    node.save_map_client.call_async = MagicMock()
+    node.telemetry.write_row = MagicMock()
+    node.state = "EXPL"
+    node.stop_exploring("DONE")
+    node.stop_exploring("DONE")
+    events = [c.args[0]["event"] for c in node.telemetry.write_row.call_args_list]
+    assert events.count("session_end") == 1
+    node.save_map_client.call_async.assert_called_once()
+
+
+def test_tick_does_not_overlap_itself(node):
+    # Regression (I29): a tick slower than the 1Hz timer ran again on another
+    # thread, and each overlapping tick ended the session.
+    entered = threading.Event()
+    release = threading.Event()
+    calls = []
+
+    def slow_advance():
+        calls.append(1)
+        entered.set()
+        release.wait(timeout=5.0)
+
+    node.advance_session = slow_advance
+    first = threading.Thread(target=node.explore_tick)
+    first.start()
+    assert entered.wait(timeout=5.0)
+    node.explore_tick()  # the timer fires again while the first tick runs
+    release.set()
+    first.join(timeout=5.0)
+    assert len(calls) == 1
+    node.explore_tick()  # and ticks run again once it has finished
+    assert len(calls) == 2
+
+
+def test_tick_after_session_end_does_nothing(node):
+    node.state = "DONE"
+    node.find_and_send_goal = MagicMock()
+    node.telemetry.write_row = MagicMock()
+    node.explore_tick()
+    node.find_and_send_goal.assert_not_called()
+    node.telemetry.write_row.assert_not_called()
+
+
+# --- F45: rejected candidates on telemetry rows ---
+
+
+def ready_to_pick(node, decisions):
+    node.state = "EXPL"
+    node.latest_map = make_map()
+    node.robot_xy_in_map = MagicMock(return_value=(0.0, 0.0))
+    node.nav_client.server_is_ready = MagicMock(return_value=True)
+    node.nav_client.send_goal_async = MagicMock()
+    node.decisions = MagicMock()
+    node.telemetry.write_row = MagicMock()
+    node.algorithm = SequenceAlgorithm(decisions)
+
+
+def rows_of(node, event):
+    return [
+        c.args[0]
+        for c in node.telemetry.write_row.call_args_list
+        if c.args[0]["event"] == event
+    ]
+
+
+def test_goal_sent_lists_rejected_candidates_with_reason_and_cost(node):
+    costmap = costmap_2m()
+    set_cell(costmap, (1.0, 1.0), 100)
+    node.latest_global_costmap = costmap
+    ready_to_pick(
+        node,
+        [
+            GoalDecision.new_goal((1.0, 1.0)),  # lethal
+            GoalDecision.new_goal((5.0, 5.0)),  # outside the 2 m costmap
+            GoalDecision.new_goal((0.5, 0.5)),
+        ],
+    )
+    node.find_and_send_goal()
+    row = rows_of(node, "goal_sent")[0]
+    assert row["goal_xy"] == [0.5, 0.5]
+    assert row["rejected"] == [
+        {"xy": [1.0, 1.0], "why": "lethal", "cost": 100},
+        {"xy": [5.0, 5.0], "why": "outside_costmap", "cost": None},
+    ]
+
+
+def test_rejected_is_empty_not_absent_when_nothing_was_dropped(node):
+    ready_to_pick(node, [GoalDecision.new_goal((0.5, 0.5))])
+    node.find_and_send_goal()
+    assert rows_of(node, "goal_sent")[0]["rejected"] == []
+
+
+def test_no_frontier_row_lists_rejected_candidates(node):
+    costmap = costmap_2m()
+    set_cell(costmap, (1.0, 1.0), 99)
+    node.latest_global_costmap = costmap
+    ready_to_pick(node, [GoalDecision.new_goal((1.0, 1.0))])
+    node.find_and_send_goal()
+    row = rows_of(node, "no_frontier")[0]
+    assert row["rejected"] == [{"xy": [1.0, 1.0], "why": "lethal", "cost": 99}]
+
+
+def test_rejected_list_is_per_tick(node):
+    costmap = costmap_2m()
+    set_cell(costmap, (1.0, 1.0), 99)
+    node.latest_global_costmap = costmap
+    ready_to_pick(node, [GoalDecision.new_goal((1.0, 1.0))])
+    node.find_and_send_goal()
+    node.find_and_send_goal()  # the algorithm now offers nothing
+    assert rows_of(node, "no_frontier")[1]["rejected"] == []
+
+
+# --- F45: snapshots of the map and global costmap ---
+
+
+def snapshot_triggers(node):
+    return [c.args[0]["trigger"] for c in node.snapshots.write.call_args_list]
+
+
+@pytest.mark.parametrize("status", ["stuck", "timeout", "ABORTED"])
+def test_snapshot_written_for_a_goal_not_reached(node, status):
+    node.write_goal_result((1.0, 0.0), (0.2, 0.0), status, 20.0, "blacklisting")
+    assert snapshot_triggers(node) == [f"goal_result:{status}"]
+    record = node.snapshots.write.call_args.args[0]
+    assert record["goal_xy"] == [1.0, 0.0]
+    assert record["robot_xy"] == [0.2, 0.0]
+
+
+def test_no_snapshot_for_a_reached_goal(node):
+    node.write_goal_result((1.0, 0.0), (1.0, 0.0), "reached", 3.0)
+    node.snapshots.write.assert_not_called()
+
+
+def test_snapshot_on_first_and_last_tick_of_a_no_target_streak(node):
+    node.state = "EXPL"
+    node.no_target_count = 0
+    node.blacklist_cleared_once = True
+    node.dump_exhaustion = MagicMock()
+    for _ in range(node.NO_TARGET_PATIENCE):
+        node.handle_no_target((0.0, 0.0))
+    assert snapshot_triggers(node) == ["no_target_first", "no_target_last"]
+
+
+def test_snapshot_mode_all_adds_one_per_goal_sent(node):
+    node.snapshot_mode = "all"
+    ready_to_pick(node, [GoalDecision.new_goal((0.5, 0.5))])
+    node.find_and_send_goal()
+    assert snapshot_triggers(node) == ["goal_sent"]
+
+
+def test_failures_mode_writes_no_snapshot_for_a_goal_sent(node):
+    ready_to_pick(node, [GoalDecision.new_goal((0.5, 0.5))])
+    node.find_and_send_goal()
+    node.snapshots.write.assert_not_called()
+
+
+def test_snapshot_mode_off_writes_nothing(node):
+    node.snapshot_mode = "off"
+    node.write_goal_result((1.0, 0.0), (0.2, 0.0), "stuck", 20.0, "blacklisting")
+    node.snapshots.write.assert_not_called()
+
+
+def test_snapshot_holds_map_and_costmap(node):
+    node.latest_map = costmap_2m()
+    node.latest_global_costmap = costmap_2m()
+    node.write_goal_result((1.0, 0.0), (0.2, 0.0), "stuck", 20.0, "blacklisting")
+    record = node.snapshots.write.call_args.args[0]
+    assert record["map_info"]["width"] == 40
+    assert record["costmap_zlib_b64"]
+
+
+def test_snapshot_records_a_missing_costmap_as_null(node):
+    node.latest_map = costmap_2m()
+    node.latest_global_costmap = None
+    node.write_goal_result((1.0, 0.0), (0.2, 0.0), "stuck", 20.0, "blacklisting")
+    record = node.snapshots.write.call_args.args[0]
+    assert record["costmap_info"] is None
+    assert record["costmap_zlib_b64"] is None
+
+
+def test_failed_snapshot_write_does_not_stop_the_run(node):
+    node.snapshots.write.side_effect = OSError("disk full")
+    warning = MagicMock()
+    node.get_logger = MagicMock(return_value=MagicMock(warning=warning))
+    node.write_snapshot("goal_result:stuck", (1.0, 0.0), (0.2, 0.0))
+    assert "Snapshot not written" in warning.call_args.args[0]

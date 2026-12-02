@@ -68,13 +68,15 @@ node, shared by all algorithms. **Ownership rule (F34 T03): a field is shared
 iff the node itself reads it** — radius gating (`max_explore_radius`) or
 blacklist reselection (`blacklist_radius`). Tuning only an algorithm's scorer
 reads (e.g. `preferred_goal_distance`) lives in that algorithm (§2), not here.
-`explore_algorithm` and `map_name` are hand-declared on the node.
+`explore_algorithm`, `map_name` and `costmap_snapshots` are hand-declared on
+the node.
 
 | Parameter | Default | Type | What it tunes |
 |---|---|---|---|
 | `explore_algorithm` | `"frontier"` | str | Algorithm selection from `ALGORITHM_REGISTRY` (`frontier` / `hello`, explorer_manager_node.py:47-51). Unknown name → warning + fallback. |
 | `max_explore_radius` | `0.0` (unlimited) | float | Radius from session start pose beyond which frontier clusters are filtered out (frontier_explorer.py:303-308). |
 | `blacklist_radius` | `0.5` | float | Exclusion radius around failed goals; node reselection suppresses this neighborhood. Kept `> goal_inset_m` by `merge_tuning` (frontier_params.py). |
+| `costmap_snapshots` | `"failures"` | str | When the map and global costmap are saved to `<telemetry stem>.snapshots.jsonl` (F45): `failures`, `all` (also every goal sent) or `off`. Any other value stops the node at startup. About 12 kB and 2.4 ms each on the Pi. |
 | `map_name` | `"unknown"` | str | Telemetry filename tag only (`~/.dome/telemetry/e<map><date>.json`); no effect on mapping. |
 
 ---

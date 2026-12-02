@@ -118,6 +118,13 @@ tail -f ~/.dome/telemetry/explore-*.jsonl   # see Telemetry convention (F38)
 ros2 topic echo /dome_nav/events           # same rows, live
 ```
 
+**Why a run ended (F45):** the `rejected` list on `goal_sent` and
+`no_frontier` rows shows candidates the node dropped for the costmap; the
+snapshots file beside the telemetry file holds the map and global costmap at
+each failed goal. `costmap_snapshots` (`failures`, `all`, `off`) sets how
+often; it is read once at startup, so set it as a launch parameter, not
+with `ros2 param set`.
+
 Empty `map_name` means the running session's map. Result `outcome`:
 `EXPLORED_DONE`, `STOPPED`, `NO_TARGETS_BLOCKED`. `/explore/markers`:
 frontiers yellow, blacklist red, goal cyan.

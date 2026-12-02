@@ -275,12 +275,23 @@ dome_nav does **not** subscribe to `/intent` and has no `nav_status` topic
   usable.
 - **Precondition:** start in free space, ≥ 0.2 m from obstacles (start-wedge,
   F29 deferred).
-- **Telemetry:** one JSON file per session in `~/.dome/telemetry/` (F17).
+- **Telemetry:** one JSON file per session in `~/.dome/telemetry/` (F17),
+  created at its first row. `goal_sent` and `no_frontier` rows carry
+  `rejected`: the candidates the node dropped on that tick, each with
+  position, reason (`lethal` or `outside_costmap`) and costmap cost (F45).
+  **A session writes one `session_end`.**
 - **Decision record:** beside it, `<telemetry stem>.decisions.jsonl` holds one
   line per goal sent: the map, robot pose, blacklist, tuning and the top
   candidates with their score components (F41). `tools/explore_report.py`
   prints a per-goal report from telemetry; `tools/explore_replay.py` re-runs
   alternative scorers on the recorded decisions.
+- **Snapshots:** beside it, `<telemetry stem>.snapshots.jsonl` holds the map
+  and the global costmap at moments worth explaining (F45). The
+  `costmap_snapshots` parameter sets when:
+  - `failures` (default): a goal that was not reached, and the first tick of
+    a no-frontier streak and the tick its patience runs out on;
+  - `all`: also every goal sent;
+  - `off`: never.
 - **Idle cost:** TF listener and grid subscriptions exist only during a
   session.
 
@@ -300,8 +311,9 @@ dome_nav does **not** subscribe to `/intent` and has no `nav_status` topic
   - once when the first `/map` arrives;
   - **when an exploration session ends, whatever the outcome:** the explorer
     calls `/dome_nav/save_map`;
-  - on shutdown (SIGINT or SIGTERM). This last save is best-effort: it
-    needs `slam_toolbox` to still be answering.
+  - on shutdown (SIGINT or SIGTERM), if `slam_toolbox` is still answering.
+    **When the dome2 launch stops the whole stack it is not** (I30), so do
+    not rely on this save.
 - **`/dome_nav/save_map`** (`std_srvs/Trigger`, served by
   `slam_manager_node`) saves now. The reply says only whether a save was
   started; `map_saved` or `map_save_failed` on `/dome_nav/events` reports

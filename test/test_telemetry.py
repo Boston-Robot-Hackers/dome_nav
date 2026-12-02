@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_telemetry.py — unit tests for explore_telemetry names, rows and writer
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-24
-# Updated: 2026-11-24
+# Updated: 2026-12-02
 # Open Source Under MIT license
 
 import json
@@ -82,3 +82,20 @@ def test_writer_appends_json_lines(tmp_path):
     lines = [json.loads(line) for line in open(writer.path)]
     assert [line["event"] for line in lines] == ["session_start", "session_end"]
     assert lines[0] == first
+
+
+def test_writer_creates_no_file_until_the_first_row(tmp_path):
+    # F45: a launch stopped before any event must leave no empty file.
+    with patch("dome_nav.explore_telemetry.telemetry_dir", return_value=str(tmp_path)):
+        writer = TelemetryWriter(source="explore", map_name="m1")
+    assert not os.path.exists(writer.path)
+    writer.write_row(build_row("explore", "session_start", {}))
+    assert os.path.exists(writer.path)
+    writer.close()
+
+
+def test_closing_an_unused_writer_creates_nothing(tmp_path):
+    with patch("dome_nav.explore_telemetry.telemetry_dir", return_value=str(tmp_path)):
+        writer = TelemetryWriter(source="explore", map_name="m1")
+    writer.close()
+    assert not os.path.exists(writer.path)
