@@ -37,3 +37,10 @@ Options, a decision for the user:
    deferred.
 
 Related: I13 (Kilted params rework) touches the same configs.
+
+## Seen again: `f41demo3` (2026-11-30)
+
+The run ended in a *"Start occupied"* wedge (planner error 205) at robot pose
+(-3.31, 1.54). Detail: `process/04-tasks/results/TF41-results.md`, *Second partial
+result*.
+

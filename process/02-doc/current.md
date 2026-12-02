@@ -11,24 +11,17 @@ facts (architecture, params, launch, commands) → `notes.md`.
 - **Run `f41full3-3`** (barrier removed): 11 goals, 7 reached, 4 stuck, ended
   `NO_TARGETS_BLOCKED` after 360 s. Still no full-length run. Detail:
   `TF41-results.md` and `TF42-results.md`.
-- **Two stalls with nothing in the way** (goals 4 and 11). Goal 11 started
-  0.20 m from a mapped wall: `xy_goal_tolerance` 0.5 m let goal 10 count as
-  reached there. Start-in-inflation suspected (`notes.md` *Bug 2*), not
-  confirmed. Goal 4 is unexplained.
-- **The ending is not explained by the frontier filters:** 8 large clusters
-  still passed them. Suspected: candidates dropped as lethal in the global
-  costmap, which telemetry does not record (I20 updated).
+- **Two stalls with nothing in the way** (I21): goal 11 started 0.20 m from
+  a mapped wall, start-in-inflation suspected; goal 4 is unexplained.
+- **The ending is not explained by the frontier filters** (I20).
 - **F42:** loopback bursts came back mid-run with one ACK timeout; load was
   lower. Keep or revert still open.
-- **`dome_vision` F72 closed** (tests pass), **uncommitted there**.
-- **Telemetry design settled** (`dome_telemetry/process/02-doc/design-telemetry.md`):
-  central library, YAML and analyzer `domelog` in `dome_telemetry`; six
-  stages. Stage 1 filed as `dome_telemetry` F04 and F43 here, **both
-  waiting for "go"**; first step is agreeing the output prototypes.
-  Uncommitted in `dome_telemetry` and `dome2`.
-- **This file is over its 6 KB budget** until the "found" list is filed.
-- **Stale literate docs:** `06`, `07`, `08`, `09`, `13`, `X14`, `X06`,
-  `X08`, `X10`, `X11`, `X12`; `path_distance.py` has none.
+- **`dome_vision` F72 closed** and committed there (`3e139a2`).
+- **Telemetry design settled** (`dome_telemetry/process/02-doc/design-telemetry.md`).
+  Stage 1 is `dome_telemetry` F04 and F43 here, **both waiting for "go"**;
+  first step is agreeing the output prototypes.
+- **Stale literate docs:** `06`–`09`, `13`, `X06`, `X08`, `X10`–`X12`,
+  `X14`; `path_distance.py` has none.
 
 **Goal:** a *hierarchical map* (rooms, doors, all obstacles), not faster
 exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
@@ -41,81 +34,54 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
    control*) plus `/global_costmap/costmap`, Nav2 at `info` (how to pass the
    log level through `dome2` is unchecked). TF30.11's `use_path_distance`
    run waits for it.
-2. **Room probe, next test** (`scratchpad/room_probe/`): measure width wall
-   to wall (it reads short; two small false doors remain), then a complete
-   multi-room map from a run's decision file (`.pgm` grids are useless, I18).
+2. **Room probe, next test** (`scratchpad/room_probe/`): width wall to wall
+   (reads short; two false doors remain), then a complete multi-room map
+   from a run's decision file.
 3. **File F44 (B2, metre cost)** with the minimum-distance guard; add the
-   guard to F30. Clearance causes the jumps; `min_frontier_dist` must apply
-   to the inset goal first.
+   guard to F30 (`min_frontier_dist` must apply to the inset goal first).
 4. **F40**, then the **I19** wifi test, **I18**, **I16**.
 
 ### Process kit
 
-- **Done, uncommitted in `~/j3`:** status tables, results folder, lighter
-  `/checkpoint` and `/start`, Fable tier.
+- **Done, uncommitted in `~/j3`:** status tables, results folder, Fable tier.
 - **Agreed, not done:** `uv`-neutral `/checkpoint` and ruff hook; `verify/`
-  folder; `ruff.toml` here; rules for investigations, cross-repo work and
-  one-line issues; deselect `manual` tests; move TF26 to `deferred/`.
-- **Set aside:** tighter `process.md` (`scratchpad/process-tight.md`); a kit
-  sync script (11 sibling repos behind; three have local kit edits).
-
-### Found, not yet filed
-
-- `f41demo1`: goal 5 declared stuck 0.06 m from its goal; goal 6, robot did
-  not move for 20.8 s.
-- `f41demo3` ended in a *"Start occupied"* wedge (I17 / F29).
-- `w_novelty` in `EXPLORER_PARAMS` does nothing: `use_novelty_scoring` is off.
-- Goals keep returning to the same hard frontier.
-- The failure dump still advises resuming through `/intent`.
-- No staleness check on cached `/map` and costmaps.
-- `better_launch` leaves every argument in the process title; other launch
-  files with long argument lists could hit the same limit.
-- `bl <launch file> --help` crashes; launch files need a terminal (TF42.4).
-- `session_end` written three times in `f41full3-3`, with ticks after the
-  first.
-- Costmap-rejected goal candidates are logged at debug only, not in telemetry.
-- `/oak/camera_info` does not describe the depth image.
-- The camera detector must accept stripes plus missing readings (patterned
-  brick, `design-survey.md` §6).
+  folder; `ruff.toml`; rules for investigations, cross-repo work, one-line
+  issues; deselect `manual` tests; TF26 to `deferred/`.
+- **Set aside:** tighter `process.md`; a kit sync script (11 repos behind).
 
 ### Decisions pending
 
-- **Scope and audits:** the builder stretches F35's "primitives only" scope; settle it when
-  the first survey feature is filed. `tunable_parameters.md` not audited against
-  F39. Three chores from the old critique are in `chores.md`.
+- **Scope:** the builder stretches F35's "primitives only" scope; settle it
+  when the first survey feature is filed.
+- **Audit:** `tunable_parameters.md` against F39.
 - **I17:** bring the obstacle layer back, or keep the teleop-nudge workaround.
-- **Spec open decisions 1, 2, 5, 6:**
-  - the VM as nav's remote host
-  - where `slam_manager` (and so the maps) runs
-  - saving the map on `EXPLORED_DONE`
-  - the `nav` map name as a launch argument
+- **Spec open decisions 1, 2, 5, 6** (`spec.md`, *Open decisions*).
 - **F36:** how `nav2` picks the nav-mode config, as an argument or a second
   unit. Decide at I13.
 
 ### Later
 
-- **TF36.5:** re-run on the robot, then retire `robot_explore.launch.py`.
-  List the deletions for approval first. The `f38demo` run used units on the
-  robot only, so check whether it counts.
-- **I13:** migrate the real-robot Nav2 params to Kilted, then rebuild the
-  SLAM params from upstream. This gates the `localization` unit and nav mode.
+- **TF36.5:** re-run on the robot, then retire `robot_explore.launch.py`
+  (list the deletions for approval first).
+- **I13:** migrate the real-robot Nav2 and SLAM params to Kilted; gates the
+  `localization` unit and nav mode.
 - **Action-ACK timeouts:** check they're gone on the 8-vCPU dev VM.
-- **`FootprintApproach`:** set back to `enabled: true` in the explore
-  sim/real Nav2 params. It was disabled for diagnostics.
+- **`FootprintApproach`:** still `enabled: false` in the sim explore
+  params (real is `true`); set it back.
 - **TF15 T05:** live verify novelty scoring, on vs off.
-- **Wall standoff:** retest on the real robot with the local
-  `cost_scaling_factor` changed 5.0 → 3.0.
+- **Wall standoff:** retest on the robot with local `cost_scaling_factor` 3.0.
 
 ### Cross-repo
 
+- **`dome_vision`:** `/oak/camera_info` does not describe the depth image
+  (`design-survey.md` §6). Not filed there.
 - **`dome_semantic` F33 Phase A:** T07 is next, a fake `/oak/detections_3d`
   producer for sim. T08–T10 haven't started.
 - **`dome_mission` go-to-label:** not yet live-verified.
 
 ### Open features (`process/03-features/notdone/`)
 
-- **F05:** rosbag integration test, not started. Also covers the F27/F31
-  heuristic gap.
+- **F05:** rosbag integration test, not started.
 - **F09:** T04 live smoke test.
 - **F30:** path distance for frontier goals (stage B1). Code and tests done
   (411 pass), flag off. TF30.11 (live) open.
@@ -125,9 +91,7 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
 - **F40:** `--unit` → `--options`; approved, not started.
 - **F41:** measure exploration, timeout ceiling. Code done. TF41.8 (A3 on
   new runs) and TF41.9 (live) open; four runs filed, none full-length.
-- **F43:** `domelog` plug-in (report, filters, replay) for `dome_telemetry` F04.
-  Filed 2026-12-02, **not approved**; prototypes to settle first. Design:
-  `dome_telemetry/process/02-doc/design-telemetry.md`.
+- **F43:** `domelog` plug-in for `dome_telemetry` F04; **not approved**.
 - **F42:** Nav2 composed in one process. Works with the full stack after the
   `enable_stamped_cmd_vel` fix (`chores.md`). TF42.5 has two runs; the
   second had bursts mid-run. **Keep or revert: not decided.**
@@ -149,7 +113,13 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
 - **I18 (low):** the map isn't saved on shutdown.
 - **I19 (low):** the Pi becomes unreachable during split runs (packet
   bursts). F42 is the candidate fix.
-- **I20 (medium):** a session ends `NO_TARGETS_BLOCKED` with `frontiers_remaining` 0.
-  Theory: only clusters below `min_frontier_size` were left. Unverified.
+- **I20 (medium):** a session ends `NO_TARGETS_BLOCKED` with usable
+  frontiers left. Suspected: costmap-rejected candidates, not recorded.
+- **I21 (medium):** the robot does not move for a whole goal, nothing in
+  the way. **I22 (low):** a goal declared stuck 0.06 m from its target.
+- **I24 (medium):** goals keep returning to the same hard frontier.
+- **I29 (medium):** `session_end` written three times; ticks after it.
+- **Low:** I23 (`w_novelty` unused), I25 (failure dump names `/intent`),
+  I26 (no staleness check), I27 and I28 (`better_launch` title, terminal).
 - **I14** works live (2026-11-24). **I15** (clean stop mid-session) still
   needs a live check. Both are in `closed/`.
