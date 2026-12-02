@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # slam_manager_node.py — lifecycle node: watches /map, persists slam_toolbox pose graph
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-24
 # Updated: 2026-12-02
 # Open Source Under MIT license
@@ -25,6 +25,9 @@ from dome_nav.utils import dome_home
 SAVE_MAP_SERVICE = "/dome_nav/save_map"
 # How often main() looks for a stop signal between callbacks.
 STOP_POLL_S = 0.5
+# The launcher force-kills a node about 3 s after its SIGINT (I30), so the
+# save at shutdown must give up well inside that.
+SHUTDOWN_SAVE_TIMEOUT_S = 2.0
 
 
 def default_map_path() -> str:
@@ -194,10 +197,17 @@ class SlamManagerNode(LifecycleNode):
         return True
 
     def save_map_sync(self):
-        if not self.prepare_save():
+        # No waiting for the service here: when a launch stops the stack,
+        # slam_toolbox is usually gone already, and waiting gets this node
+        # force-killed with nothing logged (I30).
+        self.ensure_map_dir()
+        if not self.serialize_client.service_is_ready():
+            self.emit_save_failed("slam_toolbox already stopped; no save at shutdown")
             return
         future = self.serialize_client.call_async(self.serialize_request())
-        rclpy.spin_until_future_complete(self, future, timeout_sec=5.0)
+        rclpy.spin_until_future_complete(
+            self, future, timeout_sec=SHUTDOWN_SAVE_TIMEOUT_S
+        )
         self.on_save_done(future)
 
     def prepare_save(self) -> bool:

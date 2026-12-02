@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # test_slam_manager.py — unit tests for SlamManagerNode lifecycle (mock ROS2)
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-24
 # Updated: 2026-12-02
 # Open Source Under MIT license
@@ -300,3 +300,30 @@ def test_save_request_reports_missing_serialize_service(node):
     response = node.on_save_request(Trigger.Request(), Trigger.Response())
     assert response.success is False
     assert response.message == "serialize_map unavailable"
+
+
+# --- I30: the shutdown save must not outlast the launcher's patience ---
+
+
+def test_shutdown_save_gives_up_at_once_when_slam_toolbox_is_gone(node):
+    node.serialize_client.service_is_ready = MagicMock(return_value=False)
+    node.serialize_client.wait_for_service = MagicMock()
+    node.serialize_client.call_async = MagicMock()
+    node.emit_save_failed = MagicMock()
+    node.save_map_sync()
+    node.serialize_client.wait_for_service.assert_not_called()
+    node.serialize_client.call_async.assert_not_called()
+    assert "already stopped" in node.emit_save_failed.call_args.args[0]
+
+
+def test_shutdown_save_waits_less_than_the_launcher_does(node):
+    from dome_nav import slam_manager_node as module
+
+    node.serialize_client.service_is_ready = MagicMock(return_value=True)
+    node.serialize_client.call_async = MagicMock()
+    node.on_save_done = MagicMock()
+    with patch.object(module.rclpy, "spin_until_future_complete") as spin:
+        node.save_map_sync()
+    assert spin.call_args.kwargs["timeout_sec"] <= 2.0
+    node.on_save_done.assert_called_once()
+

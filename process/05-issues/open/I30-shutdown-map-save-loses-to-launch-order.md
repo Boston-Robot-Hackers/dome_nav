@@ -40,3 +40,26 @@ clear warning when the shutdown save cannot be made.
 Eight `map_saved` events between 12:40:57 and 12:41:29, with no exploration
 session running. Something called `/dome_nav/save_map`, or published
 `/map` in a way that triggers a save. Not investigated.
+
+## Update 2026-12-02: the node was force-killed
+
+The owner's console output for the same shutdown shows more than the log
+search did:
+
+- *"Process 109549 failed to shutdown in time, force killing"*, then exit
+  code -9, three seconds after the SIGINT.
+- So `slam_manager` was **waiting** (up to 5 s for the `serialize_map`
+  service) when the launcher's patience ran out. That is why it logged
+  nothing. Before F44 it exited at once, so **the hang came in with F44**.
+
+**Fixed, as a chore with tests:** at shutdown the node no longer waits for
+the service. If `slam_toolbox` is gone it logs `map_save_failed` and exits;
+if it is there, the save gets 2 s.
+
+**Still open:** the save itself still does not land under the dome2
+launch, because of the stop order. The fixes listed above stand.
+
+Also in that output, not part of this issue: `nav2_container` exited with
+code -11 (a crash while stopping) after lifecycle errors from
+`controller_server`, `bt_navigator` and `behavior_server`.
+
