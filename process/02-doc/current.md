@@ -6,7 +6,7 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Pick up here (2026-12-02) — robot run `f41full3-3` ended blocked; F72 closed
+### Pick up here (2026-12-02, late) — run `f41full3-3` blocked; telemetry design filed
 
 - **Run `f41full3-3`** (barrier removed): 11 goals, 7 reached, 4 stuck, ended
   `NO_TARGETS_BLOCKED` after 360 s. Still no full-length run. Detail:
@@ -21,6 +21,11 @@ facts (architecture, params, launch, commands) → `notes.md`.
 - **F42:** loopback bursts came back mid-run with one ACK timeout; load was
   lower. Keep or revert still open.
 - **`dome_vision` F72 closed** (tests pass), **uncommitted there**.
+- **Telemetry design settled** (`dome_telemetry/process/02-doc/design-telemetry.md`):
+  central library, YAML and analyzer `domelog` in `dome_telemetry`; six
+  stages. Stage 1 filed as `dome_telemetry` F04 and F43 here, **both
+  waiting for "go"**; first step is agreeing the output prototypes.
+  Uncommitted in `dome_telemetry` and `dome2`.
 - **This file is over its 6 KB budget** until the "found" list is filed.
 - **Stale literate docs:** `06`, `07`, `08`, `09`, `13`, `X14`, `X06`,
   `X08`, `X10`, `X11`, `X12`; `path_distance.py` has none.
@@ -39,7 +44,7 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
 2. **Room probe, next test** (`scratchpad/room_probe/`): measure width wall
    to wall (it reads short; two small false doors remain), then a complete
    multi-room map from a run's decision file (`.pgm` grids are useless, I18).
-3. **File F43 (B2, metre cost)** with the minimum-distance guard; add the
+3. **File F44 (B2, metre cost)** with the minimum-distance guard; add the
    guard to F30. Clearance causes the jumps; `min_frontier_dist` must apply
    to the inset goal first.
 4. **F40**, then the **I19** wifi test, **I18**, **I16**.
@@ -120,6 +125,9 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
 - **F40:** `--unit` → `--options`; approved, not started.
 - **F41:** measure exploration, timeout ceiling. Code done. TF41.8 (A3 on
   new runs) and TF41.9 (live) open; four runs filed, none full-length.
+- **F43:** `domelog` plug-in (report, filters, replay) for `dome_telemetry` F04.
+  Filed 2026-12-02, **not approved**; prototypes to settle first. Design:
+  `dome_telemetry/process/02-doc/design-telemetry.md`.
 - **F42:** Nav2 composed in one process. Works with the full stack after the
   `enable_stamped_cmd_vel` fix (`chores.md`). TF42.5 has two runs; the
   second had bursts mid-run. **Keep or revert: not decided.**

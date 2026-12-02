@@ -4,6 +4,16 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-12-02 — telemetry design, F43 filed
+
+- **Design settled with the owner** after an architect analysis: one
+  telemetry library, YAML and offline analyzer `domelog`, all in
+  `dome_telemetry`; one launch is one run; automatic pruning; costmap
+  snapshots configurable. Note: `dome_telemetry/process/02-doc/design-telemetry.md`.
+- **F43 filed** (`domelog` plug-in: report, filters, replay), not approved.
+  The planned metre-cost feature moved from F43 to F44 in
+  `design-pass1-scorer.md`.
+
 ## 2026-12-02 — robot run `f41full3-3`, `dome_vision` F72 closed, disk cleanup
 
 - **Run `f41full3-3`** (low barrier removed): 11 goals in 360 s, 7 reached,

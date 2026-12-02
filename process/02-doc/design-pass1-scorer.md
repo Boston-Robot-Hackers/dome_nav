@@ -382,15 +382,16 @@ pass, or allowing numpy in the pure modules (section 9, decision 3).
 ## 6. Order of work and suggested features
 
 Numbering follows the repo rule. F41 is built and F30 is revived; F42 went to
-Nav2 composition, so the next new feature is F43.
+Nav2 composition and F43 to the `domelog` plug-in (2026-12-02), so the next
+new feature is F44.
 
 | Stage | Work | Feature |
 |---|---|---|
 | A1–A3, C3 | Goal report, decision record, replay, timeout ceiling | F41 (built) |
 | B1 | Path distance, path nudge | F30 (built 2026-12-01, flag off) |
-| B2, B3 | Metre cost, pocket filter | new F43 |
-| C1, C2, C4 | Ranked list, hooks, heading | new F44 |
-| D1–D3 | Parking, final sweep, continuity, viewpoints | new F45 (absorbs F28's reason tags) |
+| B2, B3 | Metre cost, pocket filter | new F44 |
+| C1, C2, C4 | Ranked list, hooks, heading | new F45 |
+| D1–D3 | Parking, final sweep, continuity, viewpoints | new F46 (absorbs F28's reason tags) |
 
 F37 (low obstacles) runs in parallel and is unchanged. I19 (wifi) and I18
 (map save) don't block any of this; A1 needs only the telemetry files from
@@ -439,7 +440,7 @@ the robot.
 1. **Stage order accepted.** A comes before any scorer change, and the
    timeout ceiling (C3) is built alongside A.
 2. **F30 is revived for B1 only.** It is not folded into the B2/B3 feature
-   (F43).
+   (F44).
 3. **No numpy in the pure modules yet.** If pure Python misses the Pi budget,
    try a coarse grid first.
 4. **"Done with gaps" goes in telemetry and the result text first.** An
