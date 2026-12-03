@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # explorer_manager_node.py — Nav2 exploration session manager, pluggable algorithm
 # Author: Pito Salas and Claude Code
-# Version: 8
+# Version: 9
 # Created: 2026-11-23
 # Updated: 2026-12-02
 # Open Source Under MIT license
@@ -120,6 +120,10 @@ class ExplorerManagerNode(Node):
     # Same-pose (within STUCK_MOVE_EPS) stuck failures before declaring the robot
     # wedged and stopping; reselecting goals can't fix a wedged pose.
     WEDGED_STUCK_LIMIT = 3
+    # After a "Start occupied" abort the costmap frees the robot's cells only on
+    # a new /map: SETTLE lets it take that map in, MAX covers a map never coming.
+    FRESH_MAP_SETTLE_S = 3.0
+    FRESH_MAP_WAIT_MAX_S = 15.0
 
     def __init__(self, algorithm: ExplorationAlgorithm | None = None):
         super().__init__("explore_manager_node")
@@ -208,6 +212,8 @@ class ExplorerManagerNode(Node):
             self.algorithm.apply_params(declare_dataclass_params(self, tuning_cls))
 
         self.latest_map: OccupancyGrid | None = None
+        self.map_seq = 0  # /map messages received; see waiting_for_fresh_map
+        self.last_map_time = 0.0
         self.latest_map_info: MapInfo | None = None
         self.latest_global_costmap: OccupancyGrid | None = None
         self.latest_local_costmap: OccupancyGrid | None = None
@@ -415,8 +421,39 @@ class ExplorerManagerNode(Node):
             if self.has_active_goal:
                 self.check_goal_timeout()
             return
+        if self.waiting_for_fresh_map():
+            return
         self.explored_area_m2 = self.known_area_m2(self.latest_map)
         self.find_and_send_goal()
+
+    def begin_fresh_map_wait(self):
+        self.fresh_map_wait = (self.map_seq, time.monotonic())
+        self.events.emit(
+            "start_occupied_wait",
+            "Planner's map has the robot's own cell blocked — waiting for the "
+            "next map before the next goal.",
+            level="warning",
+            max_wait_s=self.FRESH_MAP_WAIT_MAX_S,
+        )
+
+    def waiting_for_fresh_map(self) -> bool:
+        """True while the next goal is held back for a map newer than the abort."""
+        if self.fresh_map_wait is None:
+            return False
+        seq_at_abort, started = self.fresh_map_wait
+        now = time.monotonic()
+        has_new_map = self.map_seq > seq_at_abort
+        if has_new_map and now - self.last_map_time >= self.FRESH_MAP_SETTLE_S:
+            self.fresh_map_wait = None
+            return False
+        if now - started >= self.FRESH_MAP_WAIT_MAX_S:
+            self.get_logger().warning(
+                f"No new map within {self.FRESH_MAP_WAIT_MAX_S:.0f}s of a "
+                "start-occupied abort — retrying anyway."
+            )
+            self.fresh_map_wait = None
+            return False
+        return True
 
     def known_area_m2(self, grid: OccupancyGrid | None) -> float:
         """Known-space area: cells >= 0 (free or occupied; -1 is unknown) times
@@ -672,6 +709,7 @@ class ExplorerManagerNode(Node):
         self.goals_failed = 0
         self.stuck_streak = 0
         self.stuck_streak_xy: XY | None = None
+        self.fresh_map_wait: tuple[int, float] | None = None
 
     def clear_active_goal(self):
         self.goal_handle = None
@@ -821,10 +859,13 @@ class ExplorerManagerNode(Node):
             # Blacklist failures only: blacklisting reached goals killed live
             # frontier cells around each success and ended sessions early.
             self.blacklist.add(xy)
-        elif robot_xy is not None:
+        else:
             # The robot's own cell is blocked: another goal can't fix that, so
             # count it toward the wedge stop instead of blacklisting (I14).
-            self.note_stuck(robot_xy)
+            if robot_xy is not None:
+                self.note_stuck(robot_xy)
+            if self.state == "EXPL":  # not already ended as wedged
+                self.begin_fresh_map_wait()
 
     def report_goal_failure(
         self, result, xy: XY, robot_xy: XY | None, status_name: str, elapsed: float
@@ -945,6 +986,8 @@ class ExplorerManagerNode(Node):
 
     def on_map(self, msg: OccupancyGrid):
         self.latest_map = msg
+        self.map_seq += 1
+        self.last_map_time = time.monotonic()
 
     def on_global_costmap(self, msg: OccupancyGrid):
         self.latest_global_costmap = msg

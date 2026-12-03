@@ -2,9 +2,9 @@
 # robot_explore.launch.py — SLAM + Nav2 stack + frontier exploration for autonomous
 # map building
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-23
-# Updated: 2026-11-23
+# Updated: 2026-12-02
 # Open Source Under MIT license
 
 import os
@@ -91,7 +91,7 @@ def robot_explore_launch(
             "w_novelty": 1.0,
             "w_clearance": 1.0,
             "robot_radius": 0.17,
-            "clearance_margin_m": 0.05,
+            "clearance_margin_m": 0.20,  # keep equal to launch_units.EXPLORER_PARAMS
             "map_name": map_name,
             "use_sim_time": use_sim_time == "true",
         },

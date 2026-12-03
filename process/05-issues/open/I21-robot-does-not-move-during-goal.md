@@ -45,3 +45,60 @@ Detail: `process/04-tasks/results/TF41-results.md`, *Fourth result*.
 - **So a stall is not always a start-occupied wedge.** Why the controller
   finds no acceptable move there is not established.
 - Detail: `process/04-tasks/results/TF45-results.md`, TF45.8.
+
+## Evidence 2026-12-02 (run `f46run1`): two different stalls
+
+- **Collision monitor:** goals 4–6, 64 s. The controller asked for
+  0.06–0.14 m/s; `/cmd_vel` carried nothing; state `FootprintApproach`,
+  approach. The robot had touched a doorjamb and stood within about a
+  centimetre of it. With scan points inside the footprint the monitor
+  zeroes every command, so the robot cannot leave.
+- **Controller:** goal 1, the controller's own output fell to
+  0.01–0.02 m/s with the robot's cell at cost 78 in the local costmap.
+- Detail: `process/04-tasks/results/TF46-results.md`, TF46.5.
+
+## Evidence 2026-12-02 (run `diag2`, Nav2 at `info`, with the bag)
+
+- **The controller is the source.** In two open-floor stalls (goal 3; goals
+  6–8 plus the next session's goal 1, 90 s) `/cmd_vel_nav`,
+  `/cmd_vel_smoothed` and `/cmd_vel` agree at about 0.01 m/s. The collision
+  monitor took no action in the long one.
+- **Nav2 logs nothing but replans** during the long stall: a new path each
+  second, no warning or error.
+- **Both stalls have the path inside the local inflation band**, with the
+  robot's own cell free: cost 99 on the path in the first, 78 at its start
+  and a 60° turn needed in the second.
+- The same path from the same pose was driven 9 s into the following goal.
+- **Theory:** the inflation band is too narrow to give a gradient (radius
+  0.20 m global, 0.25 m local, robot 0.17 m). Plans run inside the local
+  band, where cost is 78 or more, and MPPI prefers not to move. Not tested.
+- **Proposed fix:** TF46.7, a wider inflation with a gradual fall-off.
+- Detail: `process/04-tasks/results/TF46-results.md`, *Run `diag2`*.
+
+## Evidence 2026-12-02 (run `diag4`, source reading, experiment `band1`)
+
+- **The theory above is not supported.** Widening the inflation to 0.5 m
+  (run `diag4`) left two open-floor controller stalls and a worse run.
+- **A gap in the MPPI critic thresholds** was found in
+  `nav2_params_explore_real.yaml`: `GoalCritic` 0.5, `PathFollowCritic`
+  1.4, so no critic rewards progress 0.5–1.4 m from the goal. Five of
+  seven stalls had the robot in that range.
+- **Tested on open floor (`band1`):** at 1.4 the robot crawls in the band
+  (return legs 0.01–0.04 m/s) but does not stand still; at 0.5 it is
+  quicker. `PathFollowCritic` is now 0.5.
+- **Still open:** what turns the crawl into a stall. Candidate: cost on
+  the path ahead, which every stall had (71–99 in the local costmap) and
+  the experiment did not. Next test: the same legs beside a wall.
+- Detail: `process/04-tasks/results/TF46-results.md`.
+
+## Evidence 2026-12-02 (experiment `band2`, beside a wall)
+
+- **Reproduced.** With `PathFollowCritic` at 1.4 and the robot 0.38 m from
+  a wall, 7 of 12 straight legs of 1.0–1.4 m timed out at 25 s, median
+  speed 0.03 m/s. At 0.5: 2 of 12 not reached, neither a crawl.
+- **Cause, as far as tested:** the critic threshold gap plus cost on the
+  path. Fix in place: `PathFollowCritic.threshold_to_consider` 0.5.
+- **To close:** an explore run with no open-floor controller stall.
+- Not covered by this: the robot ending against a wall, and `diag2` goals
+  7 and 8, which stalled about 2.5 m from the goal.
+

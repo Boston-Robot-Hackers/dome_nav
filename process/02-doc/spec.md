@@ -275,6 +275,13 @@ dome_nav does **not** subscribe to `/intent` and has no `nav_status` topic
   usable.
 - **Precondition:** start in free space, ≥ 0.2 m from obstacles (start-wedge,
   F29 deferred).
+- **Start occupied** (F46): the global costmap's static layer treats the
+  cells under the robot as free (`footprint_clearing_enabled`), so a map
+  error under the robot does not block planning. Nav2 applies that only
+  when a new `/map` arrives, so after a *"Start occupied"* abort the
+  explorer sends no goal until a newer map has arrived and settled (3 s),
+  or 15 s have passed. Three such aborts from one pose still end the
+  session as blocked.
 - **Telemetry:** one JSON file per session in `~/.dome/telemetry/` (F17),
   created at its first row. `goal_sent` and `no_frontier` rows carry
   `rejected`: the candidates the node dropped on that tick, each with

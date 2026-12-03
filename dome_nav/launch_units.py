@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # launch_units — dome_nav's separately placeable launch units (F36)
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-11-23
-# Updated: 2026-11-30
+# Updated: 2026-12-02
 # Open Source Under MIT license
 """The nodes each dome_nav launch unit starts, shared by both launch files.
 
@@ -61,7 +61,10 @@ class UnitArgs:
 
 # Real-robot explorer settings; several deliberately differ from the dataclass
 # defaults (min_frontier_dist 0.5 vs 1.3, preferred_goal_distance 2.0 vs 1.0,
-# min_frontier_size 10 vs 15, frontier_buffer_cells 0 vs 2). 0.0 = unlimited.
+# min_frontier_size 10 vs 15, frontier_buffer_cells 0 vs 2, clearance_margin_m
+# 0.20 vs 0.05). 0.0 = unlimited. Goals within about 0.2 m of a wall end in a
+# collision-monitor hold on the robot, so its floor is 0.37 m; passages under
+# 0.74 m wide then yield no goal inside them.
 EXPLORER_PARAMS = {
     "max_frontier_dist": 0.0,
     "min_frontier_dist": 0.5,
@@ -72,7 +75,7 @@ EXPLORER_PARAMS = {
     "w_novelty": 1.0,
     "w_clearance": 1.0,
     "robot_radius": 0.17,
-    "clearance_margin_m": 0.05,
+    "clearance_margin_m": 0.20,
 }
 
 NAV2_EXPLORE_CONFIG = "nav2_params_explore_real.yaml"

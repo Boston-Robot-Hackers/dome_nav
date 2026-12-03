@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # test_explorer_manager_node.py — unit tests for ExplorerManagerNode
 # Author: Pito Salas and Claude Code
-# Version: 9
+# Version: 10
 # Created: 2026-11-23
 # Updated: 2026-12-02
 # Open Source Under MIT license
@@ -1488,3 +1488,88 @@ def test_failed_snapshot_write_does_not_stop_the_run(node):
     node.get_logger = MagicMock(return_value=MagicMock(warning=warning))
     node.write_snapshot("goal_result:stuck", (1.0, 0.0), (0.2, 0.0))
     assert "Snapshot not written" in warning.call_args.args[0]
+
+
+# --- F46: after "Start occupied", wait for a new map before the next goal ---
+
+OTHER_PLANNER_ERROR = ComputePathToPose.Result.NO_VALID_PATH
+
+
+def tick_ready(node):
+    node.find_and_send_goal = MagicMock()
+    node.publish_status = MagicMock()
+    node.publish_markers = MagicMock()
+    node.start_xy = (0.0, 0.0)
+
+
+def test_start_occupied_begins_a_wait_for_a_fresh_map(node):
+    node.telemetry.write_row = MagicMock()
+    fail_active_goal(node, (2.0, 2.0), (0.32, -0.53), START_OCCUPIED)
+    assert node.fresh_map_wait is not None
+    assert len(rows_of(node, "start_occupied_wait")) == 1
+
+
+def test_other_planner_failures_begin_no_wait(node):
+    fail_active_goal(node, (2.0, 2.0), (0.32, -0.53), OTHER_PLANNER_ERROR)
+    assert node.fresh_map_wait is None
+
+
+def test_no_goal_is_sent_while_waiting_for_a_fresh_map(node):
+    fail_active_goal(node, (2.0, 2.0), (0.32, -0.53), START_OCCUPIED)
+    tick_ready(node)
+    node.explore_tick()
+    node.find_and_send_goal.assert_not_called()
+
+
+def test_goal_is_sent_once_a_new_map_has_settled(node):
+    fail_active_goal(node, (2.0, 2.0), (0.32, -0.53), START_OCCUPIED)
+    tick_ready(node)
+    node.on_map(make_map())
+    node.last_map_time -= node.FRESH_MAP_SETTLE_S
+    node.explore_tick()
+    node.find_and_send_goal.assert_called_once()
+    assert node.fresh_map_wait is None
+
+
+def test_a_new_map_is_given_time_to_reach_the_costmap(node):
+    fail_active_goal(node, (2.0, 2.0), (0.32, -0.53), START_OCCUPIED)
+    tick_ready(node)
+    node.on_map(make_map())  # arrived this instant: the costmap has not used it
+    node.explore_tick()
+    node.find_and_send_goal.assert_not_called()
+
+
+def test_a_map_from_before_the_abort_does_not_end_the_wait(node):
+    node.on_map(make_map())
+    node.last_map_time -= 60.0
+    fail_active_goal(node, (2.0, 2.0), (0.32, -0.53), START_OCCUPIED)
+    tick_ready(node)
+    node.explore_tick()
+    node.find_and_send_goal.assert_not_called()
+
+
+def test_wait_gives_up_when_no_map_comes(node):
+    fail_active_goal(node, (2.0, 2.0), (0.32, -0.53), START_OCCUPIED)
+    tick_ready(node)
+    seq, started = node.fresh_map_wait
+    node.fresh_map_wait = (seq, started - node.FRESH_MAP_WAIT_MAX_S)
+    warning = MagicMock()
+    node.get_logger = MagicMock(return_value=MagicMock(warning=warning))
+    node.explore_tick()
+    node.find_and_send_goal.assert_called_once()
+    assert "retrying anyway" in warning.call_args.args[0]
+
+
+def test_wedge_stop_begins_no_wait(node):
+    for i in range(node.WEDGED_STUCK_LIMIT):
+        fail_active_goal(node, (2.0 + i, 2.0), (0.32, -0.53), START_OCCUPIED)
+        if i < node.WEDGED_STUCK_LIMIT - 1:
+            node.fresh_map_wait = None
+    assert node.state != "EXPL"
+    assert node.fresh_map_wait is None
+
+
+def test_new_session_clears_a_pending_wait(node):
+    fail_active_goal(node, (2.0, 2.0), (0.32, -0.53), START_OCCUPIED)
+    node.reset_session()
+    assert node.fresh_map_wait is None

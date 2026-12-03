@@ -4,6 +4,23 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-12-02 — F46 built; I21's open-floor stall traced to the MPPI critic gap
+
+- **F46 steps TF46.0–TF46.4 done:** footprint clearing on in the explore
+  files, the explorer waits for a fresh map after a start-occupied abort,
+  tests, spec and notes. The gate (TF46.5) is not passed.
+- **Runs `f46run1`, `diag1`–`diag6`, `wed03`** on the robot, written up in
+  `TF46-results.md`. Wider inflation did not help (`diag4`).
+- **Cause found for the open-floor stalls:** `GoalCritic` at 0.5 and
+  `PathFollowCritic` at 1.4 left a band where neither ran. Wall-leg
+  experiments `band1`–`band3` (`scratchpad/critic_band_test.py`); threshold
+  set to 0.5. No open-floor stall in `diag6` or `wed03`.
+- **Six Nav2 values with no recorded reason put back to upstream**
+  (`nav2-params-vs-upstream.md`, `scratchpad/nav2_params_vs_upstream.py`).
+- **`clearance_margin_m` 0.05 → 0.20** on the robot.
+- **I31 filed:** the `nav2` unit started on its own often leaves an empty
+  container.
+
 ## 2026-12-02 — telemetry design, F43 filed
 
 - **Design settled with the owner** after an architect analysis: one

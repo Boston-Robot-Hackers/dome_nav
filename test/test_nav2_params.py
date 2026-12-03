@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_nav2_params.py — checks on the explore Nav2 parameter files
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-12-01
-# Updated: 2026-12-01
+# Updated: 2026-12-02
 # Open Source Under MIT license
 """Every Nav2 server that publishes velocity must use the same message type.
 
@@ -33,3 +33,19 @@ VELOCITY_SERVERS = [
 def test_velocity_servers_publish_unstamped(param_file: str, server: str):
     params = yaml.safe_load((CONFIG_DIR / param_file).read_text())
     assert params[server]["ros__parameters"]["enable_stamped_cmd_vel"] is False
+
+
+EXPLORE_PARAM_FILES = [
+    "nav2_params_explore_real.yaml",
+    "nav2_params_explore_real_mini.yaml",
+    "nav2_params_explore_sim.yaml",
+]
+
+
+@pytest.mark.parametrize("param_file", EXPLORE_PARAM_FILES)
+def test_global_static_layer_clears_the_robot_footprint(param_file: str):
+    # F46: without it a map error under the robot ends a run "Start occupied".
+    params = yaml.safe_load((CONFIG_DIR / param_file).read_text())
+    costmap = params["global_costmap"]["global_costmap"]["ros__parameters"]
+    assert costmap["static_layer"]["footprint_clearing_enabled"] is True
+    assert costmap["static_layer"]["restore_cleared_footprint"] is True

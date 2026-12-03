@@ -6,44 +6,37 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Pick up here (2026-12-02, late) — run `f41full3-3` blocked; telemetry design filed
+### Pick up here (2026-12-02, night) — run `wed03`; F46 plan for tomorrow
 
-- **Run `f41full3-3`** (barrier removed): 11 goals, 7 reached, 4 stuck, ended
-  `NO_TARGETS_BLOCKED` after 360 s. Still no full-length run. Detail:
-  `TF41-results.md` and `TF42-results.md`.
-- **Two stalls with nothing in the way** (I21): goal 11 started 0.20 m from
-  a mapped wall, start-in-inflation suspected; goal 4 is unexplained.
-- **The ending is not explained by the frontier filters** (I20).
-- **Maps are now saved** at every session end and at shutdown (F44, closes
-  I18). On the robot (`f45run1`) the session-end save works; **the
-  shutdown save does not land (I30).**
-- **F42:** loopback bursts came back mid-run with one ACK timeout; load was
-  lower. Keep or revert still open.
-- **`dome_vision` F72 closed** and committed there (`3e139a2`).
-- **Telemetry design settled** (`dome_telemetry/process/02-doc/design-telemetry.md`).
-  Stage 1 is `dome_telemetry` F04 and F43 here, **both waiting for "go"**;
-  first step is agreeing the output prototypes.
-- **Stale literate docs:** `06`–`09`, `13`, `X06`, `X08`, `X10`–`X12`,
-  `X14`; `path_distance.py` has none.
+- **Run `wed03`** (first with `clearance_margin_m` 0.20): 33 goals, only 8
+  driven and reached, 5 failed, 20 "reached" without moving. Detail:
+  `TF46-results.md`, *Run `wed03`*.
+- **Open-floor stalls are gone** (`diag6`, `wed03`) with the critic
+  threshold at 0.5 and six values back to upstream.
+- **What is left:** goals inside the goal tolerance; a gap the planner
+  accepts and the controller refuses; goals still chosen under the 0.37 m
+  floor.
+- **A reused map name resumes the old map** and the planner finds no path
+  (`diag5`, `band1`). Use a fresh name.
+- **Telemetry stage 1** (`dome_telemetry` F04, F43 here) still waits for
+  "go". **F42** keep or revert is still open.
+- **Stale literate docs:** `02`, `06`–`09`, `11`, `13`, `X05`, `X06`, `X08`,
+  `X10`–`X12`, `X14`; `path_distance.py` and `snapshot_record.py` have none.
 
 **Goal:** a *hierarchical map* (rooms, doors, all obstacles), not faster
-exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
-`design-pass1-scorer.md` is the staged proposal.
+exploration. Plan in `process/02-doc/design-survey.md` (decisions §7).
 
-**Next, in order:**
+**Tomorrow, in order** (steps in `TF46-finish-a-run.md`; none has a "go"
+for code yet):
 
-1. **Diagnostic bag run on the robot** (decided 2026-12-02): `--options
-   "d sl n e vo"`, the exploration-failure bag (`notes.md` *Exploration
-   control*) plus `/global_costmap/costmap`, Nav2 at `info` (how to pass the
-   log level through `dome2` is unchecked). TF30.11's `use_path_distance`
-   run waits for it.
-2. **Room probe, next test** (`scratchpad/room_probe/`): width wall to wall
-   (reads short; two false doors remain), then a complete multi-room map
-   from a run's decision file.
-3. **Scorer order revised** (`design-pass1-scorer.md`, decision 7,
-   confirmed): record why runs end (A4, filed as F45), then finish a run
-   (stage R), then B2 (metre cost, minimum distance on the inset goal).
-4. **F40**, then the **I19** wifi test and **I16**.
+1. **TF46.10:** never send a goal closer than the goal tolerance.
+2. **TF46.11:** ask what is at about (-0.85, 0.1) on the `wed03` map, then
+   choose how to keep the planner out of such gaps.
+3. **TF46.12:** check the 0.37 m floor against `wed03` goals 9 and 31;
+   record `clearance_margin_m` in `session_start`.
+4. **TF46.13:** robot run on a fresh map, full bag recorded on the robot.
+5. **Then:** room probe (`scratchpad/room_probe/`); B2's metre
+   cost; F40; I19 and I16.
 
 ### Process kit
 
@@ -96,9 +89,8 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
 - **F41:** measure exploration, timeout ceiling. Code done. TF41.8 (A3 on
   new runs) and TF41.9 (live) open; four runs filed, none full-length.
 - **F43:** `domelog` plug-in for `dome_telemetry` F04; **not approved**.
-- **Stage R is next** (not filed). Run `f45run1` (`TF45-results.md`):
-  ended start-occupied, robot's cell inscribed in the global costmap but
-  free in the local one; and a 22 s stall with `/cmd_vel` at zero (I21).
+- **Stage R is F46: built, gate not passed.** Steps TF46.10–13 open; see
+  *Pick up here*.
 - **F42:** Nav2 composed in one process. Works with the full stack after the
   `enable_stamped_cmd_vel` fix (`chores.md`). TF42.5 has two runs; the
   second had bursts mid-run. **Keep or revert: not decided.**
@@ -118,6 +110,9 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7);
 - **I16:** the `.pgm`/`.yaml` map export fails on some runs (intermittent).
 - **I17:** a phantom obstacle under a stopped robot never clears.
 - **I30 (low):** the shutdown map save loses to the launch's stop order.
+  A fix is committed (`8ff33f7`); not confirmed on the robot here.
+- **I31 (medium):** the `nav2` unit started on its own often leaves an
+  empty container. Workaround: start Nav2 through `dome2`.
 - **I19 (low):** the Pi becomes unreachable during split runs (packet
   bursts). F42 is the candidate fix.
 - **I20 (medium):** a session ends `NO_TARGETS_BLOCKED` with usable

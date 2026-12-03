@@ -274,6 +274,13 @@ global_costmap:
           obstacle_min_range: 0.0
       static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
+        # F46: the SLAM map can put an obstacle inside the robot (a thin leg drawn
+        # fat, a pose error, I17), and the planner then refuses with "Start
+        # occupied". Cells under the footprint count as free. Nav2 moves the
+        # cleared patch only when a new /map arrives, so the explorer waits for
+        # one before retrying (explorer_manager_node, begin_fresh_map_wait).
+        footprint_clearing_enabled: true  # upstream: false
+        restore_cleared_footprint: true  # matches upstream
         map_subscribe_transient_local: True
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"

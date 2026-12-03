@@ -497,7 +497,8 @@ work first.
 | done | A1–A3, C3 | Goal report, decision record, replay, timeout ceiling | F41 (built; live steps wait for stage R) |
 | done | B1 | Path distance, path nudge | F30 (built, flag off; live step waits for stage R) |
 | 1 | A4 | Rejected candidates, costmap snapshots, one bag run | F45 (done 2026-12-02) |
-| 2 | R1, R2 | Inflation ring; blocked ending | not filed; F29 may be revived for R1 |
+| 2 | R1, stall | Start-occupied wedge; diagnose the zero-command stall | F46 (built 2026-12-02; the two gate runs are open) |
+| later | R2 | Blocked ending | not filed; not seen since F45 |
 | 3 | B2 | Metre cost, minimum distance on the inset goal | not filed |
 | on hold | B3 | Pocket filter | not filed |
 | on hold | C1 (rest), C2, C4 | Ranked list, hooks, heading | not filed |

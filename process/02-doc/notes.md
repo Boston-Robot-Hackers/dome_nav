@@ -136,8 +136,13 @@ the load to 10 and tripped a collision-monitor stop (2026-12-01).
 robot first (I17), and record into `~/bags/<name>`:
 
 ```bash
-ros2 bag record -s mcap -o ~/bags/<name> /tf /tf_static /odom /scan /map /plan /local_costmap/costmap /cmd_vel /cmd_vel_smoothed /navigate_to_pose/_action/status /explore/markers /explore/status /dome_nav/events
+ros2 bag record -s mcap -o ~/bags/<name> /tf /tf_static /odom /scan /map /plan /local_costmap/costmap /global_costmap/costmap /cmd_vel_nav /cmd_vel_smoothed /cmd_vel /collision_monitor_state /navigate_to_pose/_action/status /explore/markers /explore/status /dome_nav/events
 ```
+
+The three velocity topics are the chain controller → smoother → collision
+monitor, so comparing them shows which stage zeroed a command (F46). The
+bag did not raise the Pi's load in run `f45run1`.
+
 
 
 ## Sim troubleshooting

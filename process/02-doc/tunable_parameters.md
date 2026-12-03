@@ -42,8 +42,8 @@ the starting point, not the dataclass defaults.
 
 | Parameter | Section | Sim | Real | Effect | Tune up when | Tune down when |
 |---|---|---|---|---|---|---|
-| `robot_radius` + `clearance_margin_m` | [2](#2-ros2-parameters-frontier-algorithm) | `0.17` + `0.05` | `0.17` + `0.05` | Clearance floor = `robot_radius + clearance_margin_m`; rejects goals too near walls. | Robot picks goals that wedge it against walls (see [[project_smac_collision_monitor]]). | Robot refuses valid goals in tight spaces. |
-| costmap `inflation_radius` | [5](#5-yaml-configs) | `0.7` (local) | `0.25` local / `0.2` global | Buffer nav2 keeps from obstacles. Dominant nav-side safety/pass-ability knob. Sim runs fat; real trimmed to pass tight halls. | Robot clips corners / walls. | Robot treats narrow halls as impassable. |
+| `robot_radius` + `clearance_margin_m` | [2](#2-ros2-parameters-frontier-algorithm) | `0.17` + `0.05` | `0.17` + `0.20` | Clearance floor = `robot_radius + clearance_margin_m`; rejects goals too near walls. | Robot picks goals that wedge it against walls (see [[project_smac_collision_monitor]]). | Robot refuses valid goals in tight spaces. |
+| costmap `inflation_radius` | [5](#5-yaml-configs) | `0.7` (local) | `0.5` local / `0.5` global (scaling 4.0; TF46.7, 2026-12-02) | Buffer nav2 keeps from obstacles. Dominant nav-side safety/pass-ability knob. Sim runs fat; real trimmed to pass tight halls. | Robot clips corners / walls. | Robot treats narrow halls as impassable. |
 | `lethal_cost_threshold` | [5](#5-yaml-configs) | `65` | `65` | /map cell value nav2 treats as wall. | False obstacles from noisy map. | Robot drives through soft obstacles. |
 
 ### Getting-unstuck (nav side)
@@ -135,7 +135,7 @@ Which parameters each launch file actually sets. `just_explorer`, `nav_experimen
 | Launch file | Explorer params set | Config files used |
 |---|---|---|
 | `sim_explore_node.launch.py` (duplicated in `sim_nav_full.launch.py:72-81`) | `max_frontier_dist=15.0`, `min_frontier_dist=0.9`, `preferred_goal_distance=2.0`, `blacklist_radius=0.5`, `min_frontier_size=5`, `w_*=1.0`, `robot_radius=0.17`, `clearance_margin_m=0.05`, `max_explore_radius=0.0`, `map_name` (required), `use_sim_time=True` | sim yamls |
-| `robot_explore.launch.py` | `max_frontier_dist=0.0`, `min_frontier_dist=0.5`, `preferred_goal_distance=2.0`, `blacklist_radius=0.5`, `frontier_buffer_cells=0`, `min_frontier_size=10`, `w_*=1.0`, `robot_radius=0.17`, `clearance_margin_m=0.05`; sets `slam_manager_node.map_persist_path` | `mapper_params_online_async.yaml`, `nav2_params_explore_real.yaml` |
+| `robot_explore.launch.py` | `max_frontier_dist=0.0`, `min_frontier_dist=0.5`, `preferred_goal_distance=2.0`, `blacklist_radius=0.5`, `frontier_buffer_cells=0`, `min_frontier_size=10`, `w_*=1.0`, `robot_radius=0.17`, `clearance_margin_m=0.20`; sets `slam_manager_node.map_persist_path` | `mapper_params_online_async.yaml`, `nav2_params_explore_real.yaml` |
 | `robot.launch.py` / `remote.launch.py` (`--unit`) | `explorer` unit: same values as `robot_explore` (`launch_units.EXPLORER_PARAMS`) | `slam`: `mapper_params_online_async.yaml`; `nav2`: `nav2_params_explore_real.yaml` |
 | `robot_nav.launch.py` | — | `nav2_params_localization_real.yaml` + `nav2_params_real.yaml`, static map `~/.dome/slam_maps/basement1.yaml` |
 | `sim_slam.launch.py` / `sim_nav2.launch.py` | — | `mapper_params_online_async_sim.yaml` / `nav2_params_explore_sim.yaml` |
@@ -160,7 +160,7 @@ slam_toolbox defaults. All runtime-configurable via launch-file selection.
 | File | Key tuned values |
 |---|---|
 | `nav2_params_explore_sim.yaml` | goal_checker `xy_goal_tolerance 0.5`, `yaw_goal_tolerance 3.15`; progress_checker `required_movement_radius 0.3`, `movement_time_allowance 30.0`; MPPI `batch_size 1000`, `vx_max/min ±0.45`, `az_max 3.2`; costmaps `robot_radius 0.15`, local 5×5 m `cost_scaling_factor 30.0`, global `lethal_cost_threshold 65`, `unknown_cost_value -1`, obstacle_layer dropped, `inflation_radius 0.7`; velocity_smoother max `[0.6, 0, 1.9]`; collision_monitor `time_before_collision 1.2` (FootprintApproach disabled) |
-| `nav2_params_explore_real.yaml` (real explore) | `yaw_goal_tolerance 1.0`; MPPI `vx_max/min ±0.6`, `wz_max 1.4`, `batch_size 1000`; planner = **SmacPlanner2D**; costmaps `robot_radius 0.15`, local `inflation_radius 0.25`, global `inflation_radius 0.2`, `lethal_cost_threshold 65`, `unknown_cost_value -1`, obstacle_layer dropped; rotation_shim `max_rotational_vel 1.4` / `min_rotational_vel 0.3`; velocity_smoother max `[0.6, 0, 1.4]` |
+| `nav2_params_explore_real.yaml` (real explore) | `yaw_goal_tolerance 1.0`; MPPI `vx_max 0.4`, `vx_min -0.28`, `wz_max 1.0`, `batch_size 1000`; planner = **SmacPlanner2D**; costmaps `robot_radius 0.15`, local and global `inflation_radius 0.5` with `cost_scaling_factor 4.0`, `lethal_cost_threshold 65`, `unknown_cost_value -1`, obstacle_layer dropped; rotation_shim `max_rotational_vel 1.4` / `min_rotational_vel 0.3`; velocity_smoother max `[0.6, 0, 1.4]` |
 | `nav2_params_explore_real_mini.yaml` | Upstream-verbatim annotated variant: MPPI `time_steps 36`, `vx_max/min ±0.25`; costmap `robot_radius 0.17`, local `inflation_radius 0.4`, global `cost_scaling_factor 2.5`; velocity_smoother `±0.25` linear; collision_monitor `time_before_collision 1.0` |
 | `nav2_params_real.yaml` (nav mode; was also slam before robot.launch.py) | critic `threshold_to_consider 0.5`; `lethal_cost_threshold 65`, `unknown_cost_value -1` |
 | `nav2_params_localization_real.yaml` (nav mode) | costmap `robot_radius 0.15`; local `cost_scaling_factor 30.0` / `inflation_radius 0.17`, global 15.0 / 0.3; `lethal_cost_threshold 65` |
