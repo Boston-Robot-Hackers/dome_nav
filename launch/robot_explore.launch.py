@@ -2,9 +2,9 @@
 # robot_explore.launch.py — SLAM + Nav2 stack + frontier exploration for autonomous
 # map building
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-23
-# Updated: 2026-12-02
+# Updated: 2026-12-03
 # Open Source Under MIT license
 
 import os
@@ -82,6 +82,7 @@ def robot_explore_launch(
             "blacklist_radius": blacklist_radius,
             "max_frontier_dist": 0.0,
             "min_frontier_dist": 0.5,
+            "min_goal_dist_m": 0.6,  # keep equal to launch_units.EXPLORER_PARAMS
             "preferred_goal_distance": 2.0,
             "frontier_buffer_cells": 0,
             "min_frontier_size": 10,

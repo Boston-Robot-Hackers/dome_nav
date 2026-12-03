@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # frontier_explorer.py — pure Python frontier detection from OccupancyGrid data
 # Author: Pito Salas and Claude Code
-# Version: 5
+# Version: 6
 # Created: 2026-11-23
-# Updated: 2026-12-01
+# Updated: 2026-12-03
 # Open Source Under MIT license
 
 import math
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
@@ -201,6 +201,8 @@ class CellCtx:
     cell_index: int  # flat offset into map_data
     dist_to_robot_m: float  # path length with use_path_distance, else straight
     clearance_cells: float  # to nearest occupied cell; inf when clearance is off
+    goal_world_xy: tuple[float, float]  # where the robot is sent: world_xy inset
+    goal_clearance_cells: float  # clearance_cells measured at goal_world_xy
     map_data: Sequence[int]  # OccupancyGrid: -1 unknown, 0 free, >=lethal occupied
     map_info: MapInfo
     robot_world_xy: tuple[float, float]
@@ -237,6 +239,12 @@ def minmax_normalize(values: list[float]) -> list[float]:
     return [(v - lo) / (hi - lo) for v in values]
 
 
+# Filters whose refusal stands for the rest of the session.
+SETTLED_REFUSALS = frozenset(
+    {"keep_beyond_min_dist", "keep_goal_outside_tolerance", "keep_clearance_floor"}
+)
+
+
 @dataclass
 class ScoredCells:
     """Every surviving cell with its cost, kept so a pick can be explained.
@@ -249,6 +257,21 @@ class ScoredCells:
     columns: list[tuple[str, float, list[float], list[float]]]
     totals: list[float]
     path_field: PathField | None = None  # set when distances are path lengths
+    dropped: dict[str, int] = field(default_factory=dict)  # filter name -> cells
+
+    def is_settled(self) -> bool:
+        """True when no cell survived and no later tick could free one.
+
+        Every refusal must be a settled one: the robot is already at the cell,
+        or its goal is under the clearance floor. A blacklisted or too-distant
+        cell is not settled. With a path field, cells no path reaches are not
+        counted in dropped, so the answer is always False.
+        """
+        return (
+            not self.survivors
+            and self.path_field is None
+            and set(self.dropped) <= SETTLED_REFUSALS
+        )
 
     def best_index(self) -> int | None:
         """Index of the lowest-cost survivor (first on ties), None when empty."""
@@ -282,9 +305,17 @@ def score_cells(
     Applies every cell filter (keep on all True), then for each scorer normalizes
     its raw costs across the survivors and sums the weighted normalized columns.
     Normalization is per-scorer across survivors (cross-cell) so it lives here,
-    not in the scorers.
+    not in the scorers. A dropped cell is counted under the first filter that
+    refused it.
     """
-    survivors = [c for c in cells if all(f(c) for f in cell_filters)]
+    survivors = []
+    dropped: Counter[str] = Counter()
+    for cell in cells:
+        refused_by = next((f.__name__ for f in cell_filters if not f(cell)), None)
+        if refused_by is None:
+            survivors.append(cell)
+        else:
+            dropped[refused_by] += 1
     columns = []
     for weight, scorer in scorers if survivors else []:
         raw = [scorer(c) for c in survivors]
@@ -293,7 +324,7 @@ def score_cells(
         sum(weight * normalised[i] for _, weight, _, normalised in columns)
         for i in range(len(survivors))
     ]
-    return ScoredCells(survivors, columns, totals)
+    return ScoredCells(survivors, columns, totals, dropped=dict(dropped))
 
 
 def select_cell(
@@ -313,10 +344,20 @@ def keep_off_blacklist(ctx: CellCtx) -> bool:
     )
 
 
-def keep_within_dist_range(ctx: CellCtx) -> bool:
-    dist_m = ctx.dist_to_robot_m
-    lo, hi = ctx.tuning.min_frontier_dist, ctx.tuning.max_frontier_dist
-    return not (lo > 0.0 and dist_m < lo) and not (hi > 0.0 and dist_m > hi)
+def keep_beyond_min_dist(ctx: CellCtx) -> bool:
+    return ctx.dist_to_robot_m >= ctx.tuning.min_frontier_dist
+
+
+def keep_within_max_dist(ctx: CellCtx) -> bool:
+    max_dist_m = ctx.tuning.max_frontier_dist
+    return max_dist_m <= 0.0 or ctx.dist_to_robot_m <= max_dist_m
+
+
+def keep_goal_outside_tolerance(ctx: CellCtx) -> bool:
+    """Keep cells whose goal is at least min_goal_dist_m from the robot."""
+    # Nav2 reports a goal inside its xy tolerance as reached without moving.
+    goal_dist_m = math.dist(ctx.goal_world_xy, ctx.robot_world_xy)
+    return goal_dist_m >= ctx.tuning.min_goal_dist_m
 
 
 def score_distance_to_preferred(ctx: CellCtx) -> float:
@@ -342,11 +383,15 @@ def score_clearance_bonus(ctx: CellCtx) -> float:
 
 
 def keep_clearance_floor(ctx: CellCtx) -> bool:
-    """Keep cells whose clearance >= inscribed radius + margin (reachability floor)."""
+    """Keep cells whose goal has clearance >= inscribed radius + margin.
+
+    Measured at the goal, not the frontier cell: the inset can move the goal
+    closer to a wall than its frontier cell is.
+    """
     # Kept low so corridors (max clearance ~ half the width) still yield goals; the
     # bonus does the "prefer open" work, not this.
     floor_m = ctx.tuning.robot_radius + ctx.tuning.clearance_margin_m
-    return ctx.clearance_cells * ctx.map_info.resolution >= floor_m
+    return ctx.goal_clearance_cells * ctx.map_info.resolution >= floor_m
 
 
 def make_min_size_filter(tuning: "FrontierTuning") -> Callable[[list[int]], bool]:
@@ -372,7 +417,13 @@ def build_registry(
     scorers: list[WeightedScorer] = [(tuning.w_distance, score_distance_to_preferred)]
     if tuning.use_novelty_scoring:
         scorers.append((tuning.w_novelty, score_novelty))
-    cell_filters: list[Filter] = [keep_off_blacklist, keep_within_dist_range]
+    cell_filters: list[Filter] = [
+        keep_off_blacklist,
+        keep_beyond_min_dist,
+        keep_within_max_dist,
+    ]
+    if tuning.min_goal_dist_m > 0.0:
+        cell_filters.append(keep_goal_outside_tolerance)
     if tuning.w_clearance > 0.0:
         cell_filters.append(keep_clearance_floor)
         scorers.append((tuning.w_clearance, score_clearance_bonus))
@@ -402,7 +453,8 @@ def cell_contexts(
 
     clearance is the per-tick field, or None when clearance scoring is off, in which
     case each cell's clearance_cells is inf. With a path_field, dist_to_robot_m is
-    the path length and cells no path reaches are left out.
+    the path length and cells no path reaches are left out. Each cell carries the
+    goal it would be sent as (inset_goal_xy) and the clearance there.
     """
     contexts: list[CellCtx] = []
     for cluster in clusters:
@@ -416,13 +468,22 @@ def cell_contexts(
                 dist_m = path_field.length_m(idx)
             if dist_m is None:
                 continue
-            clr = clearance[idx] if clearance is not None else float("inf")
+            goal_xy = inset_goal_xy(
+                idx, robot_xy, info, tuning.goal_inset_m, path_field
+            )
+            goal_row, goal_col = world_to_cell(goal_xy, info)
+            goal_idx = goal_row * info.width + goal_col
+            no_field = clearance is None
             contexts.append(
                 CellCtx(
                     world_xy=(wx, wy),
                     cell_index=idx,
                     dist_to_robot_m=dist_m,
-                    clearance_cells=clr,
+                    clearance_cells=float("inf") if no_field else clearance[idx],
+                    goal_world_xy=goal_xy,
+                    goal_clearance_cells=(
+                        float("inf") if no_field else clearance[goal_idx]
+                    ),
                     map_data=data,
                     map_info=info,
                     robot_world_xy=robot_xy,
@@ -570,6 +631,23 @@ def cell_out_of_range(
     return (min_dist > 0.0 and dist_m < min_dist) or (
         max_dist > 0.0 and dist_m > max_dist
     )
+
+
+def inset_goal_xy(
+    cell_index: int,
+    robot_xy: tuple[float, float],
+    info: MapInfo,
+    inset_m: float,
+    path_field: PathField | None,
+) -> tuple[float, float]:
+    """The goal for a frontier cell: the point inset_m back from it.
+
+    Along the path when there is a path field, so the goal stays on the
+    frontier's side of a wall; else straight toward the robot.
+    """
+    if path_field is None:
+        return nudge_toward_robot(cell_to_world(cell_index, info), robot_xy, inset_m)
+    return cell_to_world(path_field.goal_cell(cell_index, inset_m), info)
 
 
 def nudge_toward_robot(

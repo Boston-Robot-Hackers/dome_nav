@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # explore_context.py — data types and protocol for pluggable exploration algorithms
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-11-26
-# Updated: 2026-11-30
+# Updated: 2026-12-03
 # Open Source Under MIT license
 
 from collections.abc import Sequence
@@ -61,14 +61,15 @@ class GoalOutcome(Enum):
 class GoalDecision:
     outcome: GoalOutcome
     xy: tuple[float, float] | None = None
+    is_settled: bool = False  # blocked, and no later tick could free a goal
 
     @classmethod
     def new_goal(cls, xy: tuple[float, float]) -> "GoalDecision":
         return cls(GoalOutcome.NEW_GOAL, xy)
 
     @classmethod
-    def blocked(cls) -> "GoalDecision":
-        return cls(GoalOutcome.NO_TARGETS_BLOCKED)
+    def blocked(cls, is_settled: bool = False) -> "GoalDecision":
+        return cls(GoalOutcome.NO_TARGETS_BLOCKED, is_settled=is_settled)
 
     @classmethod
     def done(cls) -> "GoalDecision":

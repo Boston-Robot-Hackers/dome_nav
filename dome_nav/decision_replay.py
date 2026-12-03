@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # decision_replay.py — re-run goal scorers on recorded exploration decisions
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-30
-# Updated: 2026-12-01
+# Updated: 2026-12-03
 # Open Source Under MIT license
 """Replay decision records (decision_record.py) through alternative scorers.
 
@@ -42,7 +42,6 @@ from dome_nav.frontier_explorer import (
     cell_contexts,
     clearance_field,
     find_frontier_clusters,
-    nudge_toward_robot,
     score_cells,
     score_clearance_bonus,
     world_to_cell,
@@ -112,10 +111,10 @@ def no_clearance_bonus_goal(
         registry.cluster_filters,
         clearance_field(ctx.map_data, ctx.map_info),
     )
-    target = score_cells(cells, registry.cell_filters, scorers).best_xy()
-    if target is None:
+    scored = score_cells(cells, registry.cell_filters, scorers)
+    if not scored.survivors:
         return None
-    return nudge_toward_robot(target, ctx.robot_xy, tuning.goal_inset_m)
+    return scored.survivors[scored.best_index()].goal_world_xy
 
 
 def path_distance_goal(ctx: ExplorationContext, frontier: FrontierParams) -> XY | None:
@@ -187,7 +186,7 @@ def metre_cost_goal(ctx: ExplorationContext, frontier: FrontierParams) -> XY | N
     if not costed:
         return None
     best_cell, _ = min(costed, key=lambda pair: pair[1])
-    return nudge_toward_robot(best_cell.world_xy, ctx.robot_xy, tuning.goal_inset_m)
+    return best_cell.goal_world_xy
 
 
 SCORERS: dict[str, GoalScorer] = {

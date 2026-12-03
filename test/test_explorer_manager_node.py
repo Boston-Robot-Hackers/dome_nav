@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_explorer_manager_node.py — unit tests for ExplorerManagerNode
 # Author: Pito Salas and Claude Code
-# Version: 10
+# Version: 11
 # Created: 2026-11-23
-# Updated: 2026-12-02
+# Updated: 2026-12-03
 # Open Source Under MIT license
 
 import json
@@ -337,7 +337,7 @@ def test_handle_no_target_writes_telemetry_without_cluster_state(node):
     node.no_target_count = 0
     node.blacklist = set()
     node.telemetry.write_row = MagicMock()
-    node.handle_no_target((0.0, 0.0))
+    node.handle_no_target((0.0, 0.0), False)
     assert node.no_target_count == 1
     node.telemetry.write_row.assert_called_once()
     row = node.telemetry.write_row.call_args.args[0]
@@ -361,7 +361,7 @@ def test_no_frontier_streak_publishes_first_tick_only(node):
     node.events_pub.publisher.publish = MagicMock()
     node.telemetry.write_row = MagicMock()
     for _ in range(3):
-        node.handle_no_target((0.0, 0.0))
+        node.handle_no_target((0.0, 0.0), False)
     assert published_events(node) == ["no_frontier"]
     assert node.telemetry.write_row.call_count == 3
 
@@ -1270,7 +1270,7 @@ def test_blacklist_clear_is_an_important_event(node):
     node.blacklist = {(1.0, 1.0)}
     node.blacklist_cleared_once = False
     node.no_target_count = node.NO_TARGET_PATIENCE - 1
-    node.handle_no_target((0.0, 0.0))
+    node.handle_no_target((0.0, 0.0), False)
     assert published_events(node)[-1] == "blacklist_cleared"
     assert node.blacklist == set()
 
@@ -1441,7 +1441,7 @@ def test_snapshot_on_first_and_last_tick_of_a_no_target_streak(node):
     node.blacklist_cleared_once = True
     node.dump_exhaustion = MagicMock()
     for _ in range(node.NO_TARGET_PATIENCE):
-        node.handle_no_target((0.0, 0.0))
+        node.handle_no_target((0.0, 0.0), False)
     assert snapshot_triggers(node) == ["no_target_first", "no_target_last"]
 
 
@@ -1573,3 +1573,29 @@ def test_new_session_clears_a_pending_wait(node):
     fail_active_goal(node, (2.0, 2.0), (0.32, -0.53), START_OCCUPIED)
     node.reset_session()
     assert node.fresh_map_wait is None
+
+
+# --- TF46.14: patience running out ends done when nothing could change ---
+
+
+def run_out_of_patience(node, is_settled: bool):
+    node.state = "EXPL"
+    node.no_target_count = 0
+    node.blacklist = {(1.0, 1.0)}
+    node.dump_exhaustion = MagicMock()
+    for _ in range(node.NO_TARGET_PATIENCE):
+        node.handle_no_target((0.0, 0.0), is_settled)
+
+
+def test_settled_no_target_streak_ends_explored_done(node):
+    run_out_of_patience(node, is_settled=True)
+    assert node.state == "DONE"
+    assert node.session_outcome == ExploreArea.Result.EXPLORED_DONE
+    assert not node.blacklist_cleared_once
+
+
+def test_unsettled_no_target_streak_clears_the_blacklist_and_goes_on(node):
+    run_out_of_patience(node, is_settled=False)
+    assert node.state == "EXPL"
+    assert node.blacklist_cleared_once
+    assert node.blacklist == set()

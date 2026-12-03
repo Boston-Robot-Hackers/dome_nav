@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_launch_units — each launch unit starts exactly its own nodes (F36)
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-11-23
-# Updated: 2026-11-30
+# Updated: 2026-12-03
 # Open Source Under MIT license
 """Tests for `dome_nav.launch_units` with a fake BetterLaunch.
 
@@ -12,10 +12,14 @@ share path, so no launch framework or ROS graph is needed. DOME_HOME points
 at a temp dir so saved-map paths are checkable and nothing touches ~/.dome.
 """
 
+from pathlib import Path
+
 import pytest
+import yaml
 
 from dome_nav.launch_units import (
     EXPLORER_PARAMS,
+    NAV2_EXPLORE_CONFIG,
     UNITS,
     UnitArgs,
     start_unit,
@@ -158,6 +162,12 @@ class TestExplorer:
             "map_name": "lab",
             "use_sim_time": False,
         }
+
+    def test_no_goal_is_sent_inside_the_nav2_goal_tolerance(self):
+        config = Path(__file__).parent.parent / "config" / NAV2_EXPLORE_CONFIG
+        controller = yaml.safe_load(config.read_text())["controller_server"]
+        goal_checker = controller["ros__parameters"]["general_goal_checker"]
+        assert EXPLORER_PARAMS["min_goal_dist_m"] > goal_checker["xy_goal_tolerance"]
 
 
 class TestAnnouncer:

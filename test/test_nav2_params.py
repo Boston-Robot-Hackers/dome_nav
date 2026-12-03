@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_nav2_params.py — checks on the explore Nav2 parameter files
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-12-01
-# Updated: 2026-12-02
+# Updated: 2026-12-03
 # Open Source Under MIT license
 """Every Nav2 server that publishes velocity must use the same message type.
 
@@ -49,3 +49,11 @@ def test_global_static_layer_clears_the_robot_footprint(param_file: str):
     costmap = params["global_costmap"]["global_costmap"]["ros__parameters"]
     assert costmap["static_layer"]["footprint_clearing_enabled"] is True
     assert costmap["static_layer"]["restore_cleared_footprint"] is True
+
+
+def test_real_explore_planner_prefers_open_floor():
+    # Run wed03: at the upstream 1.0 the plan cut through a gap in clutter.
+    params = yaml.safe_load((CONFIG_DIR / "nav2_params_explore_real.yaml").read_text())
+    planner = params["planner_server"]["ros__parameters"]["GridBased"]
+    assert planner["plugin"] == "nav2_smac_planner::SmacPlanner2D"
+    assert planner["cost_travel_multiplier"] > 1.0

@@ -399,3 +399,129 @@ does not record `clearance_margin_m`.
 **The `band1` launch before it (19:20)** failed every plan with *"no valid
 path found"*: it had resumed the map saved at 17:14, as run `diag5` did.
 Fresh map names (`wed00`–`wed03`) planned normally.
+
+### Replay of `wed03` with TF46.10 and TF46.12 (2026-12-03)
+
+The 33 `wed03` decision records, picked again by the new code with
+`min_goal_dist_m` 0.6. Each record is replayed from its own map and robot
+position, so this shows the pick, not how the run would have gone on.
+
+**The floor question is answered.** The records carry `clearance_margin_m`
+0.2: the value reached the node. The floor was measured at the frontier
+cell; the goal is 0.3 m from it.
+
+| | Recorded | Replayed |
+|---|---|---|
+| Goals under 0.5 m from the robot | 21 | 0 |
+| Nearest goal to the robot | 0.22 m | 0.63 m |
+| Goals under 0.37 m from a wall | 13 | 0 |
+| Least wall clearance at a goal | 0.26 m | 0.38 m |
+
+- Wall clearance here is the explorer's own measure (map cells of 65 or
+  more), so goals 9 and 31 read 0.33 and 0.26 m, not 0.29 and 0.25 m.
+- Nine of the 13 goals under the floor are goals 22–30, one frontier
+  chosen nine times.
+- 21 goals were inside the tolerance; the run summary above counts 20
+  reached without moving. The difference is not looked into.
+- **Still short hops:** goals 22–30 replay to a goal 0.63–0.64 m away. The
+  robot would drive about 0.14 m and be inside the tolerance. Whether that
+  loops is for the robot run (TF46.13) to show.
+- Every record still yields a goal; none becomes blocked.
+
+### Run `thu5` (2026-12-03, 15:03–15:06): short, no bag
+
+First robot run with `min_goal_dist_m` 0.6. Stopped by shutdown after
+three minutes, so it is not the TF46.13 run.
+
+- 8 goals sent, 5 reached, 1 stuck (goal 4), 1 timeout (goal 7), 1 cut off.
+- Nearest goal 0.68 m from the robot. No goal reached without moving.
+
+### Run `thu08` (2026-12-03, 17:26–17:32): TF46.13, 15 of 17 reached
+
+Fresh map, all on the robot, `--options "d sl n e vo"`. Bag
+`~/bags/thu08` (564 s, 65 MB). Session ended on its own:
+`NO_TARGETS_BLOCKED`.
+
+| | `wed03` | `thu08` |
+|---|---|---|
+| Goals sent | 33 | 17 |
+| Reached | 28 (20 without moving) | 15 |
+| Failed | 5 | 2 (both stuck) |
+| Goals under 0.5 m from the robot | 21 | 0 |
+| Same frontier chosen again | 9 times | never |
+
+**TF46.10 holds.** The nearest goals were 0.62 m (goal 7) and 0.66 m
+(goal 9). The robot moved 0.10 and 0.14 m and was inside the tolerance:
+the short hop the replay predicted. Neither repeated.
+
+**The two failures:**
+
+- Goal 12, 5.4 m away at (2.29, 1.33): stuck after 40 s, moved 0.28 m.
+- Goal 13, 5.5 m away at (6.75, -1.25): stuck after 63 s, moved 4.69 m.
+- Not looked into yet; the bag has the costmaps and the velocity chain.
+
+**The end is I20 again.** 28 `no_frontier` ticks, reason `filtered`:
+70 raw clusters, 8 of them large, none yielding a goal, `rejected` empty.
+The blacklist was cleared once (2 entries) and nothing changed.
+
+- **Which filter refused them is not recorded:** `dropped` is written
+  only on a decision record, and a `no_frontier` tick writes none.
+- `keep_clearance_floor` is the likely one. It dropped the most cells in
+  every decision of the run (142–918 per decision).
+
+**Bag contents:** `/scan`, both costmaps, `/plan`, the three velocity
+topics, `/collision_monitor_state` (6 messages), `/tf`, `/odom`, `/map`.
+**`/navigate_to_pose/_action/status` has no messages.**
+
+**Coverage (seen by the user):** about 90% of the space mapped, walls
+mostly correct.
+
+**Not checked:** TF46.11
+(`cost_travel_multiplier` 3.0) against the plans in the bag; TF46.12's
+wall clearance at each goal.
+
+### Replay of the `thu08` end: the clearance floor blocked it
+
+The four `no_target` snapshots, picked again with the run's own tuning
+and with one value changed. Last tick (194 cells in the 8 large clusters):
+
+| Tuning | Clearance floor | Too near (`min_frontier_dist`) | Inside tolerance | Goal |
+|---|---|---|---|---|
+| As run (margin 0.20, floor 0.37 m) | 143 | 27 | 24 | none |
+| `clearance_margin_m` 0.05 (floor 0.22 m) | 123 | 27 | 24 | (2.87, -3.31) |
+| `min_goal_dist_m` 0 | 167 | 27 | — | none |
+
+- **The floor ended the run.** 20 cells pass a 0.22 m floor and none pass
+  0.37 m. Turning TF46.10's filter off frees no goal.
+- All four snapshots agree; the blacklist (13 cells while set) is not the
+  cause.
+- **This is I20's mechanism for this run:** refused by the explorer's own
+  filter, so `rejected` (costmap refusals) stays empty.
+- Whether the goal at (2.87, -3.31) is one the robot could reach is not
+  checked.
+
+**Decision (2026-12-03): the 0.37 m floor stays.** The aim is to map walls
+and space, and that does not need a goal nearer a wall than this. No
+fallback to a lower floor. Frontiers the floor refuses are left unvisited.
+
+### The 8 clusters left at the end of `thu08`
+
+All on the outer edge of the mapped space. Clearance is the best wall
+distance any goal in the cluster would have (floor 0.37 m).
+
+| # | Centre (x, y) | Length | Best goal clearance |
+|---|---|---|---|
+| 1 | (3.35, -3.23) | 1.90 m | 0.29 m |
+| 2 | (0.98, -4.76) | 1.70 m | 0.37 m |
+| 3 | (0.09, -4.08) | 1.65 m | 0.31 m |
+| 4 | (0.99, 0.48) | 1.20 m | 0.22 m |
+| 5 | (5.59, 4.75) | 1.15 m | 0.07 m |
+| 6 | (1.97, -4.63) | 0.85 m | 0.19 m |
+| 7 | (2.09, 1.29) | 0.65 m | 0.30 m |
+| 8 | (-0.49, -2.94) | 0.60 m | 0.17 m |
+
+- **None is a door** (the user, of 1, 4 and 7, the three that looked like
+  openings on the map). The run was complete.
+- Cluster 2 has 3 cells whose goal passes the floor; the robot was 0.39 m
+  from the cluster, so those goals were inside the tolerance.
+- So `NO_TARGETS_BLOCKED` was the wrong outcome for this run: TF46.14.

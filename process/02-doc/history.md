@@ -4,6 +4,22 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-12-03 — F46: goals the robot must drive to; run `thu08` complete
+
+- **TF46.10:** a goal nearer than the goal tolerance is no longer sent
+  (`min_goal_dist_m`, 0.6 on the robot). In `wed03`, 20 of 33 goals were
+  "reached" without moving; in `thu08`, none.
+- **TF46.11:** `cost_travel_multiplier` 1.0 → 3.0, a first guess.
+- **TF46.12:** the clearance floor is measured at the goal, not the
+  frontier cell.
+- **TF46.13:** robot runs `thu5` (short) and `thu08` (17 goals, 15
+  reached, about 90% mapped), with the full bag on the robot.
+- **Decided:** the 0.37 m clearance floor stays; frontiers it refuses are
+  left unvisited.
+- **TF46.14:** a run whose leftover frontiers are all settled ends
+  `EXPLORED_DONE`; `no_frontier` rows record `dropped`. The distance filter
+  is split into `keep_beyond_min_dist` and `keep_within_max_dist`.
+
 ## 2026-12-02 — F46 built; I21's open-floor stall traced to the MPPI critic gap
 
 - **F46 steps TF46.0–TF46.4 done:** footprint clearing on in the explore

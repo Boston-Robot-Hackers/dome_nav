@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_decision_replay.py — ranked candidates and decision replay (F41)
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-30
-# Updated: 2026-12-01
+# Updated: 2026-12-03
 # Open Source Under MIT license
 
 import json
@@ -56,6 +56,8 @@ def cell_at(dist_m: float, clearance_m: float, y: float = 0.0) -> CellCtx:
         cell_index=0,
         dist_to_robot_m=dist_m,
         clearance_cells=clearance_m / RESOLUTION,
+        goal_world_xy=(dist_m, y),
+        goal_clearance_cells=clearance_m / RESOLUTION,
         map_data=[],
         map_info=INFO,
         robot_world_xy=(0.0, 0.0),
@@ -223,21 +225,17 @@ def test_replay_counts_picks_with_no_path():
     assert summaries["path_distance"].no_path == 1
 
 
-def frontier_cell_clearance_m(ctx, goal_xy, inset_m: float) -> float:
-    """Clearance at the frontier cell a straight-nudged goal came from."""
-    reach_m = math.dist(goal_xy, ctx.robot_xy)
-    scale = (reach_m + inset_m) / reach_m
-    frontier_xy = tuple(
-        robot + (goal - robot) * scale for goal, robot in zip(goal_xy, ctx.robot_xy)
-    )
-    row, col = world_to_cell(frontier_xy, ctx.map_info)
+def goal_clearance_m(ctx, goal_xy) -> float:
+    """Clearance at the goal sent, which is where the floor is measured."""
+    row, col = world_to_cell(goal_xy, ctx.map_info)
     clearance = clearance_field(ctx.map_data, ctx.map_info)
     return clearance[row * ctx.map_info.width + col] * ctx.map_info.resolution
 
 
 def test_no_clearance_bonus_keeps_the_clearance_floor():
     ctx = room_ctx()
-    # Aim the distance scorer at a doorway cell beside the jamb, 0.05 m from wall.
+    # Aim the distance scorer at a doorway cell beside the jamb, 0.05 m from wall;
+    # its goal, 0.3 m back, is 0.30 m from the wall, under a 0.37 m floor.
     jamb_cell = (60 // 2 - 8) * 60 + 5
     jamb_m = math.dist(cell_to_world(jamb_cell, ctx.map_info), ctx.robot_xy)
     frontier = FrontierParams(
@@ -245,12 +243,13 @@ def test_no_clearance_bonus_keeps_the_clearance_floor():
         min_frontier_dist=0.0,
         frontier_buffer_cells=0,
         preferred_goal_distance=jamb_m - 0.3,
+        clearance_margin_m=0.20,
     )
     floor_m = frontier.robot_radius + frontier.clearance_margin_m
     dropped = no_clearance_goal(ctx, frontier)
     kept = no_clearance_bonus_goal(ctx, frontier)
-    assert frontier_cell_clearance_m(ctx, dropped, 0.3) < floor_m
-    assert frontier_cell_clearance_m(ctx, kept, 0.3) >= floor_m
+    assert goal_clearance_m(ctx, dropped) < floor_m
+    assert goal_clearance_m(ctx, kept) >= floor_m
 
 
 def test_record_from_before_path_distance_still_replays():

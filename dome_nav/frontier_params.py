@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # frontier_params.py — frontier-algorithm-owned tuning params and ROS declaration
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-11-26
-# Updated: 2026-12-01
+# Updated: 2026-12-03
 # Open Source Under MIT license
 
 from dataclasses import dataclass, fields
@@ -31,6 +31,13 @@ class FrontierParams:
     )
     max_frontier_dist: float = tuning_field(
         0.0, "Maximum goal distance (m); 0 = unlimited", important=True, dynamic=False
+    )
+    min_goal_dist_m: float = tuning_field(
+        0.0,
+        "Minimum distance (m) from the robot to the inset goal; 0 = off. "
+        "Set above Nav2's xy_goal_tolerance",
+        important=True,
+        dynamic=False,
     )
     goal_inset_m: float = tuning_field(
         0.3,

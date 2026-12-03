@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # explorer_manager_node.py — Nav2 exploration session manager, pluggable algorithm
 # Author: Pito Salas and Claude Code
-# Version: 9
+# Version: 10
 # Created: 2026-11-23
-# Updated: 2026-12-02
+# Updated: 2026-12-03
 # Open Source Under MIT license
 
 import functools
@@ -621,11 +621,14 @@ class ExplorerManagerNode(Node):
             return
         # No goal: EXPLORED_DONE ends the session; anything else debounces.
         if decision is not None and decision.outcome is GoalOutcome.EXPLORED_DONE:
-            self.dump_exhaustion(robot_xy)
-            self.session_outcome = ExploreArea.Result.EXPLORED_DONE
-            self.stop_exploring("DONE")
+            self.end_session(robot_xy, ExploreArea.Result.EXPLORED_DONE)
             return
-        self.handle_no_target(robot_xy)
+        self.handle_no_target(robot_xy, decision is not None and decision.is_settled)
+
+    def end_session(self, robot_xy: XY, outcome: int):
+        self.dump_exhaustion(robot_xy)
+        self.session_outcome = outcome
+        self.stop_exploring("DONE")
 
     def note_rejected(self, xy: XY, why: str):
         self.last_rejected.append(
@@ -656,7 +659,13 @@ class ExplorerManagerNode(Node):
         except OSError as error:
             self.get_logger().warning(f"Snapshot not written: {error}")
 
-    def handle_no_target(self, robot_xy: XY):
+    def handle_no_target(self, robot_xy: XY, is_settled: bool):
+        """Count a tick with no goal; end the session when patience runs out.
+
+        is_settled: every frontier left is one the explorer will never send, so
+        the session ends EXPLORED_DONE. Otherwise the blacklist is cleared once
+        for a retry, and the session then ends NO_TARGETS_BLOCKED.
+        """
         self.no_target_count += 1
         # Only the first tick of a streak is important; the rest are telemetry.
         summary = (
@@ -680,8 +689,11 @@ class ExplorerManagerNode(Node):
             self.write_snapshot("no_target_first", None, robot_xy)
         if self.no_target_count >= self.NO_TARGET_PATIENCE:
             self.write_snapshot("no_target_last", None, robot_xy)
-            # Blocked, not done (done comes via EXPLORED_DONE). Clear the blacklist
-            # once in case the growing map reopened stale entries; then give up.
+            if is_settled:
+                self.end_session(robot_xy, ExploreArea.Result.EXPLORED_DONE)
+                return
+            # Clear the blacklist once in case the growing map reopened stale
+            # entries; then give up.
             if not self.blacklist_cleared_once:
                 self.events.emit(
                     "blacklist_cleared",
@@ -693,9 +705,7 @@ class ExplorerManagerNode(Node):
                 self.blacklist_cleared_once = True
                 self.no_target_count = 0
                 return
-            self.dump_exhaustion(robot_xy)
-            self.session_outcome = ExploreArea.Result.NO_TARGETS_BLOCKED
-            self.stop_exploring("DONE")
+            self.end_session(robot_xy, ExploreArea.Result.NO_TARGETS_BLOCKED)
 
     def reset_session(self):
         self.state = "IDLE"

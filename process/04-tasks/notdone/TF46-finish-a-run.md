@@ -17,10 +17,11 @@
 | TF46.7 | Widen the costmap inflation | tried (run `diag4`): no gain; value not settled |
 | TF46.8 | Close the MPPI critic gap and test it | threshold 0.5 and upstream values in; runs `diag6`, `wed03`: no open-floor stall. Remaining values not settled |
 | TF46.9 | Keep explore goals off walls | `clearance_margin_m` 0.05 → 0.20; run `wed03` had goals 0.25 and 0.29 m from a wall. Check in TF46.12 |
-| TF46.10 | Minimum distance from robot to goal | not done |
-| TF46.11 | Keep the planner out of gaps the controller refuses | not done; choice of method open |
-| TF46.12 | Check the clearance floor; record it in telemetry | not done |
-| TF46.13 | Next robot run, with the full bag on the robot | not done |
+| TF46.10 | Minimum distance from robot to goal | done (2026-12-03): `min_goal_dist_m` 0.6 on the robot; live check in TF46.13 |
+| TF46.11 | Keep the planner out of gaps the controller refuses | `cost_travel_multiplier` 1.0 → 3.0 (2026-12-03), a first guess; live check in TF46.13 |
+| TF46.12 | Check the clearance floor; record it in telemetry | done (2026-12-03): floor now measured at the goal; live check in TF46.13 |
+| TF46.13 | Next robot run, with the full bag on the robot | run `thu08` done (2026-12-03): 15 of 17 reached, ended `NO_TARGETS_BLOCKED` with 8 large clusters left that the 0.37 m floor refuses, none a door; stuck goals 12 and 13 not looked into |
+| TF46.14 | Say why no goal was found; end as done when only the floor refuses | done (2026-12-03); live check in the next robot run |
 
 ## TF46.0 — Confirm how footprint clearing behaves
 
@@ -182,6 +183,19 @@ the collision monitor's hold distance once the value settles.
 **Test**: a unit test that a frontier whose inset goal falls inside the
 tolerance yields no goal at that point. Written with the fix.
 
+**Done (2026-12-03):**
+
+- **Cause:** `min_frontier_dist` is checked on the frontier cell; the goal
+  is then pulled `goal_inset_m` (0.3 m) toward the robot, so it could be
+  0.2 m away.
+- **Fix:** a new filter, `keep_goal_outside_tolerance`, on the distance
+  from the robot to the inset goal. New parameter `min_goal_dist_m`:
+  0.0 (off) by default, **0.6 on the robot**. The candidate is dropped,
+  not moved.
+- **Recorded:** each decision record now has `dropped`, the number of
+  cells each filter refused.
+- `test_launch_units.py` pins the robot value above `xy_goal_tolerance`.
+
 ### TF46.11 Keep the planner out of gaps the controller refuses
 
 - Run `wed03`, goals 11, 31, 32, 33: the plan ran 0.18–0.23 m from a wall
@@ -199,6 +213,26 @@ tolerance yields no goal at that point. Written with the fix.
 **Test**: a robot run past the same gap; `test_nav2_params.py` pins the
 value once settled.
 
+**Done so far (2026-12-03):**
+
+- **What is there:** the legs of a table, wires, and the operator's legs.
+  Clutter, not a passage. Marked on the map in the results file.
+- **Kilted source:** a step costs `1 + cost_travel_multiplier * cost / 252`
+  (`node_2d.cpp`). The impassable threshold is hard-coded at cost 253
+  (`GridCollisionChecker::inCollision`); no parameter sets it.
+- **Choice:** `cost_travel_multiplier` 1.0 → **3.0** in
+  `nav2_params_explore_real.yaml`. At cost 90 a step costs 2.07 times open
+  floor, up from 1.36.
+- **Only that file:** the `sim` and `real_mini` files use NavFn, which has
+  no such parameter.
+- **Not chosen:** a larger global `robot_radius`. It would bring back
+  *"Start occupied"* whenever the robot stands near a wall.
+- **Limit:** a preference, not a ban. A path always exists, so the *no
+  valid path* bullet above is not met. If TF46.13 still routes the robot
+  through a gap, the larger radius is next.
+- `test_nav2_params.py` pins the plugin and a value above upstream's 1.0.
+  The exact value is pinned once settled.
+
 ### TF46.12 Check the clearance floor; record it in telemetry
 
 - Run `wed03`: goals 9 and 31 were 0.29 and 0.25 m from a mapped wall when
@@ -211,6 +245,17 @@ value once settled.
 
 **Test**: a unit test on the floor with a wall 0.25 m from a candidate.
 
+**Done (2026-12-03):**
+
+- **0.20 did reach the node:** the `wed03` decision records carry
+  `clearance_margin_m` 0.2 in their tuning.
+- **Cause:** the floor was measured at the frontier cell, and the goal is
+  0.3 m from it.
+- **Fix:** `keep_clearance_floor` measures the clearance at the goal.
+- `session_start` now records `clearance_margin_m`, `robot_radius` and
+  `min_goal_dist_m`.
+- Replay of `wed03` with both fixes: results file, *Replay of `wed03`*.
+
 ### TF46.13 Next robot run, with the full bag on the robot
 
 - **Fresh map name.** A reused name resumes the old map and the planner
@@ -222,3 +267,64 @@ value once settled.
   two-launch route hangs (I31).
 
 **Test**: the run itself; results in the results file.
+
+**Done (2026-12-03):** run `thu08`; results file, *Run `thu08`* and the
+two sections after it.
+
+### TF46.14 Say why no goal was found; end as done when only the floor refuses
+
+- Run `thu08` ended `NO_TARGETS_BLOCKED` with 8 large clusters left. A
+  replay showed every one refused by the 0.37 m clearance floor, apart
+  from 3 cells whose goal the robot was already standing on.
+- **The floor stays** (decided 2026-12-03), and none of the 8 is a door.
+  So the run was complete, and the outcome name was wrong.
+
+**Part A: record the refusals.** Each `no_frontier` telemetry row carries
+`dropped`, the cells each filter refused, as a decision record does.
+
+**Part B: the right outcome.** When the patience window runs out, the
+session ends `EXPLORED_DONE` if every cell of every large cluster was
+refused for a reason that will not change:
+
+- its goal is under the clearance floor;
+- its goal is nearer the robot than `min_frontier_dist` or
+  `min_goal_dist_m` (the robot is already there).
+
+It ends `NO_TARGETS_BLOCKED`, as now, if any cell was refused by the
+blacklist, by the costmap (`rejected`), by `max_frontier_dist`, or
+because no path reaches it.
+
+- `session_end` records which of the two it was.
+- `spec.md` changes with it: *Ending*, and the `outcome` line of the
+  `ExploreArea` action.
+- `dome_mission` reads the outcome; it needs no change, but check its
+  handling of `EXPLORED_DONE` is what is wanted here.
+
+**Test**: unit tests, written with the change:
+
+- a map whose only large frontier is under the floor ends `EXPLORED_DONE`;
+- the same map with that frontier blacklisted, or costmap-rejected, ends
+  `NO_TARGETS_BLOCKED`;
+- a `no_frontier` row has `dropped`;
+- the `thu08` last snapshot, replayed, is classed as done.
+
+**Done (2026-12-03):**
+
+- **Part A:** each `no_frontier` row now has `dropped`.
+- **Part B:** a blocked decision carries `is_settled`
+  (`ScoredCells.is_settled`). When patience runs out on a settled tick the
+  session ends `EXPLORED_DONE`, without the blacklist-clear retry.
+- **The distance filter is split in two**, `keep_beyond_min_dist` and
+  `keep_within_max_dist`, since only the first is settled. `dropped` uses
+  the new names; `keep_within_dist_range` is gone.
+- **Too-small clusters count as settled**, so a map with only small
+  clusters left now ends done after the patience window. Before, it ended
+  blocked.
+- **With path distance on (F30, off today) a blocked tick is never
+  settled:** cells no path reaches are not counted in `dropped`.
+- `session_end` needs no new field: its `outcome` already says which.
+- **Tests:** 10 added; the `thu08` last snapshot is a fixture and replays
+  as settled. 488 pass (the 4 `test_map_validation` tests need a live
+  stack and were left out).
+- **`dome_mission` is unaffected:** `mission_fsm.py` `on_done` returns to
+  idle on either outcome.

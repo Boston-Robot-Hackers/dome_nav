@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # frontier_algorithm.py — default frontier exploration algorithm
 # Author: Pito Salas and Claude Code
-# Version: 4
+# Version: 5
 # Created: 2026-11-26
-# Updated: 2026-12-01
+# Updated: 2026-12-03
 # Open Source Under MIT license
 
 import math
@@ -25,9 +25,9 @@ from dome_nav.frontier_explorer import (
     cell_to_world,
     find_frontier_clusters,
     frontier_diag,
-    nudge_toward_robot,
     path_novelty_score,
     score_frontiers,
+    world_to_cell,
 )
 from dome_nav.frontier_params import (
     FrontierParams,
@@ -77,32 +77,25 @@ class FrontierAlgorithm:
                 tuning.max_frontier_dist,
                 self.latest_scored.path_field,
             )
+            self.latest_diag["dropped"] = self.latest_scored.dropped
             # No clusters -> done; clusters but all filtered -> blocked, not done.
             if not clusters:
                 return GoalDecision.done()
-            return GoalDecision.blocked()
+            return GoalDecision.blocked(self.latest_scored.is_settled())
         self.latest_diag = None
-        return GoalDecision.new_goal(self.inset_goal(target, ctx, tuning))
+        return GoalDecision.new_goal(self.inset_goal(ctx))
 
-    def inset_goal(
-        self,
-        target: tuple[float, float],
-        ctx: ExplorationContext,
-        tuning: "FrontierTuning",
-    ) -> tuple[float, float]:
-        """Pull the goal goal_inset_m back from its frontier cell.
-
-        Along the path when the pick was made on path lengths, so the goal stays
-        on the frontier's side of a wall; else straight toward the robot.
-        """
+    def inset_goal(self, ctx: ExplorationContext) -> tuple[float, float]:
+        """The picked cell's goal (inset_goal_xy); stash its path length if any."""
         scored = self.latest_scored
+        goal_xy = scored.survivors[scored.best_index()].goal_world_xy
         if scored.path_field is None:
             self.latest_path_m = None
-            return nudge_toward_robot(target, ctx.robot_xy, tuning.goal_inset_m)
-        frontier_cell = scored.survivors[scored.best_index()].cell_index
-        goal_cell = scored.path_field.goal_cell(frontier_cell, tuning.goal_inset_m)
+            return goal_xy
+        goal_row, goal_col = world_to_cell(goal_xy, ctx.map_info)
+        goal_cell = goal_row * ctx.map_info.width + goal_col
         self.latest_path_m = scored.path_field.length_m(goal_cell)
-        return cell_to_world(goal_cell, ctx.map_info)
+        return goal_xy
 
     def goal_path_m(self) -> float | None:
         """Path length to the last goal returned; None when it had none."""
@@ -190,6 +183,7 @@ class FrontierAlgorithm:
             "nearest_candidate_m": round(
                 min(cell.dist_to_robot_m for cell in scored.survivors), 3
             ),
+            "dropped": scored.dropped,
         }
         if self.latest_path_m is not None:
             record["path_m"] = round(self.latest_path_m, 3)
@@ -202,6 +196,9 @@ class FrontierAlgorithm:
             "min_frontier_dist": fp.min_frontier_dist,
             "max_frontier_dist": fp.max_frontier_dist,
             "goal_inset": fp.goal_inset_m,
+            "min_goal_dist_m": fp.min_goal_dist_m,
+            "robot_radius": fp.robot_radius,
+            "clearance_margin_m": fp.clearance_margin_m,
             "min_frontier_size": fp.min_frontier_size,
             "use_novelty_scoring": fp.use_novelty_scoring,
             "preferred_goal_distance": fp.preferred_goal_distance,

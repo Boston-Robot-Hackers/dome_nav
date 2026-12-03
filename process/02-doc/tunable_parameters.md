@@ -93,7 +93,8 @@ registers itself. All runtime-configurable.
 | Parameter | Default | Type | What it tunes |
 |---|---|---|---|
 | `min_frontier_size` | `15` | int | Drop frontier clusters smaller than this many cells (frontier_explorer.py:299-300). |
-| `min_frontier_dist` | `1.3` | float | Goal must be at least this far from the robot (0 disables). |
+| `min_frontier_dist` | `1.3` | float | The frontier cell must be at least this far from the robot (0 disables). The goal is `goal_inset_m` nearer. |
+| `min_goal_dist_m` | `0.0` | float | The inset goal must be at least this far from the robot (0 disables). Robot: `0.6`, above Nav2's `xy_goal_tolerance` 0.5, or Nav2 reports the goal reached without moving. |
 | `max_frontier_dist` | `0.0` (unlimited) | float | Upper bound on robot-to-goal distance (0 disables). |
 | `preferred_goal_distance` | `1.0` | float | Target travel distance per goal; scoring minimizes \|actual reach − preferred\| (frontier_explorer.py:269-273). Algorithm-owned (F34 T03); `HelloWorldAlgorithm` declares its own same-named step param. |
 | `goal_inset_m` | `0.3` | float | Pull the frontier goal this far toward the robot so it stays inside the costmap (frontier_explorer.py:460-474). ROS-declared but set by no launch file in the repo. |
@@ -108,7 +109,7 @@ registers itself. All runtime-configurable.
 | `w_novelty` | `1.0` | float | Weight of the novelty scorer (only when `use_novelty_scoring` is on). |
 | `w_clearance` | `1.0` | float | Weight of the clearance scorer; `0.0` disables both the clearance bonus and the clearance floor filter (frontier_explorer.py:323-325, 396-397). |
 | `robot_radius` | `0.17` | float | Inscribed radius used for the clearance floor (frontier_explorer.py:291-296). |
-| `clearance_margin_m` | `0.05` | float | Clearance floor = `robot_radius + clearance_margin_m`. |
+| `clearance_margin_m` | `0.05` | float | Clearance floor = `robot_radius + clearance_margin_m`, measured at the inset goal. |
 
 ---
 
@@ -160,7 +161,7 @@ slam_toolbox defaults. All runtime-configurable via launch-file selection.
 | File | Key tuned values |
 |---|---|
 | `nav2_params_explore_sim.yaml` | goal_checker `xy_goal_tolerance 0.5`, `yaw_goal_tolerance 3.15`; progress_checker `required_movement_radius 0.3`, `movement_time_allowance 30.0`; MPPI `batch_size 1000`, `vx_max/min ±0.45`, `az_max 3.2`; costmaps `robot_radius 0.15`, local 5×5 m `cost_scaling_factor 30.0`, global `lethal_cost_threshold 65`, `unknown_cost_value -1`, obstacle_layer dropped, `inflation_radius 0.7`; velocity_smoother max `[0.6, 0, 1.9]`; collision_monitor `time_before_collision 1.2` (FootprintApproach disabled) |
-| `nav2_params_explore_real.yaml` (real explore) | `yaw_goal_tolerance 1.0`; MPPI `vx_max 0.4`, `vx_min -0.28`, `wz_max 1.0`, `batch_size 1000`; planner = **SmacPlanner2D**; costmaps `robot_radius 0.15`, local and global `inflation_radius 0.5` with `cost_scaling_factor 4.0`, `lethal_cost_threshold 65`, `unknown_cost_value -1`, obstacle_layer dropped; rotation_shim `max_rotational_vel 1.4` / `min_rotational_vel 0.3`; velocity_smoother max `[0.6, 0, 1.4]` |
+| `nav2_params_explore_real.yaml` (real explore) | `yaw_goal_tolerance 1.0`; MPPI `vx_max 0.4`, `vx_min -0.28`, `wz_max 1.0`, `batch_size 1000`; planner = **SmacPlanner2D** with `cost_travel_multiplier 3.0`; costmaps `robot_radius 0.15`, local and global `inflation_radius 0.5` with `cost_scaling_factor 4.0`, `lethal_cost_threshold 65`, `unknown_cost_value -1`, obstacle_layer dropped; rotation_shim `max_rotational_vel 1.4` / `min_rotational_vel 0.3`; velocity_smoother max `[0.6, 0, 1.4]` |
 | `nav2_params_explore_real_mini.yaml` | Upstream-verbatim annotated variant: MPPI `time_steps 36`, `vx_max/min ±0.25`; costmap `robot_radius 0.17`, local `inflation_radius 0.4`, global `cost_scaling_factor 2.5`; velocity_smoother `±0.25` linear; collision_monitor `time_before_collision 1.0` |
 | `nav2_params_real.yaml` (nav mode; was also slam before robot.launch.py) | critic `threshold_to_consider 0.5`; `lethal_cost_threshold 65`, `unknown_cost_value -1` |
 | `nav2_params_localization_real.yaml` (nav mode) | costmap `robot_radius 0.15`; local `cost_scaling_factor 30.0` / `inflation_radius 0.17`, global 15.0 / 0.3; `lethal_cost_threshold 65` |

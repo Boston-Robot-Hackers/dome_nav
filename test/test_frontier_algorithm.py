@@ -1,29 +1,39 @@
 #!/usr/bin/env python3
 # test_frontier_algorithm.py — unit tests for FrontierAlgorithm (pure Python, no ROS2)
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-26
-# Updated: 2026-11-30
+# Updated: 2026-12-03
 # Open Source Under MIT license
 
+import json
 import math
+from pathlib import Path
+
 import pytest
+
+from dome_nav.decision_record import decode_context
 from dome_nav.explore_context import (
     ExplorationContext,
     ExploreParams,
+    GoalDecision,
     GoalOutcome,
     RenderContext,
 )
-from dome_nav.frontier_params import FrontierParams, merge_tuning
 from dome_nav.frontier_algorithm import FrontierAlgorithm
 from dome_nav.frontier_explorer import MapInfo
+from dome_nav.frontier_params import FrontierParams, merge_tuning
 
 
 # Default frontier tuning for the tiny test maps: accept single-cell clusters,
 # no min-distance floor, one buffer ring. Frontier tuning now lives in
 # FrontierParams (F23 T03), constructed into the algorithm, not in ExploreParams.
 def make_frontier_params(**overrides) -> FrontierParams:
-    base = dict(min_frontier_size=1, min_frontier_dist=0.0, frontier_buffer_cells=1)
+    base = {
+        "min_frontier_size": 1,
+        "min_frontier_dist": 0.0,
+        "frontier_buffer_cells": 1,
+    }
     base.update(overrides)
     return FrontierParams(**base)
 
@@ -365,6 +375,18 @@ def test_session_params_include_novelty_settings():
     assert params["use_novelty_scoring"] is True
 
 
+def test_session_params_include_the_goal_floors():
+    algo = make_algo(
+        make_frontier_params(
+            robot_radius=0.2, clearance_margin_m=0.07, min_goal_dist_m=0.6
+        )
+    )
+    params = algo.session_params()
+    assert params["robot_radius"] == 0.2
+    assert params["clearance_margin_m"] == 0.07
+    assert params["min_goal_dist_m"] == 0.6
+
+
 # --- F39: ROS-free hooks (marker_spec, frontier_count, apply_params) ---
 
 
@@ -431,3 +453,65 @@ def test_apply_params_replaces_frontier_params():
     algo.apply_params(tuned)
     assert algo.frontier_params.min_frontier_size == 42
     assert FrontierAlgorithm.tuning_cls is FrontierParams
+
+
+# --- TF46.14: a blocked decision says whether anything could still change ---
+
+THU08_END = (
+    Path(__file__).parent / "fixtures" / "explore-2026-12-03-thu08-end.decisions.jsonl"
+)
+
+
+def test_blocked_by_min_distance_is_settled_and_counted():
+    info = make_info(5, 1)
+    ctx = make_ctx([0, 0, 0, -1, -1], info, robot_xy=(0.0, 0.0))
+    algo = make_algo(make_frontier_params(min_frontier_dist=100.0))
+    decision = algo.next_goal(ctx)
+    assert decision.outcome is GoalOutcome.NO_TARGETS_BLOCKED
+    assert decision.is_settled
+    assert algo.telemetry_extra()["dropped"] == {"keep_beyond_min_dist": 1}
+
+
+def test_blocked_by_too_small_clusters_is_settled():
+    info = make_info(6, 1)
+    ctx = make_ctx([0, 0, 0, 0, -1, -1], info)
+    algo = make_algo(make_frontier_params(min_frontier_size=5))
+    assert algo.next_goal(ctx).is_settled
+
+
+def test_blocked_by_max_distance_is_not_settled():
+    info = make_info(5, 1)
+    ctx = make_ctx([0, 0, 0, -1, -1], info, robot_xy=(0.0, 0.0))
+    algo = make_algo(make_frontier_params(max_frontier_dist=0.1))
+    decision = algo.next_goal(ctx)
+    assert decision.outcome is GoalOutcome.NO_TARGETS_BLOCKED
+    assert not decision.is_settled
+
+
+def test_blocked_by_blacklist_is_not_settled():
+    info = make_info(6, 1)
+    ctx = make_ctx(
+        [0, 0, 0, 0, -1, -1],
+        info,
+        blacklist={(2.5, 0.5)},
+        shared=ExploreParams(blacklist_radius=1.0),
+    )
+    assert not make_algo().next_goal(ctx).is_settled
+
+
+def thu08_end_decision(blacklist: list) -> GoalDecision:
+    record = json.loads(THU08_END.read_text())
+    record["blacklist"] = blacklist
+    algo = FrontierAlgorithm(FrontierParams(**record["algorithm"]["tuning"]))
+    return algo.next_goal(decode_context(record))
+
+
+def test_end_of_run_thu08_is_settled():
+    # 8 large clusters left, every goal under the 0.37 m floor or under the robot.
+    decision = thu08_end_decision([])
+    assert decision.outcome is GoalOutcome.NO_TARGETS_BLOCKED
+    assert decision.is_settled
+
+
+def test_end_of_run_thu08_with_a_blacklisted_frontier_is_not_settled():
+    assert not thu08_end_decision([[3.35, -3.23]]).is_settled

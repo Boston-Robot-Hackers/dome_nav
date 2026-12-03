@@ -216,8 +216,9 @@ by dome2's `test/test_launch_conventions.py`). What it means for dome_nav:
   - Goal: `map_name` (empty = the running session's map).
   - Feedback: `frontiers_remaining`, `explored_area_m2`, `current_goal` (map
     frame).
-  - Result `outcome`: `EXPLORED_DONE` (no frontiers left), `STOPPED` (goal
-    cancelled), `NO_TARGETS_BLOCKED` (frontiers remain, none reachable).
+  - Result `outcome`: `EXPLORED_DONE` (no frontier left that the explorer
+    would ever send), `STOPPED` (goal cancelled), `NO_TARGETS_BLOCKED`
+    (a frontier remains that it would send, and cannot).
   - One session at a time; a second goal is rejected while exploring.
   - Cancel = "explore stop".
 
@@ -270,9 +271,12 @@ dome_nav does **not** subscribe to `/intent` and has no `nav_status` topic
   hopeless goal ends. The **goal timeout** is only a ceiling that grows with
   goal distance: 30 s plus the distance at 0.1 m/s, the speed measured on the
   robot (F41).
-- **Ending:** `EXPLORED_DONE` when the algorithm finds no frontiers;
-  `NO_TARGETS_BLOCKED` after a patience window with frontiers left but none
-  usable.
+- **Ending:** `EXPLORED_DONE` when the algorithm finds no frontiers, or
+  after a patience window in which every frontier left is *settled*: too
+  small, its goal under the clearance floor, or the robot already at it.
+  `NO_TARGETS_BLOCKED` after the patience window when any frontier left is
+  refused for another reason: blacklisted, refused by the costmap, beyond
+  `max_frontier_dist`, or (with path distance on) possibly unreached.
 - **Precondition:** start in free space, ≥ 0.2 m from obstacles (start-wedge,
   F29 deferred).
 - **Start occupied** (F46): the global costmap's static layer treats the

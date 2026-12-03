@@ -253,6 +253,10 @@ planner_server:
       tolerance: 0.1  # CHANGED from 0.5: 0.5 let an unreachable frontier goal snap to a path ending ~0.5m short; stacked with goal_checker xy_goal_tolerance 0.5 that faked "reached" ~0.93m away without moving (livelock). 0.1 -> unreachable goal aborts (NO_VALID_PATH) so the explorer blacklists and reselects.
       use_astar: false
       allow_unknown: true
+      # A step costs 1 + multiplier * cost / 252. At 1.0 the planner cut
+      # through a 0.4 m gap in clutter that the controller refused (run
+      # wed03). First guess, not settled (TF46.11).
+      cost_travel_multiplier: 3.0  # upstream: 1.0
       max_iterations: 1000000  # new (not in upstream)
       max_planning_time: 2.0  # new (not in upstream)
 smoother_server:
