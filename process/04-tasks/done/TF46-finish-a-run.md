@@ -12,20 +12,20 @@
 | TF46.2 | Record what the stall needs | done (2026-12-02) |
 | TF46.3 | Tests | done (2026-12-02) |
 | TF46.4 | Spec, notes, design note | done (2026-12-02) |
-| TF46.5 | Two robot runs: the stage R gate | not done |
-| TF46.6 | Write up the stall (I21) | `diag2` written up (2026-12-02); `thu08` goals 12 and 13 traced (2026-12-03): goals in unknown cells behind a wall. I21 not yet updated |
-| TF46.7 | Widen the costmap inflation | tried (run `diag4`): no gain; value not settled; global `cost_scaling_factor` 4.0 → 3.0 for the next run (TF46.18) |
-| TF46.8 | Close the MPPI critic gap and test it | threshold 0.5 and upstream values in; runs `diag6`, `wed03`: no open-floor stall. `thu08`: none either. Remaining values not settled |
-| TF46.9 | Keep explore goals off walls | `clearance_margin_m` 0.05 → 0.20; run `wed03` had goals 0.25 and 0.29 m from a wall. Settled (2026-12-03): floor measured at the goal (TF46.12); 0.37 m stays |
+| TF46.5 | Two robot runs: the stage R gate | done (2026-12-04): passed on `thu08` and `thu11`, with caveats (results file) |
+| TF46.6 | Write up the stall (I21) | done (2026-12-04): four causes and their cures in I21; closing I21 proposed |
+| TF46.7 | Widen the costmap inflation | done; settled 2026-12-04 (owner): radius 0.5 m on both costmaps, pinned by test. `diag4` showed no gain from the width alone |
+| TF46.8 | Close the MPPI critic gap and test it | done; settled 2026-12-04 (owner): both thresholds 0.5, upstream values in; equality pinned by test |
+| TF46.9 | Keep explore goals off walls | done: `clearance_margin_m` 0.05 → 0.20; run `wed03` had goals 0.25 and 0.29 m from a wall. Settled (2026-12-03): floor measured at the goal (TF46.12); 0.37 m stays |
 | TF46.10 | Minimum distance from robot to goal | done (2026-12-03): `min_goal_dist_m` 0.6 on the robot; live check in TF46.13 |
-| TF46.11 | Keep the planner out of gaps the controller refuses | `cost_travel_multiplier` 1.0 → 3.0 (2026-12-03), a first guess. `thu08`: plans still cross cost 96 when the goal lies beyond; value not settled; 3.0 → 5.0 for the next run (TF46.18) |
+| TF46.11 | Keep the planner out of gaps the controller refuses | done; settled 2026-12-04 (owner): `cost_travel_multiplier` 5.0, pinned by test. A preference, not a ban |
 | TF46.12 | Check the clearance floor; record it in telemetry | done (2026-12-03): floor now measured at the goal; live check in TF46.13 |
-| TF46.13 | Next robot run, with the full bag on the robot | run `thu08` done (2026-12-03): 15 of 17 reached, ended `NO_TARGETS_BLOCKED` with 8 large clusters left that the 0.37 m floor refuses, none a door; stuck goals 12 and 13 traced (TF46.6) |
+| TF46.13 | Next robot run, with the full bag on the robot | done: run `thu08` done (2026-12-03): 15 of 17 reached, ended `NO_TARGETS_BLOCKED` with 8 large clusters left that the 0.37 m floor refuses, none a door; stuck goals 12 and 13 traced (TF46.6) |
 | TF46.14 | Say why no goal was found; end as done when only the floor refuses | done (2026-12-03); seen live in run `thu11` |
-| TF46.15 | Count cells no path reaches; run with path distance on | code done (2026-12-03); run `thu10` had the flag off (`ros2 param set` has no effect); robot run not done |
-| TF46.16 | A smaller footprint for the collision monitor | 0.14 m circle and test in (2026-12-03); run `thu11`: the monitor never acted, no freeze; wall test not recorded |
+| TF46.15 | Count cells no path reaches; run with path distance on | done (2026-12-04): run `fri01`, no goal in an unknown cell, ended `EXPLORED_DONE`; flag stays on by default (owner) |
+| TF46.16 | A smaller footprint for the collision monitor | done (2026-12-04): 0.14 m circle; `thu11` no freeze; wall test passed at 2 cm, nose-on and side-on |
 | TF46.17 | Measure the clearance floor exactly | done (2026-12-03): code and tests; in use in run `thu11` |
-| TF46.18 | Plans further from walls | values in (2026-12-03), first guesses; run `thu11` done, plan costs not yet compared |
+| TF46.18 | Plans further from walls | done; settled 2026-12-04 (owner): multiplier 5.0, global `cost_scaling_factor` 3.0. `thu11` against `thu08`: nearest tenth of plan poses 0.29 → 0.36 m from a wall |
 
 ## TF46.0 — Confirm how footprint clearing behaves
 
@@ -324,8 +324,9 @@ because no path reaches it.
 - **Too-small clusters count as settled**, so a map with only small
   clusters left now ends done after the patience window. Before, it ended
   blocked.
-- **With path distance on (F30, off today) a blocked tick is never
-  settled:** cells no path reaches are not counted in `dropped`.
+- **With path distance on (F30, off today) a blocked tick was never
+  settled:** cells no path reached were not counted in `dropped`.
+  Changed by TF46.15, which counts them as `no_path`, a settled refusal.
 - `session_end` needs no new field: its `outcome` already says which.
 - **Tests:** 10 added; the `thu08` last snapshot is a fixture and replays
   as settled. 488 pass (the 4 `test_map_validation` tests need a live
@@ -340,11 +341,14 @@ because no path reaches it.
   (F30) picks a reachable goal for both.
 - **The next robot run has the flag on.** Whether it becomes the default
   is TF30.11's question, answered after the run.
-- **How to turn it on is open.** The plan was `ros2 param set` before
-  exploring starts, not `EXPLORER_PARAMS`. Run `thu10` (2026-12-03)
-  showed that does nothing: the explorer reads its parameters once at
-  startup. The flag has to be given at launch; the way is not yet
-  agreed.
+- **How it is turned on (2026-12-04): `use_path_distance: True` in
+  `EXPLORER_PARAMS`** (`launch_units.py`), so every robot launch of the
+  `explorer` unit has it. The first plan, `ros2 param set` before
+  exploring starts, does nothing (run `thu10`): the explorer reads its
+  parameters once at startup. Take the line out again if TF30.11
+  decides against it.
+- `robot_explore.launch.py` has its own copy of the values and does not
+  get the flag; it is due to be retired (TF36.5).
 - That run is also TF46.5's second run, and the live check of TF46.11,
   TF46.14 and TF30.11.
 
@@ -353,7 +357,7 @@ because no path reaches it.
 - With path distance on, `dropped` counts the cells no path reaches, as
   `no_path`.
 - **`no_path` is a settled refusal**, so such a run can end
-  `EXPLORED_DONE`. *My judgment, not yet agreed:* nothing changes while
+  `EXPLORED_DONE`. **Agreed (owner, 2026-12-04).** Nothing changes while
   the robot has no goal to drive to. The cost is that a room behind a
   gap narrower than the robot is reported as done, not blocked.
 - `session_start` records `use_path_distance`.
@@ -390,8 +394,13 @@ because no path reaches it.
 **Test**: a parameter-file test, written with the change. Then, on the
 robot:
 
-- **Wall test:** place the robot by hand with its side 1 to 2 cm from a
-  wall, send an explore goal, and check it drives away.
+- **Wall test:** place the robot by hand 1 to 2 cm from a wall, once
+  nose-on and once side-on, with no explore goal. Publish a slow
+  straight command on `/cmd_vel_smoothed` (the monitor's input) that
+  leads away or along the wall, and check the robot moves. *Not* an
+  explore goal: that close, Nav2 counts the start as in collision, which
+  is F29's question and would hide the monitor's answer. Result:
+  `TF46-results.md`, *TF46.16 wall test*.
 - The next robot run: no goal ends `stuck` with `/cmd_vel` silent.
 
 ### TF46.17 Measure the clearance floor exactly
@@ -436,3 +445,25 @@ count got wrong. 492 pass.
 **Test**: the robot run: the worst global cost crossed by each plan,
 against `thu08` (results file, *TF46.11*). `test_nav2_params.py` pins the
 values once settled.
+
+### Values settled (2026-12-04)
+
+**Decided (owner):** the Nav2 values of TF46.7, 8, 11 and 18 in
+`nav2_params_explore_real.yaml` are settled as they stand.
+
+| Value | Settled at |
+|---|---|
+| Inflation radius, both costmaps | 0.5 m |
+| `cost_scaling_factor` | local 4.0, global 3.0 |
+| `GoalCritic` and `PathFollowCritic` thresholds | 0.5 and 0.5 |
+| SmacPlanner2D `cost_travel_multiplier` | 5.0 |
+
+**Tests** (`test_nav2_params.py`, 9 cases added; 504 pass):
+
+- every explore file's inflation radius exceeds its robot radius by at
+  least 0.2 m, on both costmaps;
+- every explore file has the two critic thresholds equal;
+- the real file's multiplier is 5.0 (it was "above 1.0").
+
+`cost_scaling_factor` is not pinned by a test. `near_collision_cost`
+(TF46.8) stays at 253 and was not experimented with.

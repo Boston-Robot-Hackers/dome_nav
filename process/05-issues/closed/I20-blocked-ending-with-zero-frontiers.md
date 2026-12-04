@@ -76,3 +76,29 @@ cause is the node dropping candidates whose inset goal is lethal in the
 global costmap; those drops are not in telemetry. Detail:
 `process/04-tasks/results/TF41-results.md`, *Fourth result*.
 
+
+## Resolution (closed 2026-12-04)
+
+**Fixed by TF46.14** (commit `45dba1f`, 2026-12-03). When the patience
+window runs out, the session ends `EXPLORED_DONE` if every frontier left
+is one the explorer will never send, and `NO_TARGETS_BLOCKED` otherwise.
+
+The three mechanisms found under this issue:
+
+- **Only small clusters left** (the `f39sim` theory): too-small clusters
+  now count as settled, so the session ends done. Covered by a unit
+  test; not seen in a live run since the change.
+- **The clearance floor refuses every large cluster** (`thu08`): ends
+  done. Seen live in run `thu11`, which ended `EXPLORED_DONE` with 6
+  clusters left, all refused by the floor or under the robot.
+- **The costmap refuses the goals** (`f41full3-3`, likely): still ends
+  `NO_TARGETS_BLOCKED`, which is the right name for it. Since F45 the
+  `rejected` list and the snapshots say which goals and why.
+
+**With path distance on (F30):** a cell no path reaches is a settled
+refusal too (TF46.15, agreed by the owner 2026-12-04), so such a run can
+also end `EXPLORED_DONE`. Not yet seen live.
+
+Detail: `process/04-tasks/done/TF46-finish-a-run.md`, *TF46.14*;
+`process/04-tasks/results/TF46-results.md`, *Replay of the `thu08` end*
+and *Run `thu11`*.

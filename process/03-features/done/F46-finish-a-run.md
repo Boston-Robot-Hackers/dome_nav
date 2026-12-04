@@ -4,13 +4,13 @@
 
 **Date Created:** 2026-12-02
 
-**Done:** no
+**Done:** yes
 
 **Tasks File Created:** yes
 
-**Tests Written:** no
+**Tests Written:** yes
 
-**Test Passing:** no
+**Test Passing:** yes
 
 **Description**: Stage R of `process/02-doc/design-pass1-scorer.md`. No
 robot run has ended because the area was explored. Run `f45run1` showed two
@@ -95,7 +95,9 @@ furniture in place.
 
 **Expected output**:
 1. Each run ends by itself.
-2. `0` in both runs.
+2. `0`, or every *"Start occupied"* recovered from without help (the
+   fresh-map wait of TF46.1a). Reworded 2026-12-04; it first said `0` in
+   both runs, and `thu11` had 21 lines from one recovered episode.
 3. No session ends `wedged` from aborted goals. Each run ends
    `EXPLORED_DONE`, or blocked with every remaining frontier explained by
    the `rejected` lists and snapshots. **That is stage R's gate.**

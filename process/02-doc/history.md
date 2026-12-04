@@ -4,6 +4,28 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-12-04 — F46 and F30 closed; path distance on by default
+
+- **TF46.16 wall test:** at 2 cm from a wall, nose-on and side-on, the
+  collision monitor passed a command published by hand on
+  `/cmd_vel_smoothed`. The explore-goal version of the test was dropped:
+  that close, Nav2 counts the start as in collision.
+- **TF46.5:** the stage R gate passed on `thu08` and `thu11`, with
+  caveats. F46's expected output now allows a recovered *"Start
+  occupied"*.
+- **Path distance** is on in `EXPLORER_PARAMS`; `no_path` agreed as a
+  settled refusal.
+- **Run `fri01`:** 13 goals, 11 reached, none stuck, none sent to an
+  unknown cell (`thu08` 10, `thu11` 5); ended `EXPLORED_DONE`. Two
+  aborts from a leg below the lidar. No bag.
+- **Replay of its end:** with the flag off it stops at the same point.
+  205 of the 222 `no_path` cells are frontier cells within the robot's
+  radius of a wall; 17 are cut off.
+- **TF46.18:** `thu11`'s plans run a little further off walls than
+  `thu08`'s (nearest tenth of poses 0.29 → 0.36 m).
+- **Nav2 values settled** and pinned by test (TF46.7, 8, 11, 18).
+- **Closed:** F46, F30, I20, I21 (four causes of the stall, each cured).
+
 ## 2026-12-03 (evening) — F46: the wall freeze cured; run `thu11` ends as done
 
 - **`thu08` goals 12 and 13 traced:** both sent to an unknown cell behind

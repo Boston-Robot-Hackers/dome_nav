@@ -220,6 +220,15 @@ dome_nav's writer migrated in F38. `dome_control` (`telemetryDDMMYY.csv`) and
   keep 0.17 m. The other parameter files still use the costmap's
   footprint.
 
+- **Testing the monitor by hand:** publish on its input, not on
+  `/cmd_vel`, which goes around it. With the stack up and no goal:
+  `ros2 topic pub -r 10 /cmd_vel_smoothed geometry_msgs/msg/Twist "{linear: {x: -0.05}}"`.
+  Passed at 2 cm from a wall (2026-12-04).
+- **Path distance is on for the real robot** (`EXPLORER_PARAMS`,
+  2026-12-04). In `dropped`, `no_path` mostly counts frontier cells
+  within the robot's radius of a wall, not rooms cut off (`fri01`: 205
+  of 222).
+
 ## Collision monitor probe commands (F29 investigation, deferred)
 
 ```bash

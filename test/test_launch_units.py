@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_launch_units — each launch unit starts exactly its own nodes (F36)
 # Author: Pito Salas and Claude Code
-# Version: 4
+# Version: 5
 # Created: 2026-11-23
-# Updated: 2026-12-03
+# Updated: 2026-12-04
 # Open Source Under MIT license
 """Tests for `dome_nav.launch_units` with a fake BetterLaunch.
 
@@ -12,11 +12,13 @@ share path, so no launch framework or ROS graph is needed. DOME_HOME points
 at a temp dir so saved-map paths are checkable and nothing touches ~/.dome.
 """
 
+import dataclasses
 from pathlib import Path
 
 import pytest
 import yaml
 
+from dome_nav.frontier_params import FrontierParams
 from dome_nav.launch_units import (
     EXPLORER_PARAMS,
     NAV2_EXPLORE_CONFIG,
@@ -162,6 +164,14 @@ class TestExplorer:
             "map_name": "lab",
             "use_sim_time": False,
         }
+
+    def test_every_real_setting_names_a_frontier_parameter(self):
+        frontier_fields = {field.name for field in dataclasses.fields(FrontierParams)}
+        assert set(EXPLORER_PARAMS) <= frontier_fields
+
+    def test_path_distance_reaches_the_explorer_node(self):
+        params = run("explorer").nodes[0][2]["params"]
+        assert params["use_path_distance"] is True
 
     def test_no_goal_is_sent_inside_the_nav2_goal_tolerance(self):
         config = Path(__file__).parent.parent / "config" / NAV2_EXPLORE_CONFIG

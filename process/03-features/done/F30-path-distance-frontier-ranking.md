@@ -6,13 +6,13 @@
 
 **Date Created:** 2026-07-22
 
-**Done:** no
+**Done:** yes
 
 **Tasks File Created:** yes
 
 **Tests Written:** yes
 
-**Test Passing:** no
+**Test Passing:** yes
 
 **History:** deferred 2026-07-29; revived 2026-12-01 as stage B1 of
 `process/02-doc/design-pass1-scorer.md` (section 9, decision 2). The July

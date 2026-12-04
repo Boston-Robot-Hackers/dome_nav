@@ -823,3 +823,207 @@ test the lock; the wall test of TF46.16 is still to do.
 **Not checked:** the plans' worst cost against `thu08` (TF46.18); the
 goals' clearance.
 
+### TF46.16 wall test (2026-12-04): the monitor passes commands at 2 cm
+
+**Setup:** the robot, `--options "d sl n"` (no explorer, no goal),
+map `wall01`. Monitor circle 0.14 m. Commands were published by hand on
+`/cmd_vel_smoothed`, the monitor's input, at 10 Hz, so the monitor
+decided whether they reached `/cmd_vel`.
+
+| Placement | Gap | Wall from centre | Command | Result |
+|---|---|---|---|---|
+| Nose-on, front flat to the wall | 2 cm | about 0.168 m | `linear.x` −0.05 | backed off, smooth |
+| Side-on, flat parallel to the wall | 2 cm | about 0.168 m | `linear.x` +0.05 | drove along the wall, smooth |
+
+**Reading:** in both placements the wall was inside the old 0.17 m circle
+and outside the new 0.14 m one, and the command passed. The lock that
+ended `thu10` did not occur.
+
+**How it was judged:** by eye (owner): the robot moved, without
+stutter, and an echo of `/cmd_vel` showed the command coming out of the
+monitor. Neither the echo nor the monitor's state was saved.
+
+**Not tested:**
+
+- A 1 cm gap, or a corner toward the wall (0.16 m from the centre). Both
+  are still outside 0.14 m.
+- Turning in place beside the wall. At 2 cm the corners clear by about
+  8 mm; at 1 cm they do not.
+- An explore goal from this start. See below.
+
+**Why not an explore goal, as the step first said:** 2 cm off a wall the
+wall is inside the costmaps' 0.17 m footprint, so Nav2 counts the start
+as in collision (`notes.md`, *Bug 2*). A freeze there would not say
+whether the monitor was the cause. That start is F29's question.
+
+### TF46.5 the stage R gate (2026-12-04): passed, with caveats
+
+**Decided (owner, 2026-12-04): the gate passes** on runs `thu08` and
+`thu11`.
+
+| Criterion | `thu08` | `thu11` |
+|---|---|---|
+| Ended on its own | yes, `NO_TARGETS_BLOCKED` | yes, `EXPLORED_DONE` |
+| Ended by the cause-2 stall | no | no |
+| Ending explained | by replay: the 0.37 m floor refused all 8 clusters | in its own telemetry: the floor dropped 98 cells, 6 clusters left |
+| Goals | 15 of 17, 2 stuck | 11 of 14, 3 aborted, 0 stuck |
+| *"Start occupied"* lines in the launch log | 0 | 21 |
+| `start_occupied` telemetry rows | 0 | 3 |
+
+**Caveats:**
+
+- **`thu11` had *"Start occupied"*,** 21 log lines, all in the cable and
+  chair episode (goals 7 to 9). The robot recovered through the
+  fresh-map wait (TF46.1a) and reached goal 10. F46's expected output 2
+  said `0`; it is reworded to allow a recovered one.
+- **The runs are not the same build.** `thu08` ran before TF46.14, 16,
+  17 and 18; only `thu11` is the finished configuration.
+- **`thu08`'s ending was explained by replaying its snapshots,** not by
+  the `rejected` lists, which were empty.
+- **Operator help in `thu11`: not recalled** (owner). If the robot was
+  freed by hand from the cables or the chair, that run had help.
+- Whether the rooms and furniture matched F46's *How to Demo* setup is
+  not recorded.
+
+**Logs counted:** `~/.ros/log/2026-12-03-17-21-09-*` (`thu08`) and
+`~/.ros/log/2026-12-03-20-13-56-*` (`thu11`), matched to the runs by
+start time.
+
+**Still open in F46:** TF46.6 (I21 not updated), TF46.15 (the
+path-distance run), TF46.18 (plan costs), and the unsettled values of
+TF46.7, 8 and 11.
+
+### Run `fri01` (2026-12-04, 11:28–11:32): first run with path distance on
+
+Fresh map, all on the robot, `--options "d sl n e vo"`. `session_start`
+records `use_path_distance: true`: the flag was live (TF46.15, TF30.11).
+**No bag was recorded** (`~/bags` has no `fri01`), so there is no scan,
+costmap or velocity record for this run.
+
+| | `thu08` | `thu11` | `fri01` |
+|---|---|---|---|
+| Path distance | off | off | **on** |
+| Goals sent | 17 | 14 | 13 |
+| Reached | 15 | 11 | 11 |
+| Stuck | 2 | 0 | 0 |
+| Aborted | 0 | 3 | 2 |
+| Goals sent to an unknown map cell | 10 | 5 | **0** |
+| Duration | 358 s | 232 s | 242 s |
+| Known cells at the end | 18,836 | 18,396 | 18,670 |
+| Outcome | `NO_TARGETS_BLOCKED` | `EXPLORED_DONE` | `EXPLORED_DONE` |
+
+**No goal went to an unknown cell.** Each goal's cell was read from the
+map stored with its decision record. That is the fault behind `thu08`'s
+goals 12 and 13, and all three of `thu11`'s aborted goals were unknown
+cells too.
+
+**Path against straight line.** Mostly within 10%. The largest gap was
+goal 9: 6.21 m straight, 7.46 m by path. It was reached.
+
+**The two aborts were one episode,** goals 10 and 11, 11:31:16–55, with
+the robot at about (-2.85, 0.85):
+
+- Goal 10 aborted after 24.6 s, goal 11 after 5.1 s. Each was followed
+  by `start_occupied_wait`; goal 12 was then reached.
+- The launch log has 14 *"Start occupied"* lines.
+- **Cause (owner, who was watching):** the robot hit a leg the lidar
+  could not see. The same kind of snag as `thu11`'s episode at
+  (-2.1, -0.7); F37 is the cure. With no bag it cannot be checked
+  further.
+
+**The ending.** 14 `no_frontier` ticks, reason `filtered`, then
+`EXPLORED_DONE`. Last tick: 15 large clusters, nothing blacklisted or
+rejected, `dropped`: 222 cells `no_path`, 45 by the clearance floor, 1
+by `min_frontier_dist`. 9 clusters had no reachable cell at all.
+
+- **This is the first run ended by `no_path`** as a settled refusal
+  (agreed 2026-12-04).
+- The 222 cells are looked at in the next section.
+
+**Operator help:** none; the owner did not touch the robot.
+
+**Coverage (owner's estimate):** about 85%, against about 90% for
+`thu08` and `thu11`. The cell counts do not show a drop (table above).
+
+### Replay of the `fri01` end: path distance did not end the run early
+
+The two `no_target` snapshots, picked again with the run's own tuning,
+once with path distance on and once off. Both snapshots agree.
+
+| Path distance | Goal | Settled | `dropped` |
+|---|---|---|---|
+| on (as run) | none | yes | `no_path` 222, clearance floor 45, `min_frontier_dist` 1 |
+| off | none | yes | clearance floor 250, `min_frontier_dist` 18 |
+
+- **With the flag off the run would have ended at the same point,** with
+  the same outcome. The clearance floor refuses what `no_path` refused.
+- The replay with the flag on gives the recorded counts exactly.
+
+**What the 222 `no_path` cells are.** For each of the 15 large clusters,
+the unreached cells split by why the path pass does not reach them:
+
+- **205 are within the robot's radius (0.17 m) of a wall, or not free.**
+  The robot cannot stand on them, so the pass never enters them.
+- **17 are passable but cut off** from the robot: a pocket behind a gap
+  narrower than the robot. They lie in clusters 2, 10, 11, 13, 14 and 15.
+- 6 clusters keep some reached cells (1, 5, 6, 8, 9, 12); those cells
+  are the ones the floor and `min_frontier_dist` refuse.
+- The 9 clusters with no reached cell have at most 0.29 m of clearance
+  anywhere, and 5 of them at most 0.09 m: strips along walls.
+
+**So `no_path` mostly means "the frontier cell is against a wall",** not
+"a room the robot cannot get to". Only 17 of 222 cells are the second
+kind.
+
+**Not checked:** on the ground, what clusters 14 and 15 are. Their
+nearest reached cell is 0.70 and 0.86 m away, the furthest of the 15.
+They are at (4.40, 2.54) and (-1.49, 3.75).
+
+**How:** two throwaway scripts using `decode_context`,
+`FrontierAlgorithm` and `path_distance_field` on the snapshots file; not
+kept in the repo.
+
+### TF46.18 plans against walls: `thu11` a little further off than `thu08`
+
+**Cost is not the measure.** `thu11` ran with global
+`cost_scaling_factor` 3.0 and `thu08` with 4.0, so the same spot costs
+more in `thu11`. By cost `thu11` looks worse (first plans: mean 26.8
+against 18.6; 20% of poses at cost 50 or more against 6%), and that says
+nothing about where the plans ran.
+
+**Distance is.** For the first plan of each goal: metres from each pose
+to the nearest lethal cell of the global costmap published just before
+it. The first and last 0.4 m of each plan are left out, since the robot's
+start and the goal are not the planner's choice. Plans under 0.8 m have
+no middle and are not counted (3 in `thu08`, 2 in `thu11`).
+
+| Middle of the first plans | `thu08` (multiplier 3.0, factor 4.0) | `thu11` (5.0, 3.0) |
+|---|---|---|
+| Poses | 652 | 550 |
+| Median distance | 0.49 m | 0.50 m |
+| 10th percentile | 0.29 m | 0.36 m |
+| Under 0.40 m | 20.6% | 13.5% |
+| Under 0.30 m | 10.7% | 7.1% |
+| Under 0.25 m | 4.8% | 4.5% |
+
+- **The close end moved out:** the nearest tenth of poses went from
+  0.29 m to 0.36 m, and a third fewer poses are under 0.40 m. The median
+  did not move.
+- **Every pose under 0.25 m belongs to a faulty goal, in both runs.**
+  `thu08`: goals 12 and 13, the unknown cells behind a wall. `thu11`:
+  goals 7, 8 and 9, the cable and chair episode, where the map had
+  occupied cells under the robot. Leaving those out, the closest any
+  plan's middle ran was 0.32 m in `thu08` and 0.25 m in `thu11` (goal
+  10, straight after the episode); next closest in `thu11`, 0.35 m.
+- **Limits:** one run each, different goals, so this is a shift in the
+  same direction as intended, not a measured effect of the two values.
+  Distance is to the cell, not to the wall's face (up to 0.03 m long).
+- **Check on the method:** worst cost per goal for `thu08` gives 96 for
+  goals 12 and 13, 99 for goal 2 and at most 72 for 13 of the others, as
+  in *Bag `thu08`*. Goal 1 reads 96 here, 86 there; the window of plans
+  counted differs.
+- `fri01` has no bag, so it adds nothing here.
+
+**How:** throwaway scripts on the bags' `/plan` and
+`/global_costmap/costmap`, goal windows from the telemetry; not kept in
+the repo.

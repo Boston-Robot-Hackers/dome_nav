@@ -102,3 +102,40 @@ Detail: `process/04-tasks/results/TF41-results.md`, *Fourth result*.
 - Not covered by this: the robot ending against a wall, and `diag2` goals
   7 and 8, which stalled about 2.5 m from the goal.
 
+## Evidence 2026-12-02 to 12-04: four causes, each with a cure in
+
+Written up for TF46.6. Detail for every line is in
+`process/04-tasks/results/TF46-results.md`, under the run named.
+
+| Cause | Seen in | Which stage sent zero | Cure, now in |
+|---|---|---|---|
+| **Critic threshold gap** plus cost on the path ahead | `diag2`, `diag4`, `band2` | the controller | `PathFollowCritic.threshold_to_consider` 0.5; six values back to upstream (TF46.8) |
+| **Goal beside a wall** | `diag6` goals 7 and 9, `wed03` | the controller, then the monitor | clearance floor 0.37 m at the goal (TF46.9, 12, 17) |
+| **Goal in an unknown cell behind a wall** | `thu08` goals 12 and 13 | the controller | path distance, on by default (TF46.15, TF30.11) |
+| **The collision monitor's lock** at a wall | `f46run1` goals 4–6, `diag6` goal 9, `thu10` goals 7–9 | the collision monitor | monitor footprint a 0.14 m circle (TF46.16) |
+
+**After the cures:**
+
+- `band3` (wall legs, upstream values): 0 of 12 legs not reached.
+- `thu11`: 14 goals, **none stuck**; the monitor never acted.
+- `fri01` (path distance on): 13 goals, **none stuck**, none sent to an
+  unknown cell.
+- Wall test (2026-12-04): at 2 cm from a wall the monitor passed a
+  hand-published command, nose-on and side-on.
+
+**What still stops the robot, and is not this issue:**
+
+- Things below the lidar (cables, a chair wheel, a leg): 3 aborts in
+  `thu11`, 2 in `fri01`. F37.
+- A plan squeezed past a gap when the goal lies beyond it: a preference
+  in the planner, not a ban (TF46.11, TF46.18).
+
+**Not explained:** `f41demo1` goal 6 and `f41full3-3` goal 4, from before
+any bag was recorded. `diag2` goals 7 and 8 stalled about 2.5 m from the
+goal, outside the critic gap; no later run repeated it.
+
+## Resolution (closed 2026-12-04)
+
+**Closed (owner).** Two runs in a row have no stuck goal, and each cause
+found has a fix that has been run on the robot. Reopen if a goal ends
+stuck with nothing in the way.

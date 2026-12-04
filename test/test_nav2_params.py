@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_nav2_params.py — checks on the explore Nav2 parameter files
 # Author: Pito Salas and Claude Code
-# Version: 4
+# Version: 5
 # Created: 2026-12-01
-# Updated: 2026-12-03
+# Updated: 2026-12-04
 # Open Source Under MIT license
 """Every Nav2 server that publishes velocity must use the same message type.
 
@@ -60,7 +60,29 @@ def test_real_explore_planner_prefers_open_floor():
     params = yaml.safe_load((CONFIG_DIR / "nav2_params_explore_real.yaml").read_text())
     planner = params["planner_server"]["ros__parameters"]["GridBased"]
     assert planner["plugin"] == "nav2_smac_planner::SmacPlanner2D"
-    assert planner["cost_travel_multiplier"] > 1.0
+    assert planner["cost_travel_multiplier"] == 5.0
+
+
+INFLATION_BAND_MIN_M = 0.2
+
+
+@pytest.mark.parametrize("param_file", EXPLORE_PARAM_FILES)
+@pytest.mark.parametrize("costmap_name", ["local_costmap", "global_costmap"])
+def test_inflation_reaches_well_past_the_robot(param_file: str, costmap_name: str):
+    # Run diag2: a band 3 to 8 cm wide gave no gradient to steer by.
+    params = yaml.safe_load((CONFIG_DIR / param_file).read_text())
+    costmap = params[costmap_name][costmap_name]["ros__parameters"]
+    band_m = costmap["inflation_layer"]["inflation_radius"] - costmap["robot_radius"]
+    assert band_m >= INFLATION_BAND_MIN_M
+
+
+@pytest.mark.parametrize("param_file", EXPLORE_PARAM_FILES)
+def test_no_gap_between_the_goal_and_path_follow_critics(param_file: str):
+    # A gap leaves a band before the goal where no critic rewards progress.
+    params = yaml.safe_load((CONFIG_DIR / param_file).read_text())
+    critics = params["controller_server"]["ros__parameters"]["FollowPath"]
+    goal_m = critics["GoalCritic"]["threshold_to_consider"]
+    assert critics["PathFollowCritic"]["threshold_to_consider"] == goal_m
 
 
 def test_real_collision_monitor_footprint_is_inside_the_costmap_footprint():

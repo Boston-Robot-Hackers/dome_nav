@@ -260,10 +260,12 @@ dome_nav does **not** subscribe to `/intent` and has no `nav_status` topic
   pipeline (F31): size / range / blacklist filters; distance-to-preferred,
   clearance and optional path-novelty (F15) scorers. Goals are inset toward
   the robot and skipped if they land on a lethal costmap cell (F27).
-- **Path distance (F30, opt-in):** with `use_path_distance` on, a candidate's
+- **Path distance (F30):** with `use_path_distance` on, a candidate's
   distance is the length of a drivable path to it on the map, not the straight
   line. Candidates no path reaches are dropped, the goal is inset along the
-  path, and the goal timeout uses the path length. Off by default; if the
+  path, and the goal timeout uses the path length. On for the real robot
+  since 2026-12-04, set in `EXPLORER_PARAMS`; off in the parameter
+  defaults. If the
   robot's own map cell has no drivable cell within 0.3 m, that decision uses
   straight-line distance.
 - **Recovery within a session:** failed or timed-out goals are blacklisted;

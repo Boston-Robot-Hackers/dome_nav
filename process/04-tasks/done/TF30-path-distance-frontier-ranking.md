@@ -24,7 +24,7 @@ For each task step, add a test when feasible. If not feasible, note why.
 | TF30.8 | Timing on the Pi | done (2026-12-01) |
 | TF30.9 | Test-writing pass | done (2026-12-01) |
 | TF30.10 | Replay on the recorded runs | done (2026-12-01) |
-| TF30.11 | Live verify | not done |
+| TF30.11 | Live verify | robot run `fri01` done (2026-12-04); **on by default on the robot** (owner); sim run waived (owner, 2026-12-04) |
 
 Results of runs and measurements: `process/04-tasks/results/TF30-results.md`.
 
@@ -227,3 +227,25 @@ flag on. Record aborts, blacklist size and goals reached for both settings.
 State whether the flag should become the default.
 
 **Test**: manual; record the result here.
+
+**Result (2026-12-04), robot:** run `fri01`, flag on through
+`EXPLORER_PARAMS`, against `thu08` and `thu11` with it off.
+
+| | `thu08` (off) | `thu11` (off) | `fri01` (on) |
+|---|---|---|---|
+| Goals reached | 15 of 17 | 11 of 14 | 11 of 13 |
+| Stuck | 2 | 0 | 0 |
+| Aborted | 0 | 3 | 2 |
+| Blacklist at the end | 0 | 0 | 0 |
+| Goals sent to an unknown cell | 10 | 5 | 0 |
+
+- A replay of `fri01`'s end with the flag off stops at the same point,
+  so the flag did not end the run early.
+- **Decided (owner, 2026-12-04): path distance stays the default on the
+  robot.** The dataclass default stays off; the robot's launch sets it.
+- Detail: `process/04-tasks/results/TF46-results.md`, *Run `fri01`* and
+  *Replay of the `fri01` end*.
+
+**Waived (owner, 2026-12-04):** the sim run of *How to Demo*. The robot
+run is the evidence. Sim launches do not get the flag from
+`EXPLORER_PARAMS` (not traced; the dict is the robot's).
