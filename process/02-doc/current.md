@@ -8,6 +8,11 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ### Pick up here (2026-12-04) — F46 and F30 closed; path distance is the robot's default
 
+- **Try the slam fix on the robot (I33).** slam added a scan only about every
+  0.9 m, so the map froze after short moves and a run ended early. Now 0.3 m
+  and heading 0.0; watch the Pi's CPU and the EKF. New map name: `f11c`.
+- **I32, the user's idea:** drive up to an opening and look in, even if the
+  robot can't fit, and record places too narrow to visit. Needs a feature.
 - **F46 closed.** Gate passed on `thu08` and `thu11`, with caveats
   (`TF46-results.md`, *TF46.5 the stage R gate*). Nav2 values settled
   and pinned by test.
@@ -15,12 +20,11 @@ facts (architecture, params, launch, commands) → `notes.md`.
   `fri01`: 11 of 13 reached, no goal in an unknown cell, none stuck,
   `EXPLORED_DONE`. The sim run was waived.
 - **`fri01`'s 2 aborts were a leg below the lidar,** as in `thu11`.
-  Clear the floor before a run; F37 is the cure.
-- **Record a bag:** `fri01` has none, so its aborts could not be traced.
+  Clear the floor and record a bag before a run; F37 is the cure.
 - **Old bags, maps and ROS logs deleted** (`history.md`). Bags cited in
   the docs no longer exist, except `f36replay_keep` and `f37replay_run6`.
 - **Map names taken:** `survey1`, `survey2`, `thu08`, `thu11`, `fri01`,
-  `f11`. A reused name resumes the old map.
+  `f11`, `f11b`. A reused name resumes the old map.
 - **Stale literate docs:** `02`, `04`, `06`–`09`, `11`, `13`, `X05`, `X06`,
   `X08`, `X10`–`X12`, `X14`; `path_distance.py` and `snapshot_record.py`
   have none.
@@ -117,5 +121,8 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7).
 - **I22 (low):** a goal declared stuck 0.06 m from its target.
 - **I24 (medium):** goals keep returning to the same hard frontier.
 - **I25 (low):** the failure dump names `/intent`.
+- **I32:** openings are never looked into. **I33:** frozen map after short
+  moves; config fixed, "don't end on a stale map" still open. Keep the
+  `f11b` telemetry on the VM for both.
 - **I14** works live (2026-11-24). **I15** (clean stop mid-session) still
   needs a live check. Both are in `closed/`.

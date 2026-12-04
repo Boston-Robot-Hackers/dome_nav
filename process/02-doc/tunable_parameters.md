@@ -153,7 +153,7 @@ slam_toolbox defaults. All runtime-configurable via launch-file selection.
 
 | File | Key tuned values |
 |---|---|
-| `mapper_params_online_async.yaml` (real) | `resolution 0.05`, `max_laser_range 10.0`, `map_update_interval 10.0`, `transform_publish_period 0.05`, `transform_timeout 0.5`, `tf_buffer_duration 50.0`, `message_queue_size 40`, `minimum_travel_distance 0.5`, `minimum_travel_heading 0.5`, `map_start_at_dock true` |
+| `mapper_params_online_async.yaml` (real) | `resolution 0.05`, `max_laser_range 10.0`, `map_update_interval 10.0`, `transform_publish_period 0.05`, `transform_timeout 0.5`, `tf_buffer_duration 50.0`, `message_queue_size 40`, `minimum_travel_distance 0.3`, `minimum_travel_heading 0.0` (I33), `map_start_at_dock true` |
 | `mapper_params_online_async_sim.yaml` (sim) | Same shape but `map_update_interval 1.0`, `transform_publish_period 0.02`, `message_queue_size 20`, `minimum_travel_distance 0.1`, `minimum_travel_heading 0.1` — faster/finer map growth for early exploration |
 
 ### nav2

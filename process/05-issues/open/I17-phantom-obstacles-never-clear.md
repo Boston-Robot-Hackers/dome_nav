@@ -16,7 +16,7 @@ inflated it, the start cell became lethal (99), and every plan failed with
 - **Not a resumed map:** `n2301.posegraph` was first written 15 s after
   launch.
 - **Why it persists:** slam_toolbox only adds a scan after the robot moves
-  0.5 m or turns 0.5 rad (`minimum_travel_*`), so a stopped robot never
+  0.5 m (`minimum_travel_distance`; turning does not count, see I33), so a stopped robot never
   updates `/map`. The global costmap in `nav2_params_explore_real.yaml` is
   `static_layer` + `inflation_layer` only — its `obstacle_layer` was dropped
   (Pi CPU), so nothing raytraces the cell clear from live scans.

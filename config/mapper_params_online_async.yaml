@@ -63,8 +63,11 @@ slam_toolbox:
     # General Parameters
     use_scan_matching: true
     use_scan_barycenter: true
-    minimum_travel_distance: 0.5
-    minimum_travel_heading: 0.5
+    # CHANGED from upstream 0.5/0.5 (I33). slam checks movement twice; a scan that
+    # passed the first check and failed the second was lost, so without a turn one
+    # was added only every ~0.9 m. Heading 0.0 makes the second check always pass.
+    minimum_travel_distance: 0.3  # a scan about every 0.27 m (sqrt(0.8) * 0.3)
+    minimum_travel_heading: 0.0
     check_min_dist_and_heading_precisely: false
     scan_buffer_size: 10
     scan_buffer_maximum_scan_distance: 10.0
