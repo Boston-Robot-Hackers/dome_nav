@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # test_frontier_algorithm.py — unit tests for FrontierAlgorithm (pure Python, no ROS2)
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-11-26
 # Updated: 2026-12-03
 # Open Source Under MIT license
@@ -515,3 +515,8 @@ def test_end_of_run_thu08_is_settled():
 
 def test_end_of_run_thu08_with_a_blacklisted_frontier_is_not_settled():
     assert not thu08_end_decision([[3.35, -3.23]]).is_settled
+
+
+def test_session_params_record_the_path_distance_flag():
+    algo = make_algo(make_frontier_params(use_path_distance=True))
+    assert algo.session_params()["use_path_distance"] is True

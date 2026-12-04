@@ -129,6 +129,12 @@ Empty `map_name` means the running session's map. Result `outcome`:
 `EXPLORED_DONE`, `STOPPED`, `NO_TARGETS_BLOCKED`. `/explore/markers`:
 frontiers yellow, blacklist red, goal cyan.
 
+**`ros2 param set` does not change the explorer.** It reads every
+parameter once at startup (`explore_context.py`, `tuning_field`); the
+*dynamic* marker is documentation only. `ros2 param get` returns the new
+value all the same. Set explorer parameters at launch (run `thu10`,
+2026-12-03).
+
 **Don't run `ros2` CLI checks while the robot explores.** Ten in a row pushed
 the load to 10 and tripped a collision-monitor stop (2026-12-01).
 
@@ -198,6 +204,21 @@ dome_nav's writer migrated in F38. `dome_control` (`telemetryDDMMYY.csv`) and
   the 0.01 Ω shunt the driver assumes (not measured).
 - **The driver's percentage reads 100% on charge:** the voltage sits above
   its "full" figure, so it means "charging and near full".
+
+## Collision monitor: the lock, and the robot's shape
+
+- **The body is an octagon that fits a 0.32 m circle** (owner,
+  2026-12-03): corners 0.16 m from the centre, flat sides about 0.148 m.
+  Taken as regular and centred between the wheels; not measured.
+- **The monitor's `approach` action locks.** With `min_points` or more
+  scan points inside its polygon at the present pose, it zeroes every
+  command whatever its direction (`polygon.cpp`, `getCollisionTime`,
+  Nav2 `kilted`). The action itself slows the robot to rest at the
+  polygon's edge, so it leads into the lock. Run `thu10` ended this way.
+- **So the monitor's footprint must be inside the body:** a 0.14 m
+  `circle` in `nav2_params_explore_real.yaml` (TF46.16). The costmaps
+  keep 0.17 m. The other parameter files still use the costmap's
+  footprint.
 
 ## Collision monitor probe commands (F29 investigation, deferred)
 

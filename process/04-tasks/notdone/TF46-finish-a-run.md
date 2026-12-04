@@ -13,15 +13,19 @@
 | TF46.3 | Tests | done (2026-12-02) |
 | TF46.4 | Spec, notes, design note | done (2026-12-02) |
 | TF46.5 | Two robot runs: the stage R gate | not done |
-| TF46.6 | Write up the stall (I21) | partly done (2026-12-02, run `diag2`) |
-| TF46.7 | Widen the costmap inflation | tried (run `diag4`): no gain; value not settled |
-| TF46.8 | Close the MPPI critic gap and test it | threshold 0.5 and upstream values in; runs `diag6`, `wed03`: no open-floor stall. Remaining values not settled |
-| TF46.9 | Keep explore goals off walls | `clearance_margin_m` 0.05 → 0.20; run `wed03` had goals 0.25 and 0.29 m from a wall. Check in TF46.12 |
+| TF46.6 | Write up the stall (I21) | `diag2` written up (2026-12-02); `thu08` goals 12 and 13 traced (2026-12-03): goals in unknown cells behind a wall. I21 not yet updated |
+| TF46.7 | Widen the costmap inflation | tried (run `diag4`): no gain; value not settled; global `cost_scaling_factor` 4.0 → 3.0 for the next run (TF46.18) |
+| TF46.8 | Close the MPPI critic gap and test it | threshold 0.5 and upstream values in; runs `diag6`, `wed03`: no open-floor stall. `thu08`: none either. Remaining values not settled |
+| TF46.9 | Keep explore goals off walls | `clearance_margin_m` 0.05 → 0.20; run `wed03` had goals 0.25 and 0.29 m from a wall. Settled (2026-12-03): floor measured at the goal (TF46.12); 0.37 m stays |
 | TF46.10 | Minimum distance from robot to goal | done (2026-12-03): `min_goal_dist_m` 0.6 on the robot; live check in TF46.13 |
-| TF46.11 | Keep the planner out of gaps the controller refuses | `cost_travel_multiplier` 1.0 → 3.0 (2026-12-03), a first guess; live check in TF46.13 |
+| TF46.11 | Keep the planner out of gaps the controller refuses | `cost_travel_multiplier` 1.0 → 3.0 (2026-12-03), a first guess. `thu08`: plans still cross cost 96 when the goal lies beyond; value not settled; 3.0 → 5.0 for the next run (TF46.18) |
 | TF46.12 | Check the clearance floor; record it in telemetry | done (2026-12-03): floor now measured at the goal; live check in TF46.13 |
-| TF46.13 | Next robot run, with the full bag on the robot | run `thu08` done (2026-12-03): 15 of 17 reached, ended `NO_TARGETS_BLOCKED` with 8 large clusters left that the 0.37 m floor refuses, none a door; stuck goals 12 and 13 not looked into |
-| TF46.14 | Say why no goal was found; end as done when only the floor refuses | done (2026-12-03); live check in the next robot run |
+| TF46.13 | Next robot run, with the full bag on the robot | run `thu08` done (2026-12-03): 15 of 17 reached, ended `NO_TARGETS_BLOCKED` with 8 large clusters left that the 0.37 m floor refuses, none a door; stuck goals 12 and 13 traced (TF46.6) |
+| TF46.14 | Say why no goal was found; end as done when only the floor refuses | done (2026-12-03); seen live in run `thu11` |
+| TF46.15 | Count cells no path reaches; run with path distance on | code done (2026-12-03); run `thu10` had the flag off (`ros2 param set` has no effect); robot run not done |
+| TF46.16 | A smaller footprint for the collision monitor | 0.14 m circle and test in (2026-12-03); run `thu11`: the monitor never acted, no freeze; wall test not recorded |
+| TF46.17 | Measure the clearance floor exactly | done (2026-12-03): code and tests; in use in run `thu11` |
+| TF46.18 | Plans further from walls | values in (2026-12-03), first guesses; run `thu11` done, plan costs not yet compared |
 
 ## TF46.0 — Confirm how footprint clearing behaves
 
@@ -328,3 +332,107 @@ because no path reaches it.
   stack and were left out).
 - **`dome_mission` is unaffected:** `mission_fsm.py` `on_done` returns to
   idle on either outcome.
+
+### TF46.15 Count cells no path reaches; run with path distance on
+
+- Goals 12 and 13 of `thu08` were sent to unknown cells behind a wall
+  (results file, *Bag `thu08`*). A replay with `use_path_distance` on
+  (F30) picks a reachable goal for both.
+- **The next robot run has the flag on.** Whether it becomes the default
+  is TF30.11's question, answered after the run.
+- **How to turn it on is open.** The plan was `ros2 param set` before
+  exploring starts, not `EXPLORER_PARAMS`. Run `thu10` (2026-12-03)
+  showed that does nothing: the explorer reads its parameters once at
+  startup. The flag has to be given at launch; the way is not yet
+  agreed.
+- That run is also TF46.5's second run, and the live check of TF46.11,
+  TF46.14 and TF30.11.
+
+**Done (2026-12-03), code:**
+
+- With path distance on, `dropped` counts the cells no path reaches, as
+  `no_path`.
+- **`no_path` is a settled refusal**, so such a run can end
+  `EXPLORED_DONE`. *My judgment, not yet agreed:* nothing changes while
+  the robot has no goal to drive to. The cost is that a room behind a
+  gap narrower than the robot is reported as done, not blocked.
+- `session_start` records `use_path_distance`.
+- The `thu08` last snapshot replays as settled with the flag on too.
+- **Tests:** 3 added; 491 pass.
+
+**Test**: the robot run; results in the results file.
+
+### TF46.16 A smaller footprint for the collision monitor
+
+- Run `thu10` ended with the robot beside a wall and the collision
+  monitor refusing every command, backing away included (results file,
+  *Why the monitor refused the way out in `thu10`*).
+- **Cause:** the monitor's `FootprintApproach` used the costmap's
+  footprint, a 0.17 m circle. It slows the robot until scan points reach
+  that circle's edge; with 6 or more points inside, it then zeroes every
+  command whatever its direction.
+- **Change:** in `nav2_params_explore_real.yaml`, `FootprintApproach` is
+  a `circle` of `radius` 0.14 m, no longer the costmap's footprint. The
+  costmaps keep 0.17 m.
+- **The body is an octagon that fits a 0.32 m circle** (owner,
+  2026-12-03): corners 0.16 m from the centre, flat sides about 0.148 m.
+  Taken as regular and centred between the wheels; not measured.
+- **Why 0.14 and not 0.15:** a flat side against a wall puts the wall at
+  0.148 m, inside a 0.15 m circle, so the lock could still happen.
+- **Decided (owner, 2026-12-03): not freezing matters more than passing
+  the narrowest gaps.** The robot may be kept well off walls.
+- **The cost:** the monitor's circle is inside the whole body. It still
+  slows the robot near a wall; it no longer stops it before contact.
+  Keeping the robot off walls is the costmap's and the controller's work.
+- The other parameter files (`mini`, `sim`, `localization`, `real`) are
+  not changed.
+
+**Test**: a parameter-file test, written with the change. Then, on the
+robot:
+
+- **Wall test:** place the robot by hand with its side 1 to 2 cm from a
+  wall, send an explore goal, and check it drives away.
+- The next robot run: no goal ends `stuck` with `/cmd_vel` silent.
+
+### TF46.17 Measure the clearance floor exactly
+
+- The floor counted grid steps to the nearest wall cell's centre, which
+  reads about 0.05 m long: a goal 0.30 m from a wall's face passed the
+  0.37 m floor (results file, *The clearance floor measures about 0.05 m
+  long*).
+- **Change:** `clearance_field` gives the straight-line distance from a
+  cell's centre to the nearest wall cell, less half a cell for the
+  wall's face. The floor stays 0.37 m; it now means 0.37 m.
+- **It also tightens path distance (F30),** which takes the same field
+  for which cells the robot fits in: a gap passes about one cell
+  (0.05 m) wider than before.
+- **Not changed:** the goal is still measured at its cell's centre; the
+  goal point can be up to 0.035 m from it.
+- **Replay** of the recorded decisions through the changed code: 6 of
+  17 picks change in `thu08` and 4 of 9 in `thu10`; none is left without
+  a goal. Detail in the results file.
+
+**Test**: unit tests, written with the change: the field's values on a
+row and a diagonal, and one case off the grid directions that the step
+count got wrong. 492 pass.
+
+### TF46.18 Plans further from walls
+
+- **Decided (owner, 2026-12-03):** the robot may keep well off walls;
+  not freezing matters more than passing narrow gaps.
+- **Changes,** in `nav2_params_explore_real.yaml` only, both first
+  guesses:
+  - SmacPlanner2D `cost_travel_multiplier` 3.0 → 5.0. At cost 90 a step
+    costs 2.8 times open floor, up from 2.1.
+  - Global costmap `cost_scaling_factor` 4.0 → 3.0 (upstream's value), so
+    cost falls off more slowly with distance from a wall.
+- **The local costmap is not changed.** The controller reads it, and the
+  wall legs of `band3` passed with its present values.
+- **Limit:** both are preferences. A goal that itself lies beside a wall
+  is still driven to, and the `robot_radius` of 0.17 m stays the only
+  hard limit. A larger radius is the next step if the robot still ends
+  beside walls.
+
+**Test**: the robot run: the worst global cost crossed by each plan,
+against `thu08` (results file, *TF46.11*). `test_nav2_params.py` pins the
+values once settled.

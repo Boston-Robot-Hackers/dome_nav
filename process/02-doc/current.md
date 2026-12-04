@@ -6,21 +6,21 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Pick up here (2026-12-03) — run `thu08` finished; F46 nearly through
+### Pick up here (2026-12-03, evening) — run `thu11` clean; F46's gate not yet called
 
-- **Run `thu08`** (`min_goal_dist_m` 0.6, `cost_travel_multiplier` 3.0,
-  floor measured at the goal): 17 goals, 15 reached, 2 stuck, none
-  "reached" without moving. About 90% mapped, walls mostly right. Detail:
-  `TF46-results.md`, *Run `thu08`* and the three sections after it.
-- **It ended `NO_TARGETS_BLOCKED` but was complete.** The 8 clusters left
-  were all refused by the 0.37 m clearance floor; none is a door.
-- **Decided: the 0.37 m floor stays.** No fallback to a lower floor.
-- **TF46.14 (done, not yet run live):** such an ending is now
-  `EXPLORED_DONE`, and `no_frontier` rows carry `dropped`.
-- **A reused map name resumes the old map** and the planner finds no path.
-  Use a fresh name (`thu01`–`thu08` are taken).
-- **The bag `~/bags/thu08`** is on the robot; it lacks
-  `/navigate_to_pose/_action/status`.
+- **Run `thu11`:** 14 goals, 11 reached, 3 aborted, none stuck; ended
+  `EXPLORED_DONE` on its own, about 90% mapped. The collision monitor
+  never acted. Detail: `TF46-results.md`, *Run `thu11`*.
+- **Its 3 aborts were cables and a chair wheel,** below the lidar. Clear
+  the floor before a run; F37 is the cure.
+- **In for that run:** the monitor's footprint a 0.14 m circle (TF46.16,
+  the cure for `thu10`'s freeze beside a wall), the clearance floor
+  measured exactly (TF46.17), plans further from walls (TF46.18).
+- **Decided (owner):** not freezing matters more than passing narrow
+  gaps; the robot may keep well off walls.
+- **Path distance has never run live:** `ros2 param set` does nothing
+  (`notes.md`, *Exploration control*).
+- **Map names `thu1`–`thu11` are taken;** a reused name resumes the old map.
 - **Stale literate docs:** `02`, `04`, `06`–`09`, `11`, `13`, `X05`, `X06`,
   `X08`, `X10`–`X12`, `X14`; `path_distance.py` and `snapshot_record.py`
   have none.
@@ -30,11 +30,15 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7).
 
 **Next, in order** (none has a "go" yet):
 
-1. **Stuck goals 12 and 13 of `thu08`:** find the cause in the bag.
-2. **A second robot run** to check TF46.14 and TF46.11 live. With `thu08`
-   it is the pair TF46.5 asks for; then decide whether F46's gate is passed.
-3. **Then:** room probe (`scratchpad/room_probe/`); B2's metre cost; F40;
-   I19 and I16.
+1. **Close-wall test (TF46.16):** robot placed 1 to 2 cm from a wall,
+   send the explore goal, see it drive away. `thu11` began 20 cm off.
+2. **Decide F46's gate** (TF46.5): `thu08` and `thu11` are the pair.
+3. **Path distance at launch:** needs a "go" to add it to
+   `EXPLORER_PARAMS`, then its own run (TF46.15, TF30.11). Agree first
+   whether `no_path` is a settled refusal.
+4. **Compare `thu11`'s plan costs with `thu08`'s** (TF46.18).
+5. **Then:** F37; room probe (`scratchpad/room_probe/`); B2's metre
+   cost; F40; I19 and I16.
 
 ### Process kit
 
@@ -87,8 +91,8 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7).
 - **F41:** measure exploration, timeout ceiling. Code done. TF41.8 (A3 on
   new runs) and TF41.9 (live) open; four runs filed, none full-length.
 - **F43:** `domelog` plug-in for `dome_telemetry` F04; **not approved**.
-- **Stage R is F46: built, gate not passed.** TF46.5 (two robot runs) is the
-  open step; `thu08` is the first. See *Pick up here*.
+- **Stage R is F46: built, gate not called.** TF46.5's two runs are
+  `thu08` and `thu11`; TF46.16's wall test is open. See *Pick up here*.
 - **F42:** Nav2 composed in one process. Works with the full stack after the
   `enable_stamped_cmd_vel` fix (`chores.md`). TF42.5 has two runs; the
   second had bursts mid-run. **Keep or revert: not decided.**
@@ -96,7 +100,8 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7).
 ### Deferred (`process/03-features/deferred/`)
 
 - **F37:** low obstacles from OAK-D depth (local costmap only). The lidar
-  can't see below about 0.1 m; caused the `n2302` wedge. Worth reviving.
+  can't see below about 0.1 m; caused the `n2302` wedge and `thu11`'s
+  three aborts. Worth reviving.
 - **F29:** BackUp escape, the start-wedge cure. Probe script:
   `scratchpad/count_footprint_points.py` (R=0.17, min_points=6); not in the
   robot's checkout.
@@ -115,9 +120,9 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7).
   bursts). F42 is the candidate fix.
 - **I20 (medium):** a session ends `NO_TARGETS_BLOCKED` with usable
   frontiers left. In `thu08` the cause was the clearance floor (TF46.14);
-  close it if the next run agrees.
+  `thu11` ended `EXPLORED_DONE`. Ready to close.
 - **I21 (medium):** the robot does not move for a whole goal, nothing in
-  the way. **I22 (low):** a goal declared stuck 0.06 m from its target.
+  the way. Causes in `TF46-results.md`; issue file not updated. **I22 (low):** a goal declared stuck 0.06 m from its target.
 - **I24 (medium):** goals keep returning to the same hard frontier.
 - **I25 (low):** the failure dump names `/intent`.
 - **I14** works live (2026-11-24). **I15** (clean stop mid-session) still

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # frontier_explorer.py — pure Python frontier detection from OccupancyGrid data
 # Author: Pito Salas and Claude Code
-# Version: 6
+# Version: 7
 # Created: 2026-11-23
 # Updated: 2026-12-03
 # Open Source Under MIT license
 
 import math
-from collections import Counter, deque
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
@@ -15,13 +15,15 @@ from typing import TYPE_CHECKING
 from dome_nav.explore_context import MapInfo
 from dome_nav.path_distance import (
     OCCUPIED_THRESHOLD,
-    SQRT2,
     PathField,
     path_distance_field,
 )
 
 if TYPE_CHECKING:
     from dome_nav.frontier_params import FrontierTuning
+
+# A wall's surface is half a cell nearer than the centre of its cell.
+WALL_FACE_CELLS = 0.5
 
 
 def find_frontier_clusters(
@@ -150,44 +152,61 @@ def path_novelty_score(
     return score
 
 
-def clearance_field(data: Sequence[int], info: MapInfo) -> list[float]:
-    """Cells-to-nearest-occupied for every grid cell.
+def squared_distance_1d(squared: list[float]) -> list[float]:
+    """Lower envelope of the parabolas (i - k)**2 + squared[k], sampled at each i.
 
-    Multi-source relaxation BFS from every wall cell (data >= OCCUPIED_THRESHOLD),
-    8-connected, diagonal step SQRT2. Occupied cells are 0.0; a cell keeps inf only
-    when no wall is reachable from it (e.g. a map with no occupied cell at all) —
-    callers treat inf as "maximally open". Returns one distance per flat cell index.
+    One pass of the Felzenszwalb-Huttenlocher exact distance transform: applied to
+    every row and then to every column of a 0-at-walls grid, it yields the squared
+    straight-line distance to the nearest wall cell.
+    """
+    count = len(squared)
+    sites = [0] * count
+    starts = [0.0] * (count + 1)
+    starts[0], starts[1] = -math.inf, math.inf
+    last = 0
+    for i in range(1, count):
+        while True:
+            site = sites[last]
+            crossing = ((squared[i] + i * i) - (squared[site] + site * site)) / (
+                2 * (i - site)
+            )
+            if crossing > starts[last]:
+                break
+            last -= 1
+        last += 1
+        sites[last] = i
+        starts[last], starts[last + 1] = crossing, math.inf
+    result = [0.0] * count
+    last = 0
+    for i in range(count):
+        while starts[last + 1] < i:
+            last += 1
+        site = sites[last]
+        result[i] = (i - site) ** 2 + squared[site]
+    return result
+
+
+def clearance_field(data: Sequence[int], info: MapInfo) -> list[float]:
+    """Cells from each cell's centre to the face of the nearest occupied cell.
+
+    Exact straight-line distance to the nearest wall cell's centre (data >=
+    OCCUPIED_THRESHOLD), less WALL_FACE_CELLS because the wall's surface is half a
+    cell nearer than its centre. Occupied cells are 0.0. Every cell is inf when
+    the map has no occupied cell; callers treat inf as "maximally open". Returns
+    one distance per flat cell index.
     """
     width, height = info.width, info.height
-    dist = [float("inf")] * (width * height)
-    queue: deque[int] = deque()
-    for idx, value in enumerate(data):
-        if value >= OCCUPIED_THRESHOLD:
-            dist[idx] = 0.0
-            queue.append(idx)
-    steps = (
-        (-1, 0, 1.0),
-        (1, 0, 1.0),
-        (0, -1, 1.0),
-        (0, 1, 1.0),
-        (-1, -1, SQRT2),
-        (-1, 1, SQRT2),
-        (1, -1, SQRT2),
-        (1, 1, SQRT2),
-    )
-    while queue:
-        idx = queue.popleft()
-        row, col = divmod(idx, width)
-        base = dist[idx]
-        for dr, dc, step in steps:
-            nr, nc = row + dr, col + dc
-            if 0 <= nr < height and 0 <= nc < width:
-                nidx = nr * width + nc
-                nd = base + step
-                if nd < dist[nidx]:
-                    dist[nidx] = nd
-                    queue.append(nidx)
-    return dist
+    unreached = float((width + height) ** 2)
+    squared = [0.0 if value >= OCCUPIED_THRESHOLD else unreached for value in data]
+    if 0.0 not in squared:
+        return [float("inf")] * (width * height)
+    for row in range(height):
+        squared[row * width : (row + 1) * width] = squared_distance_1d(
+            squared[row * width : (row + 1) * width]
+        )
+    for col in range(width):
+        squared[col::width] = squared_distance_1d(squared[col::width])
+    return [max(math.sqrt(value) - WALL_FACE_CELLS, 0.0) for value in squared]
 
 
 # --- F31 goal-scoring pipeline (design rationale: process/01-literate/06) ---
@@ -239,9 +258,15 @@ def minmax_normalize(values: list[float]) -> list[float]:
     return [(v - lo) / (hi - lo) for v in values]
 
 
-# Filters whose refusal stands for the rest of the session.
+NO_PATH = "no_path"  # counted in dropped: cells no path reaches
+# Refusals that stand for the rest of the session.
 SETTLED_REFUSALS = frozenset(
-    {"keep_beyond_min_dist", "keep_goal_outside_tolerance", "keep_clearance_floor"}
+    {
+        "keep_beyond_min_dist",
+        "keep_goal_outside_tolerance",
+        "keep_clearance_floor",
+        NO_PATH,
+    }
 )
 
 
@@ -263,15 +288,10 @@ class ScoredCells:
         """True when no cell survived and no later tick could free one.
 
         Every refusal must be a settled one: the robot is already at the cell,
-        or its goal is under the clearance floor. A blacklisted or too-distant
-        cell is not settled. With a path field, cells no path reaches are not
-        counted in dropped, so the answer is always False.
+        its goal is under the clearance floor, or no path reaches it. A
+        blacklisted or too-distant cell is not settled.
         """
-        return (
-            not self.survivors
-            and self.path_field is None
-            and set(self.dropped) <= SETTLED_REFUSALS
-        )
+        return not self.survivors and set(self.dropped) <= SETTLED_REFUSALS
 
     def best_index(self) -> int | None:
         """Index of the lowest-cost survivor (first on ties), None when empty."""
@@ -515,7 +535,8 @@ def score_frontiers(
     per-cell contexts. data is read only by the grid-based parts (novelty,
     clearance, path distance); pass () when none are enabled.
 
-    With use_path_distance the result carries the path field. It carries none when
+    With use_path_distance the result carries the path field, and dropped counts
+    the cells no path reaches under NO_PATH. It carries none when
     the robot has no passable start cell; distances are then straight-line.
     """
     registry = build_registry(params, info, start_xy)
@@ -545,6 +566,15 @@ def score_frontiers(
     )
     scored = score_cells(cells, registry.cell_filters, registry.scorers)
     scored.path_field = path_field
+    if path_field is not None:
+        unreached = sum(
+            path_field.length_m(idx) is None
+            for cluster in clusters
+            if all(keep(cluster) for keep in registry.cluster_filters)
+            for idx in cluster
+        )
+        if unreached:
+            scored.dropped[NO_PATH] = unreached
     return scored
 
 

@@ -273,10 +273,11 @@ dome_nav does **not** subscribe to `/intent` and has no `nav_status` topic
   robot (F41).
 - **Ending:** `EXPLORED_DONE` when the algorithm finds no frontiers, or
   after a patience window in which every frontier left is *settled*: too
-  small, its goal under the clearance floor, or the robot already at it.
+  small, its goal under the clearance floor, the robot already at it, or
+  (with path distance on) no path reaching it.
   `NO_TARGETS_BLOCKED` after the patience window when any frontier left is
-  refused for another reason: blacklisted, refused by the costmap, beyond
-  `max_frontier_dist`, or (with path distance on) possibly unreached.
+  refused for another reason: blacklisted, refused by the costmap, or
+  beyond `max_frontier_dist`.
 - **Precondition:** start in free space, ≥ 0.2 m from obstacles (start-wedge,
   F29 deferred).
 - **Start occupied** (F46): the global costmap's static layer treats the

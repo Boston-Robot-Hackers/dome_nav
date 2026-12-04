@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # test_frontier_explorer.py — unit tests for FrontierExplorer pure logic
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-12-03
 # Updated: 2026-12-03
 # Open Source Under MIT license
@@ -840,23 +840,34 @@ def test_novelty_scorer_breaks_distance_tie_toward_unknown():
 
 
 def test_clearance_field_zero_at_occupied_grows_outward():
-    # 1x5 row with the wall at cell 0: distances step out 0,1,2,3,4.
+    # 1x5 row with the wall at cell 0: measured to the wall's face, half a cell
+    # short of its centre.
     info = make_info(5, 1, resolution=1.0)
     data = [100, 0, 0, 0, 0]
     field = clearance_field(data, info)
-    assert field == [0.0, 1.0, 2.0, 3.0, 4.0]
+    assert field == [0.0, 0.5, 1.5, 2.5, 3.5]
 
 
 def test_clearance_field_metric_diagonal():
-    # Wall at corner (0,0); the opposite-diagonal cell is reached by two diagonal
-    # steps, so its clearance is 2*sqrt(2), not the 4-step Manhattan 4.
+    # Wall at corner (0,0); the opposite-diagonal cell is 2*sqrt(2) from its
+    # centre, not the 4-step Manhattan 4.
     info = make_info(3, 3, resolution=1.0)
     data = flat_map(3, 3, 0)
     data[0] = 100  # cell (0,0) is the wall
     field = clearance_field(data, info)
     assert field[0] == 0.0
-    assert abs(field[8] - 2 * math.sqrt(2)) < 1e-9  # cell (2,2)
-    assert abs(field[4] - math.sqrt(2)) < 1e-9  # cell (1,1)
+    assert abs(field[8] - (2 * math.sqrt(2) - 0.5)) < 1e-9  # cell (2,2)
+    assert abs(field[4] - (math.sqrt(2) - 0.5)) < 1e-9  # cell (1,1)
+
+
+def test_clearance_field_is_straight_line_off_the_grid_directions():
+    # One across and two up: a walk of grid steps is 1 + sqrt(2), the straight
+    # line sqrt(5). Counting steps let goals through nearer than the floor.
+    info = make_info(3, 3, resolution=1.0)
+    data = flat_map(3, 3, 0)
+    data[0] = 100
+    field = clearance_field(data, info)
+    assert abs(field[7] - (math.sqrt(5) - 0.5)) < 1e-9  # cell (2,1)
 
 
 def test_clearance_field_all_inf_when_no_walls():
@@ -905,14 +916,15 @@ def test_build_registry_adds_clearance_when_weight_positive():
 
 
 def test_clearance_corridor_not_wiped_at_inscribed_floor():
-    # A narrow corridor (walls either side, one free cell between): center
-    # clearance is 1 cell = 0.1m at res 0.1. With floor = inscribed 0.08 + margin
-    # 0.0 the center survives, proving a low floor does not starve corridors.
+    # A narrow corridor (walls either side, one free cell between): the wall
+    # faces are half a cell = 0.05m from the center at res 0.1. With floor =
+    # inscribed 0.04 + margin 0.0 the center survives, proving a low floor does
+    # not starve corridors.
     info = make_info(3, 1, resolution=0.1)
     data = [100, 0, 100]
     field = clearance_field(data, info)
-    assert field[1] == 1.0
-    tuning = filters(robot_radius=0.08, clearance_margin_m=0.0, w_clearance=1.0)
+    assert field[1] == 0.5
+    tuning = filters(robot_radius=0.04, clearance_margin_m=0.0, w_clearance=1.0)
     center = make_cell((0.0, 0.0), clearance_cells=field[1], tuning=tuning)
     center.map_info = info
     assert keep_clearance_floor(center) is True
@@ -1052,12 +1064,12 @@ def test_goal_distance_filter_is_off_at_zero():
 
 def wall_below_goal_map(has_wall: bool):
     # 40x21 cells of 0.05 m. Robot in row 10, frontier cell at col 30 of the same
-    # row, so the goal (0.3 m back) is col 24. The wall cell is 5 rows below the
-    # goal: 0.25 m from the goal, about 0.40 m from the frontier cell.
+    # row, so the goal (0.3 m back) is col 24. The wall cell is 6 rows below the
+    # goal: its face 0.275 m from the goal, about 0.40 m from the frontier cell.
     info = make_info(40, 21, resolution=0.05)
     data = flat_map(40, 21, 0)
     if has_wall:
-        data[5 * 40 + 24] = 100
+        data[4 * 40 + 24] = 100
     return info, data, [[10 * 40 + 30]], (0.125, 0.525)
 
 

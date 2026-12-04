@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # test_nav2_params.py — checks on the explore Nav2 parameter files
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-12-01
 # Updated: 2026-12-03
 # Open Source Under MIT license
@@ -12,6 +12,7 @@ publish two types on a topic: a server left on the Kilted default
 (TwistStamped) fails to configure and Nav2 bringup aborts.
 """
 
+import math
 from pathlib import Path
 
 import pytest
@@ -35,6 +36,9 @@ def test_velocity_servers_publish_unstamped(param_file: str, server: str):
     assert params[server]["ros__parameters"]["enable_stamped_cmd_vel"] is False
 
 
+# The body is an octagon inside a 0.32 m circle: its flat sides are this far out.
+ROBOT_FLAT_RADIUS_M = 0.16 * math.cos(math.pi / 8)
+
 EXPLORE_PARAM_FILES = [
     "nav2_params_explore_real.yaml",
     "nav2_params_explore_real_mini.yaml",
@@ -57,3 +61,14 @@ def test_real_explore_planner_prefers_open_floor():
     planner = params["planner_server"]["ros__parameters"]["GridBased"]
     assert planner["plugin"] == "nav2_smac_planner::SmacPlanner2D"
     assert planner["cost_travel_multiplier"] > 1.0
+
+
+def test_real_collision_monitor_footprint_is_inside_the_costmap_footprint():
+    # At equal radii the monitor parks the robot where it then refuses to back out.
+    params = yaml.safe_load((CONFIG_DIR / "nav2_params_explore_real.yaml").read_text())
+    approach = params["collision_monitor"]["ros__parameters"]["FootprintApproach"]
+    local = params["local_costmap"]["local_costmap"]["ros__parameters"]
+    assert approach["type"] == "circle"
+    assert "footprint_topic" not in approach
+    assert approach["radius"] < local["robot_radius"]
+    assert approach["radius"] < ROBOT_FLAT_RADIUS_M

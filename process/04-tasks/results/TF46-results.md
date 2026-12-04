@@ -525,3 +525,301 @@ distance any goal in the cluster would have (floor 0.37 m).
 - Cluster 2 has 3 cells whose goal passes the floor; the robot was 0.39 m
   from the cluster, so those goals were inside the tolerance.
 - So `NO_TARGETS_BLOCKED` was the wrong outcome for this run: TF46.14.
+
+### Bag `thu08`: why goals 12 and 13 stuck
+
+**Both goals were sent to a cell that was unknown in the SLAM map, behind
+a wall as seen from the robot.** The explorer measures distance, and pulls
+the goal 0.3 m back, along the straight line to the robot. For a frontier
+5 m away on the far side of a wall, that line crosses the wall and the
+goal lands in an unmapped pocket.
+
+| | Goal 12 | Goal 13 |
+|---|---|---|
+| Frontier cell | (2.05, 1.15), 5.7 m away | (6.75, -1.55), 5.8 m away |
+| Goal when sent | unknown cell | unknown cell |
+| Wall cells in the first 1.5 m of the line to the robot | 6 | 2 |
+| Route through known space | none | yes |
+| Plan | 7.8 m, 6.6 m of it through unknown, leaving the room at cost 96 | last 1.3 m at cost 62–96 |
+| Controller | near zero for 40 s | zero for the last 18 s, 1.29 m of plan left |
+
+- Costs are the global costmap's, 0–100; 99 is the inscribed radius.
+- **The whole velocity chain agrees** in both stalls: the controller
+  (`/cmd_vel_nav`) asked for zero, and the smoother and the collision
+  monitor passed it on. The collision monitor did not act.
+- **The clearance floor could not help.** It measures distance to mapped
+  walls; around an unmapped goal there are none yet. Goal 13's pocket was
+  mapped only as the robot drove up.
+- **A goal in an unknown cell is not in itself the fault:** 10 of the 17
+  goals were, and 8 of them were reached. Lidar rays leave unknown stripes
+  across open floor. The two that failed had a wall on the line.
+
+**Replay with path distance on (F30, flag off in the run).** All 17
+decisions, picked again:
+
+- Every replayed goal is in a known free cell.
+- **Decisions 12 and 13 both pick (2.40, -3.40)**, which the run sent next
+  as goal 14 and reached.
+- 6 of the other 15 picks move more than 0.5 m; decision 16 yields no goal.
+- A replay shows the pick, not how the run would have gone on.
+
+**TF46.11 (`cost_travel_multiplier` 3.0).** Worst global cost crossed by
+any plan, per goal: 0–72 for 12 goals, 86 for goal 1, 99 for goal 2
+(reached), 96 for goals 12 and 13. The multiplier did not keep the planner
+out of a cost-96 squeeze when the goal lay beyond it.
+
+**TF46.8.** No stall on open floor in this run. Both stalls had a
+high-cost path ahead.
+
+Scripts: `bag_goals.py`, `bag_pose.py`, `bag_plan.py`, `bag_route.py`,
+`bag_plan_costs.py`, in the session scratchpad; not kept in the repo.
+
+### Run `thu10` (2026-12-03, 19:38–19:41): flag not on; wedged at a wall
+
+Fresh map, all on the robot, `--options "d sl n e vo"`. Bag
+`~/bags/thu10` (30 MB). Meant as TF46.5's second run with path distance
+on. **It does not count: the flag was off.**
+
+**Why the flag was off.** It was set with `ros2 param set` before the
+`ExploreArea` goal, as TF46.15 planned. The explorer reads every
+parameter once at startup (`explore_context.py`, the note on
+`tuning_field`), so the new value was never used.
+
+- `session_start` and all 9 decision records carry
+  `use_path_distance: false`.
+- `ros2 param get` returns the new value all the same, so it is no check.
+
+**The run.** 9 goals, 6 reached, 3 stuck. Ended `NO_TARGETS_BLOCKED` by
+the wedge rule (`wedged`, three stuck goals in a row) after 3 minutes.
+
+| Goal | Result | Detail |
+|---|---|---|
+| 1–6 | reached | 1.4 to 3.9 m each |
+| 7 | stuck after 30 s | drove 1.08 m, stopped 0.18 m short |
+| 8 | stuck after 21 s | moved 0.00 m |
+| 9 | stuck after 21 s | moved 0.00 m |
+
+**Goal 7 put the robot against a wall** (the owner saw it end very close
+to a wall, not touching).
+
+| | When chosen | When it ended |
+|---|---|---|
+| Goal to nearest wall cell centre | 0.33 m | 0.11 m |
+| Goal's cell | free | free, global cost 99 |
+| Robot to nearest wall cell centre | — | 0.20 m, global cost 80 |
+
+- The wall was only partly mapped when the goal was chosen and filled in
+  as the robot drove up.
+- **Not checked:** whether 0.33 m should have passed the 0.37 m clearance
+  floor. It depends on how the floor measures the distance.
+
+**The collision monitor held the robot, not the controller.** From the
+bag:
+
+| Time | Controller (`/cmd_vel_nav`) | Collision monitor (`/cmd_vel`) | Robot (`/odom`) |
+|---|---|---|---|
+| 19:39:47–56, goal 7 | 0.15–0.25 m/s forward, turning right | the same | moving |
+| 19:39:59 to the end of goal 7 | back at 0.07 m/s, turn 0.10 rad/s | nothing published | still |
+| Goal 8 | back at 0.02 m/s, turn 0.09 rad/s | nothing published | still |
+| Goal 9 | the same | nothing published | still |
+
+- `/collision_monitor_state` reported `FootprintApproach`, action 3,
+  from 19:39:57 to the end of goal 7, and again from about a second into
+  goals 8 and 9 to their ends.
+- **The controller asked to back away and turn through all three
+  stalls.** The smoother passed that on; the monitor refused it.
+- The planner had valid plans for goals 8 and 9 (8.3 m and 6.8 m).
+- **This is the first F46 run's ending again** (*How it ended: the
+  collision monitor held the robot still*, above) and the start-wedge
+  F29 was written for. It is not the stall of `thu08`'s goals 12 and 13,
+  where the controller itself asked for zero.
+
+**Also seen:** goal 8 was in an unknown cell, with the flag off. Whether
+a path through known space led to it was not checked.
+
+**What the run does not show:** anything about TF46.14, TF46.15 or
+TF30.11. The ending was the wedge, not a settled refusal.
+
+### The clearance floor measures about 0.05 m long (replay, 2026-12-03)
+
+**How the floor measures** (`frontier_explorer.py`, `clearance_field` and
+`keep_clearance_floor`): steps across the grid from the goal's cell to
+the nearest wall cell, 1 for a straight step and √2 for a diagonal, times
+the cell size. The goal is kept at 0.37 m or more.
+
+**Goal 7 of `thu10`,** nearest wall cell 7 cells up and 1 across:
+
+| Measure | Distance |
+|---|---|
+| The floor's count, 7.41 cells | 0.371 m (passes) |
+| Straight line, cell centre to cell centre | 0.354 m |
+| Straight line, cell centre to the wall cell's face | 0.329 m |
+| Straight line, the goal point to the wall cell's face | 0.303 m |
+
+- Step counting overstates a straight line by up to about 8%.
+- The wall's face is half a cell nearer than its centre.
+- The goal point is not at its cell's centre.
+
+**Replay with an exact field** (straight-line distance to the wall cell's
+face; the goal still measured at its cell). Not in the repo's code.
+
+| | `thu08` | `thu10` |
+|---|---|---|
+| Decisions | 17 | 9 |
+| Recorded goals the exact floor refuses | 4 (11, 12, 13, 17) | 3 (7, 8, 9) |
+| Of those, goals that had been reached | 2 (11, 17) | 0 |
+| Picks more than 0.5 m from the recorded goal | 3 (4, 12, 13) | 2 (8, 9) |
+| Decisions left with no goal | 0 | 0 |
+
+- **It does not move `thu10`'s goal 7.** The pick shifts one cell, 0.05 m,
+  to a cell at 0.375 m. The robot would have driven to the same wall.
+- **`thu08`'s goals 12 and 13** both become (2.35, -3.39), the goal the
+  path-distance replay also picks.
+- Goals 11 and 17 of `thu08` shift 0.07 and 0.10 m; goal 4 shifts 1.0 m
+  through the clearance bonus, not the floor.
+- **Not replayed:** the `no_frontier` ticks at the end of `thu08`, where
+  the floor already refused all 8 clusters left.
+- A replay shows the pick, not how the run would have gone on.
+
+**Reading:** the exact measure is more honest and costs little, and it
+is not the cure for the wedge.
+
+**Made later the same day (TF46.17).** Replay through the changed code
+gives the same counts: 6 of 17 picks change in `thu08`, 4 of 9 in
+`thu10` (a pick counts as changed when it moves more than 0.05 m).
+With path distance on as well, 14 of 17 and 9 of 9 change, and 4 and 2
+of the recorded goals have no path. The field takes 0.08 s on a map of
+`thu10`'s size on the robot.
+
+### Why the monitor refused the way out in `thu10` (bag and source)
+
+**Measured from `/scan`,** points moved into `base_footprint`, counted
+inside the monitor's 0.17 m footprint circle:
+
+| Time | Points inside 0.17 m | Nearest point |
+|---|---|---|
+| 19:39:55 | 0 | 0.28 m |
+| 19:39:56 | 0 | 0.18 m |
+| 19:39:57 | 0 to 41 within the second | 0.158 m |
+| 19:39:58 to the end of the run | 36 to 42 | 0.157–0.158 m |
+
+- `min_points` is 6; about 39 points were inside from then on.
+- The points lie at a bearing of about 82°: **the wall was at the
+  robot's left side,** not ahead of it.
+- The true robot radius is 0.16 m, so the wall was at the body, within
+  the lidar's noise.
+
+**Source (Nav2 `kilted`, `polygon.cpp` and
+`collision_monitor_node.cpp`, read 2026-12-03):**
+
+- `Polygon::getCollisionTime` first checks the points inside the polygon
+  at the current pose. With `min_points` or more it returns 0.0. **That
+  check does not look at the velocity.**
+- `processApproach` multiplies the command by
+  `collision_time / time_before_collision`, so 0.0 gives a zero command.
+- Neither file lets a command through because it moves away from the
+  points, and there is no minimum velocity.
+- Not read: `kinematics.hpp`, where the multiplication is defined. The
+  bag agrees with zero on every component: no `/cmd_vel` at all.
+
+**So the lock is by design, and the approach action leads into it.** It
+slows the robot in proportion to the time left before the footprint
+reaches the points, which brings the robot to rest with the points at
+the footprint's edge. From there the static check holds every command.
+
+- This confirms on `kilted`, with a count, what F29's source read
+  (`jazzy`) predicted.
+- **Ways out, none tried:** a footprint for the monitor smaller than the
+  costmap's; turning `FootprintApproach` off for a short escape
+  (`enabled` is settable while running, `notes.md`); a `stop` polygon
+  ahead of the robot in place of `approach` on the whole footprint; F29's
+  BackUp, which needs one of the others to get past the static check.
+
+Scripts: `snap_end.py`, `chain.py`, `draw_goal.py`,
+`strict_floor_replay.py`, `foot_pts.py`, in the session scratchpad; not
+kept in the repo.
+
+### Run `thu11` (2026-12-03, 20:14–20:18): 11 of 14 reached, ended `EXPLORED_DONE`
+
+Fresh map, all on the robot, `--options "d sl n e vo"`. Bag
+`~/bags/thu11`. First run with TF46.14, TF46.16 (monitor circle 0.14 m),
+TF46.17 (exact floor) and TF46.18 (planner values). Path distance off.
+
+| | `thu08` | `thu10` | `thu11` |
+|---|---|---|---|
+| Goals sent | 17 | 9 | 14 |
+| Reached | 15 | 6 | 11 |
+| Stuck | 2 | 3 | 0 |
+| Aborted | 0 | 0 | 3 |
+| Outcome | `NO_TARGETS_BLOCKED` | `NO_TARGETS_BLOCKED` (wedged) | `EXPLORED_DONE` |
+
+**No freeze.** `/collision_monitor_state` has no message in the whole
+bag: the monitor never acted. `/cmd_vel` followed the controller
+throughout.
+
+**Distance kept from things** (`/scan`, nearest point to the robot's
+centre, per second, 240 s):
+
+- Under 0.30 m in 11 seconds, under 0.25 m in 5, under 0.20 m in 1.
+- Closest: 0.163 m for one second at 20:17:22, behind and to the right,
+  15 points inside 0.17 m, gone the next second. The robot was backing
+  at 0.08 m/s at the time. What it was is not known.
+
+**The three aborts were one episode,** goals 7, 8 and 9, 20:17:20–42,
+around (-2.1, -0.7):
+
+| Goal | Ended after | SLAM map cell under the robot | Global cost under the robot |
+|---|---|---|---|
+| 7 | 31.8 s, 5.9 m driven, 0.56 m short | occupied | 100 |
+| 8 | 2.1 s | free | 99 |
+| 9 | 8.2 s | occupied | 99 |
+
+- **The map had an occupied cell under the robot** while the lidar's
+  nearest point was 0.4–0.5 m away. A map error, not a wall.
+- Each abort was followed by `start_occupied_wait` (TF46.1a). The robot
+  moved 0.17 and 0.32 m during goals 8 and 9, and goal 10 was reached.
+- All three goals were in unknown cells.
+- **Cause (owner, who was watching):** cables caught the robot, and a
+  moment later an office chair's wheel was against it, below the lidar.
+  Neither is visible to the lidar (`notes.md`, *Hazard: obstacles below
+  the lidar plane are invisible*; F37, deferred).
+- So the aborts were a physical snag, not a fault of the goal or the
+  plan. The close pass at 20:17:22 fits the chair.
+- **Not known:** how the occupied cells came to be under the robot. A
+  chair pushed aside after its column was mapped would do it; not
+  checked.
+
+**The ending (TF46.14, live).** 15 `no_frontier` ticks, reason
+`filtered`: 6 large clusters left, `dropped` 98 cells by the clearance
+floor and 9 each by the two robot-is-there filters, nothing blacklisted
+or rejected. Ended `EXPLORED_DONE` when the patience ran out, as
+designed.
+
+**Coverage.** The owner's estimate: about 90% of the space, as in
+`thu08` (first given as 80%, then corrected). The cell counts agree:
+18,396 known cells and 16,325 free in `thu11`, against 18,836 and 16,521
+in `thu08`.
+
+**The 6 clusters left,** on the last snapshot's map:
+
+| Cluster | Cells | Where | Goals passing the exact floor | Passing the old count |
+|---|---|---|---|---|
+| 1 | 19 | (2.35, -1.79), 0.5 m from the robot | 3 | 8 |
+| 2 | 20 | (-0.86, 8.45) | 0 | 0 |
+| 3 | 12 | (-2.32, 0.11) | 0 | 0 |
+| 4 | 40 | (1.11, -2.20) | 0 | 0 |
+| 5 | 10 | (-3.04, 8.08) | 0 | 0 |
+| 6 | 15 | (-2.63, 2.56) | 0 | 0 |
+
+- **The exact floor (TF46.17) cost nothing at the end:** 5 of the 6 are
+  refused by the old count too. Cluster 1 was where the robot stood.
+- By eye on the map, 2, 3 and 5 are gaps in a wall line, 4 a nook about
+  0.5 m wide and 6 a small pocket. Not confirmed on the ground.
+
+**The start** (owner): about 20 cm beside a wall, and the robot drove
+off. That is outside the monitor's old 0.17 m circle too, so it does not
+test the lock; the wall test of TF46.16 is still to do.
+
+**Not checked:** the plans' worst cost against `thu08` (TF46.18); the
+goals' clearance.
+

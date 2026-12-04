@@ -239,7 +239,9 @@ global_costmap:
         # Was 0.2: a band 3 cm past the robot radius, so plans skimmed walls
         # (run diag2). Only cells within robot_radius block the planner, so
         # doorways stay open. Value under test, not settled (TF46.7).
-        cost_scaling_factor: 4.0  # upstream: 3.0
+        # 3.0 spreads the cost wider than the local costmap's 4.0, so plans
+        # keep further from walls; the controller's costmap is unchanged.
+        cost_scaling_factor: 3.0  # matches upstream; was 4.0
         inflation_radius: 0.5  # upstream: 0.7; was 0.2
       always_send_full_costmap: true
 planner_server:
@@ -256,7 +258,7 @@ planner_server:
       # A step costs 1 + multiplier * cost / 252. At 1.0 the planner cut
       # through a 0.4 m gap in clutter that the controller refused (run
       # wed03). First guess, not settled (TF46.11).
-      cost_travel_multiplier: 3.0  # upstream: 1.0
+      cost_travel_multiplier: 5.0  # upstream: 1.0; was 3.0
       max_iterations: 1000000  # new (not in upstream)
       max_planning_time: 2.0  # new (not in upstream)
 smoother_server:
@@ -383,9 +385,12 @@ collision_monitor:
     polygons:
     - FootprintApproach
     FootprintApproach:
-      type: polygon
+      # A circle inside the body (octagon: corners 0.16 m, flats 0.148 m), so a
+      # wall the robot rests against is outside it. At the costmap's 0.17 m the
+      # monitor parked the robot beside a wall and then refused every command.
+      type: circle
       action_type: approach
-      footprint_topic: /local_costmap/published_footprint
+      radius: 0.14
       time_before_collision: 0.6  # was 1.2: shorter lookahead gates only imminent collisions (0.24m @ 0.4m/s vs 0.48m), cuts the start-in-inflation wedge while keeping crash protection
       simulation_time_step: 0.1
       min_points: 6

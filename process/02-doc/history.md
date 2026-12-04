@@ -4,6 +4,27 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-12-03 (evening) — F46: the wall freeze cured; run `thu11` ends as done
+
+- **`thu08` goals 12 and 13 traced:** both sent to an unknown cell behind
+  a wall, by straight-line distance. A replay with path distance on picks
+  a reachable goal for both.
+- **TF46.15:** with path distance on, `dropped` counts unreachable cells
+  as `no_path`, a settled refusal; `session_start` records the flag.
+- **Run `thu10`:** the flag was off (`ros2 param set` does nothing), and
+  the run froze beside a wall: 39 scan points inside the collision
+  monitor's 0.17 m footprint, every command zeroed.
+- **TF46.16:** the monitor's `FootprintApproach` is a 0.14 m circle, inside
+  the octagonal body (corners 0.16 m, flats 0.148 m).
+- **TF46.17:** `clearance_field` is the exact straight-line distance to
+  the wall's face. The old step count let a goal 0.30 m from a wall pass
+  the 0.37 m floor.
+- **TF46.18:** `cost_travel_multiplier` 3.0 → 5.0; global
+  `cost_scaling_factor` 4.0 → 3.0.
+- **Run `thu11`:** 14 goals, 11 reached, none stuck, ended
+  `EXPLORED_DONE`; the monitor never acted. Three aborts from cables and
+  a chair wheel below the lidar.
+
 ## 2026-12-03 — F46: goals the robot must drive to; run `thu08` complete
 
 - **TF46.10:** a goal nearer than the goal tolerance is no longer sent

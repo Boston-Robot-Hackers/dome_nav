@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_path_distance.py — path length over the grid, and its use in goal picks (F30)
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-12-01
-# Updated: 2026-12-01
+# Updated: 2026-12-03
 # Open Source Under MIT license
 
 import math
@@ -21,6 +21,7 @@ from explore_maps import (
 from dome_nav.explore_context import GoalOutcome
 from dome_nav.frontier_algorithm import FrontierAlgorithm
 from dome_nav.frontier_explorer import (
+    NO_PATH,
     cell_to_world,
     clearance_field,
     find_frontier_clusters,
@@ -291,3 +292,16 @@ def test_decision_on_a_large_map_is_bounded():
     decision = algorithm.next_goal(ctx)
     assert decision.outcome is GoalOutcome.NEW_GOAL
     assert time.monotonic() - started < 2.0
+
+
+def test_only_an_unreached_frontier_is_settled_and_its_cells_counted():
+    ctx = two_room_ctx(is_door_open=False, has_frontier_b=False)
+    algorithm, decision = pick(ctx, use_path_distance=True)
+    assert decision.is_settled
+    dropped = algorithm.telemetry_extra()["dropped"]
+    assert list(dropped) == [NO_PATH] and dropped[NO_PATH] > 0
+
+
+def test_reached_cells_are_not_counted_as_unreached():
+    algorithm, _ = pick(two_room_ctx(), use_path_distance=True)
+    assert NO_PATH not in algorithm.latest_scored.dropped
