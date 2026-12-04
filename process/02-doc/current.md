@@ -17,8 +17,10 @@ facts (architecture, params, launch, commands) → `notes.md`.
 - **`fri01`'s 2 aborts were a leg below the lidar,** as in `thu11`.
   Clear the floor before a run; F37 is the cure.
 - **Record a bag:** `fri01` has none, so its aborts could not be traced.
-- **Map names taken:** `thu1`–`thu11`, `wall01`, `fri01`. Bags `thu12`,
-  `thu13`, `thu15` also exist; their maps were not checked.
+- **Old bags, maps and ROS logs deleted** (`history.md`). Bags cited in
+  the docs no longer exist, except `f36replay_keep` and `f37replay_run6`.
+- **Map names taken:** `survey1`, `survey2`, `thu08`, `thu11`, `fri01`,
+  `f11`. A reused name resumes the old map.
 - **Stale literate docs:** `02`, `04`, `06`–`09`, `11`, `13`, `X05`, `X06`,
   `X08`, `X10`–`X12`, `X14`; `path_distance.py` and `snapshot_record.py`
   have none.
@@ -29,7 +31,9 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7).
 **Next, in order** (none has a "go" yet):
 
 1. **F37:** low obstacles from OAK-D depth. Every abort in the last two
-   runs was something below the lidar. Deferred; needs reviving.
+   runs was something below the lidar. Deferred; needs reviving. The
+   depth recordings (`survey1`, `survey2`) are deleted: record again if
+   the findings in `design-survey.md` are not enough.
 2. **Room probe** (`scratchpad/room_probe/`).
 3. **B2's metre cost;** F40; I19 and I16.
 4. **Worth a look on the ground:** `fri01`'s clusters 14 and 15, at

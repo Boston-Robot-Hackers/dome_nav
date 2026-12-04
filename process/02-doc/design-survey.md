@@ -255,7 +255,8 @@ layer 3. A table usually shows as four leg dots in the lidar plane.
      ordinary drive.
 
    **Recording result 2026-12-01** (`~/bags/survey1`, `~/bags/survey2`;
-   scripts and pictures in `scratchpad/survey_probe/`):
+   scripts and pictures in `scratchpad/survey_probe/`; both bags were
+   deleted 2026-12-04, so the figures below cannot be recomputed):
 
    - **The floor is seen well:** a clean plane from 0.37 m to 1.5 m ahead,
      height noise 1–3 mm. Beyond 1.5 m the floor height drifts by 10–65 mm.

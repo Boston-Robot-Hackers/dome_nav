@@ -25,6 +25,11 @@ are the source of truth; this is a narrative supplement.
   `thu08`'s (nearest tenth of poses 0.29 → 0.36 m).
 - **Nav2 values settled** and pinned by test (TF46.7, 8, 11, 18).
 - **Closed:** F46, F30, I20, I21 (four causes of the stall, each cured).
+- **Disk cleaned up (owner's choice):** 81% to 44% full. Deleted 27 bags
+  (`survey1`, `survey2`, the `f72` pair, and every `diag`, `thu` and older
+  run bag), all but six saved maps, and the ROS logs. Telemetry,
+  decisions and snapshots files were kept, so goal replays still work;
+  analyses that read a bag or a launch log cannot be repeated.
 
 ## 2026-12-03 (evening) — F46: the wall freeze cured; run `thu11` ends as done
 
