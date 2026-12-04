@@ -90,6 +90,17 @@ wedged robot at all, watching `collision_points_marker` for the static-check con
 shows BackUp does not free it, this feature's approach is invalidated and the escape
 needs the `FootprintApproach.enabled false` toggle (or a different fix).
 
+## Idea to consider: choose the escape direction (2026-12-04)
+
+Suggested by the user after a run where the robot was physically stuck: work
+out **which direction** would free the robot, then try to move that way,
+instead of always reversing.
+
+- The run: map `f11`, wedged at (-0.97, -0.69) after three stuck goals in a
+  row. Telemetry is on the VM, in
+  `~/.dome/telemetry/explore-2026-12-04-f11.jsonl`.
+- This would widen the scope below, which only has a fixed `BackUp`.
+
 ## Scope (in)
 
 - Explorer-side escape: on stuck (no-progress), command a `BackUp` before reselecting.
