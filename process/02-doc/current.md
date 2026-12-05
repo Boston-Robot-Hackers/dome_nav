@@ -39,7 +39,7 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7).
    depth recordings (`survey1`, `survey2`) are deleted: record again if
    the findings in `design-survey.md` are not enough.
 2. **Room probe** (`scratchpad/room_probe/`).
-3. **B2's metre cost;** F40; I19 and I16.
+3. **B2's metre cost;** I19 and I16.
 4. **Worth a look on the ground:** `fri01`'s clusters 14 and 15, at
    (4.40, 2.54) and (-1.49, 3.75), left unmapped and furthest from
    anything reachable. Owner's coverage estimate was 85%.
@@ -89,7 +89,6 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7).
 - **F10:** T06/T07 live verify, parked behind the start-wedge (F29).
 - **F15:** T05 live verify.
 - **F36:** robot + VM run; TF36.3 blocked on I13.
-- **F40:** `--unit` → `--options`; approved, not started.
 - **F41:** measure exploration, timeout ceiling. Code done. TF41.8 (A3 on
   new runs) and TF41.9 (live) open; four runs filed, none full-length.
 - **F43:** `domelog` plug-in for `dome_telemetry` F04; **not approved**.

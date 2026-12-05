@@ -1,5 +1,10 @@
 # Feature description for feature F40
 
+> **Closed as obsolete 2026-12-05 (user), never started.** F40 renamed
+> `--unit` to `--options` to match dome2's `--options`. dome2's F13 replaced
+> that with one launch file per activity and no `--options`, so there is
+> nothing left to match. `--unit` stays as it is.
+
 > **Renumbered 2026-11-30:** written as F39 on 2026-11-24. A parallel branch
 > also used F39 (ROS-free algorithm interface), which kept the number.
 
