@@ -55,12 +55,13 @@
 ## Launch
 
 ```bash
-# Real robot — modes are dome2 option sets of dome_nav units (F36):
-bl dome2 robot.launch.py --options "d sl" --map_name <name>      # slam: teleop mapping
-bl dome2 robot.launch.py --options "d sl n e" --map_name <name>  # explore, all on robot
+# Real robot — modes are dome2 launch files that include dome_nav units (F36).
+# dome2's base.launch.py (drivers, battery) must already be running.
+bl dome_nav robot.launch.py --map_name <name>                    # slam: teleop mapping
+bl dome2 explore.launch.py --map_name <name>                     # explore, all on robot
 # explore with the explorer on the remote host (VM):
-bl dome2 robot.launch.py --options "d sl n" --map_name <name>    # robot
-bl dome2 remote.launch.py --options "e" --map_name <name>        # VM
+bl dome2 explore.launch.py --map_name <name> --explorer False    # robot
+bl dome2 station.launch.py --explorer True --map_name <name>     # VM
 bl dome_nav robot_nav.launch.py                                  # nav: AMCL (until I13)
 
 # One unit on its own:
@@ -138,7 +139,7 @@ value all the same. Set explorer parameters at launch (run `thu10`,
 **Don't run `ros2` CLI checks while the robot explores.** Ten in a row pushed
 the load to 10 and tripped a collision-monitor stop (2026-12-01).
 
-**Exploration-failure bag.** Launch with `--options "d sl n e vo"`, nudge the
+**Exploration-failure bag.** Launch dome2's `explore.launch.py --voice True`, nudge the
 robot first (I17), and record into `~/bags/<name>`:
 
 ```bash

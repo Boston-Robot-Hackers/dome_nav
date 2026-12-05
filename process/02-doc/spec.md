@@ -71,33 +71,34 @@ voice and CLI commands live in **dome_mission** (F35).
 | `explorer_manager_node` | Either | 1 Hz, latency-tolerant; pulls full grids while exploring |
 | `map_server`, `amcl` (`nav` mode) | Either | — |
 
-**Placement maps onto the launchers' options** (decided 2026-11-23):
+**Placement maps onto dome2's launch files** (decided 2026-11-23; dome2's
+files redone 2026-12-05, its F13):
 
-- dome2's `robot.launch.py` offers, as `--options` subsystems, **every
-  sub-launch that can run on the robot** — robot-only and either.
-- dome2's `remote.launch.py` offers **every sub-launch that can run
-  remotely** — remote-only and either.
-- An "either" sub-launch therefore appears in **both**; where it actually runs
-  is chosen at launch time by which side's `--options` selects it.
+- dome2's robot files (`explore.launch.py`, `semantic.launch.py`) include
+  **sub-launches that can run on the robot** — robot-only and either.
+- dome2's `station.launch.py`, for the remote computer, includes
+  **sub-launches that can run remotely** — remote-only and either.
+- An "either" sub-launch (the explorer) is a boolean on **both**:
+  `--explorer False` on the robot and `--explorer True` on the remote.
 - Robot-only units (e.g. the safety stop) appear only in `robot.launch.py`, so
   they can't be placed remotely by mistake.
 
 This makes the **placeable unit** a design decision: each unit must be a
-separately selectable sub-launch. See *Launch files* for what that requires of
+separately includable sub-launch. See *Launch files* for what that requires of
 dome_nav.
 
 ---
 
 ## Modes
 
-A **mode** is a combination of **launch units** (F36), chosen in dome2 with
-`--options`. dome_nav's launch files start one unit per include (`--unit`);
+A **mode** is a combination of **launch units** (F36), chosen by a dome2
+launch file. dome_nav's launch files start one unit per include (`--unit`);
 they have no notion of a mode.
 
-| Mode | Units | dome2 `robot.launch.py --options` |
-|------|-------|-----------------------------------|
-| `slam` | `slam` | `d sl` |
-| `explore` | `slam` + `nav2` + `explorer` | `d sl n e` (or `d sl n` + `e` on the remote) |
+| Mode | Units | Started by |
+|------|-------|------------|
+| `slam` | `slam` | `bl dome_nav robot.launch.py` (dome2 has no slam-only file) |
+| `explore` | `slam` + `nav2` + `explorer` | dome2's `explore.launch.py` (or with `--explorer False`, and `station.launch.py --explorer True` on the remote) |
 | `nav` | `localization` + `nav2` | after I13 |
 
 The older letters Mode A / E / B, in historical docs, mean slam / explore /

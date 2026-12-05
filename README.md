@@ -21,7 +21,7 @@ package (F35); dome_nav no longer owns `/intent` or semantic knowledge.
 colcon build --packages-select dome_nav
 source install/setup.bash
 bl dome_nav robot.launch.py --map_name <name>   # slam unit: SLAM mapping
-bl dome2 robot.launch.py --options "d sl n e" --map_name <name>  # explore mode
+bl dome2 explore.launch.py --map_name <name>    # explore mode (dome2's base running)
 ```
 
 dome_nav's launch files start one **unit** each (`--unit slam|nav2|explorer`;

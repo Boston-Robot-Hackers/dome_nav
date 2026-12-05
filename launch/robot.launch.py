@@ -10,13 +10,13 @@
 #   bl dome_nav robot.launch.py --map_name <name>                  # slam unit
 #   bl dome_nav robot.launch.py --unit nav2                        # Nav2 only
 #   bl dome_nav robot.launch.py --unit explorer --map_name <name>  # explorer only
-#   bl dome2 robot.launch.py --options "d sl nav2 explorer" --map_name <name>
+#   bl dome2 explore.launch.py --map_name <name>                   # slam, nav2, explorer
 """Start one of dome_nav's robot-capable launch units (F36).
 
 A unit is a group of nodes placed as one; see `dome_nav.launch_units`. This
 file offers every unit that can run on the robot: `slam`, `nav2` and
-`explorer`. Modes are combinations of units chosen in dome2, e.g. explore =
-`sl nav2 explorer`. dome2 selects each unit with a per-entry `unit` argument.
+`explorer`. Modes are combinations of units chosen in dome2, e.g. its
+`explore.launch.py` includes this file once per unit, with `unit=`.
 
 `nav2` is robot-only for now (it includes the safety stop) and uses the
 explore config. The `localization` unit and nav mode return after dome_nav

@@ -9,7 +9,7 @@
 # Usage:
 #   bl dome_nav remote.launch.py --unit explorer --map_name <name>
 #   bl dome_nav remote.launch.py --unit slam --map_name <name>
-#   bl dome2 remote.launch.py --options "explorer" --map_name <name>
+#   bl dome2 station.launch.py --explorer True --map_name <name>
 """Start one of dome_nav's remote-capable launch units (F36).
 
 The remote counterpart of `robot.launch.py`: it offers every unit that can run
