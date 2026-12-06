@@ -1,5 +1,5 @@
 ---
-allowed-tools: Read Edit Glob Bash(mv *)
+allowed-tools: Read Edit Glob Bash(mv *) Bash(make *)
 ---
 Close out feature: $ARGUMENTS (an `NN` or `FNN`)
 
@@ -15,5 +15,9 @@ Close out feature: $ARGUMENTS (an `NN` or `FNN`)
 5. On the feature file, set `Done: yes`, `Tests Written: yes`, `Test Passing: yes`.
 6. Move the feature file from `process/03-features/notdone/` to
    `process/03-features/done/`.
+7. If CLAUDE.md says this repo is part of a larger project, run the backlog
+   command it names. If its `CHECK` section lists the closed feature as
+   "ranked but not open", propose deleting its block from the rank file and
+   wait for the user's answer.
 
 Report what moved and what tests ran.

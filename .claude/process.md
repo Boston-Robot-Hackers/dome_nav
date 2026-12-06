@@ -20,6 +20,17 @@
 # chores
 * One running file, `process/04-tasks/chores.md`: `- [ ] <what and why>` → `- [x]` when applied.
 
+# larger projects
+* A *larger project* is several repos that make one product, each with its own `process/` folder and its own feature and issue numbers. One of them is the **lead repo**. CLAUDE.md in every repo of the project says so, and names the lead repo, the **rank file** and the **backlog command**. A repo whose CLAUDE.md says none of this is not part of one, and this section does not apply to it.
+* **The rank file** is in the lead repo and kept by hand: the project's open work in priority order, the first item first. One `### <ID>` block per item with four lines (`Kind`, `What`, `Why`, `Now`) and a blank line between blocks. `Why` is the reason for the item's place, so it changes when the reason does.
+* **The backlog command** prints the ranked items as a numbered table, then every other open feature and issue in every repo, then a `CHECK` section. It only reads; nothing it prints is stored, so the list cannot go stale.
+* An item's project-wide ID is `<repo>/<FNN or INN>`. Numbering stays per repo. Work with no feature or issue file (a decision, a run on hardware) is a block headed `DECIDE` or `RUN`.
+* **The rank file is the only ranking across repos.** A repo's `current.md` lists what is open in that repo, unordered, and points to the rank file for the order.
+* **Only the user ranks.** Propose a change to the rank file and wait; never reorder it unasked. When a ranked item closes, propose deleting its block.
+* An unranked item marked `[new]` became open after the rank file last changed. Point these out, so the user can rank them or leave them.
+* A feature that spans repos is filed in the lead repo.
+* `/start` shows the ranked table. `/close-feature` and `/checkpoint` run the backlog command and report its `CHECK` lines.
+
 # features
 * `FNN-<slug>.md` in `process/03-features/{notdone,done,deferred}/`; a mini-spec — scope/intent, not task detail.
 * **Numbering is per repo, consecutive from `01`.** The next `NN` is one past the highest feature number in this repo's `process/03-features/` (all three folders), with no gaps. Other repos' numbers don't matter, even for cross-package work. A feature imported from another repo is renumbered into this sequence; its file gets a banner mapping old → new numbers, and its historical body keeps the old ones. Issue numbers follow the same rule.

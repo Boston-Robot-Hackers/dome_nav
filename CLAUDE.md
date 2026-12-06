@@ -25,6 +25,15 @@ exposed as the `ExploreArea` action (`dome_nav_msgs`). Mission sequencing and
 go-to-label live in the sibling **dome_mission** package, which owns `/intent`.
 dome_nav never depends on `dome_semantic_msgs`.
 
+## Larger project
+
+This repo is part of the DOME larger project; **dome2 is the lead repo**.
+The rank file is the only ranking of open work across the DOME packages.
+Only the user changes it: propose a change and wait.
+
+- **Rank file:** `~/ros2_ws/src/dome2/stack/backlog-rank.md`
+- **Backlog command:** `make -C ~/ros2_ws/src/dome2 backlog`
+
 ## Commands
 
 ROS 2 package: no Makefile, and `uv` is not installed on this machine.

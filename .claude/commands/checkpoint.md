@@ -1,6 +1,6 @@
 ---
 description: Run tests, update docs, commit and push
-allowed-tools: Bash(git add *) Bash(git commit *) Bash(git push *) Bash(git diff *) Bash(git ls-files *) Bash(uv run pytest *) Bash(uv run ruff *) Read Edit Write Glob
+allowed-tools: Bash(git add *) Bash(git commit *) Bash(git push *) Bash(git diff *) Bash(git ls-files *) Bash(uv run pytest *) Bash(uv run ruff *) Bash(make *) Read Edit Write Glob
 ---
 Run a full checkpoint in this order:
 
@@ -20,6 +20,11 @@ Run a full checkpoint in this order:
   since the doc's `generated` date), leaving out any module CLAUDE.md says gets
   no literate doc. Do **not** regenerate them: that is `/literate`'s job, run
   on demand
+- If CLAUDE.md says this repo is part of a larger project, run the backlog
+  command it names and report its `CHECK` lines and any items marked `[new]`.
+  Propose rank-file changes (a closed item's block to delete, a `Now` line
+  that this session made out of date); change the file only with the user's
+  approval, per `.claude/process.md`'s *larger projects*
 - If the project has a `CHANGELOG.txt`, propose one line for what is being
   pushed, per `.claude/process.md`'s *Changelog* rule, or say why none is
   needed; wait for the user to approve or rewrite it, then add it
