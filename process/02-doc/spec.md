@@ -62,8 +62,8 @@ voice and CLI commands live in **dome_mission** (F35).
 | Node | Placement | Reason |
 |------|-----------|--------|
 | Base drivers, lidar, IMU, EKF / odom (dome2, linorobot2) | Robot only | Hardware, tight timing loop |
-| `collision_monitor` | Robot only | Safety stop must not depend on wifi |
-| `velocity_smoother` | Robot only | Last stage before `/cmd_vel` |
+| `collision_monitor` | Robot only | Safety stop must not depend on wifi; last stage, publishes `/cmd_vel_nav2` to dome2's `twist_mux` |
+| `velocity_smoother` | Robot only | Feeds `collision_monitor` (`cmd_vel_smoothed`) |
 | Nav2 controller (MPPI) | Robot only, for now | Ships in one `navigation_launch.py` with the safety stop; Nav2 split deferred. Later: either (latency-sensitive) |
 | Nav2 planner, behavior server, bt_navigator | Robot only, for now | Same; later either (not time-critical) |
 | `slam_toolbox` | Either | Heavy; needs timely `/scan` + TF |
