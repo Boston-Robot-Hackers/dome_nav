@@ -4,6 +4,15 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-12-07 — F47's last pass; the sim run prepared
+
+- **TF47.0–TF47.3:** the last pass is in the explorer, checked on the
+  `thu08` record (`TF47-results.md`). Pushed as work in progress.
+- **Design notes revised:** `design-survey.md` v4, `design-pass1-scorer.md`
+  v3; measurements moved to `design-survey-results.md`.
+- **For TF47.7:** `worlds/narrow_door.world` and a `--look_pass` argument on
+  the sim launch files.
+
 ## 2026-12-04 — F46 and F30 closed; path distance on by default
 
 - **TF46.16 wall test:** at 2 cm from a wall, nose-on and side-on, the

@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 # utils.py — shared launch utilities for dome_nav
 # Author: Pito Salas and Claude Code
+# Version: 1
+# Created: 2026-12-07
+# Updated: 2026-12-07
 # Open Source Under MIT license
 
 import hashlib
 import os
+
 import yaml
 
 
@@ -39,6 +43,7 @@ def require_world_name(world_name: str, worlds_dir: str, usage: str) -> str:
 WORLD_SPAWN_XY: dict[str, tuple[float, float]] = {
     "simple_room": (-1.0, -1.0),
     "multi_room": (1.0, 1.0),
+    "narrow_door": (1.0, 1.0),
 }
 
 

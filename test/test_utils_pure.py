@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
 # test_utils_pure.py — pure unit tests for dome_nav.utils config writing
 # Author: Pito Salas and Claude Code
+# Version: 1
+# Created: 2026-12-07
+# Updated: 2026-12-07
 # Open Source Under MIT license
 
 import pytest
 import yaml
+
 from dome_nav.utils import (
-    available_worlds, require_world_name, world_spawn_xy, write_config,
+    available_worlds,
+    require_world_name,
+    world_spawn_xy,
+    write_config,
 )
 
 
@@ -46,6 +53,7 @@ def test_repeated_identical_writes_do_not_accumulate(monkeypatch, tmp_path):
 
 
 # --- world selection ---
+
 
 def make_worlds_dir(tmp_path, names):
     d = tmp_path / "worlds"
@@ -87,17 +95,14 @@ def test_require_world_name_lists_choices_in_message(tmp_path):
 def test_require_world_name_includes_usage_hint(tmp_path):
     d = make_worlds_dir(tmp_path, ["simple_room"])
     with pytest.raises(ValueError, match="bl dome_nav sim_robot.launch.py"):
-        require_world_name(
-            "", d, "bl dome_nav sim_robot.launch.py --world_name <name>"
-        )
+        require_world_name("", d, "bl dome_nav sim_robot.launch.py --world_name <name>")
 
 
 def test_world_spawn_xy_known_world():
     assert world_spawn_xy("multi_room") == (1.0, 1.0)
+    assert world_spawn_xy("narrow_door") == (1.0, 1.0)
     assert world_spawn_xy("simple_room") == (-1.0, -1.0)
 
 
 def test_world_spawn_xy_unknown_world_defaults_origin():
     assert world_spawn_xy("some_future_world") == (0.0, 0.0)
-
-

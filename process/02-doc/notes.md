@@ -72,6 +72,9 @@ bl dome_nav robot.launch.py --unit announcer               # speak /dome_nav/eve
 
 # Sim — single command:
 bl dome_nav sim_nav_full.launch.py --map_name <name> --world_name multi_room
+# Worlds: simple_room, multi_room, narrow_door (multi_room with a 0.8 m doorway).
+# F47 on/off comparison (default True):
+bl dome_nav sim_nav_full.launch.py --map_name <name> --world_name narrow_door --look_pass False
 # sim_rviz.launch.py separate optional window.
 ```
 

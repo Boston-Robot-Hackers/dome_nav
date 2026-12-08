@@ -6,12 +6,15 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Status when we left off (2026-12-07) — F47 in progress; task order agreed in outline
+### Status when we left off (2026-12-07) — TF47.7 prepared; the sim run on the VM is next
 
-- **F47:** TF47.0–TF47.3 done; TF47.3 checked on the `thu08` record
-  (`TF47-results.md`), tests still to write. **Nothing of F47 is committed.**
-- **Design notes revised** (`design-survey.md` v4, `design-pass1-scorer.md`
-  v3); measurements moved to `design-survey-results.md`.
+- **F47:** TF47.0–TF47.3 done and pushed as work in progress (`7aafc69`);
+  TF47.3 checked on the `thu08` record (`TF47-results.md`), tests still to
+  write.
+- **TF47.7 prepared, not run:** `worlds/narrow_door.world` (`multi_room`
+  with the spawn room's doorway at 0.8 m) and a `--look_pass` argument on
+  `sim_nav_full.launch.py`. Neither has been tried in Gazebo. Commands in
+  `notes.md`, *Launch*.
 - **I33's slam change has probably run:** `f11c`–`f11f` on the robot are
   dated 2026-12-05/06. Not confirmed from telemetry (the I33 check, under *Next*).
 - **Clear the floor and record a bag before a run.** Every abort in `thu11`
@@ -45,13 +48,15 @@ by priority; the rank file decides order across repos.
 - **TF47.5, TF47.6, to be changed:** also list edges never looked at (cap,
   no look point, under 5 cells).
 - **TF41.8:** replay `thu11` and `fri01`; file B2's metre cost or drop it.
+- **TF47.7:** sim run on the VM, `narrow_door`, `look_pass` on and off
+  (maps `tf477on`, `tf477off`). Pull and build on the VM first. Run ahead
+  of TF47.4–TF47.6, so it tests the last pass as TF47.3 left it.
 
 **Waiting on something**
 
 - **TF47.4, to be changed** (on F48): an edge counts as looked at only once
   a scan is added. Also: a look at the robot's own position, and a look the
   costmap check refuses, both count now (`TF47-results.md`, TF47.3).
-- **TF47.7** (on TF47.3–TF47.6): sim run, `look_pass` on and off.
 - **RUN: two baseline runs** on the robot, `look_pass` off (on the I33
   check).
 - **TF47.8** (on TF47.7 and the baseline runs): robot runs,
