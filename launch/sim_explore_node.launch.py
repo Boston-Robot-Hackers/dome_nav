@@ -7,7 +7,7 @@
 # "exploration_start" intent on /intent to begin exploring — see
 # process/02-doc/current.md's Intent contract table for the full payload format.
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-23
 # Updated: 2026-12-07
 # Open Source Under MIT license
@@ -36,6 +36,7 @@ def sim_explore_node_launch(
     robot_radius: float = 0.17,
     clearance_margin_m: float = 0.05,
     look_pass: bool = True,
+    use_path_distance: bool = False,
 ):
     if not map_name:
         raise ValueError(
@@ -64,6 +65,9 @@ def sim_explore_node_launch(
             "clearance_margin_m": clearance_margin_m,
             # F47: False gives the pre-F47 ending, for an on/off comparison.
             "look_pass": look_pass,
+            # True matches the robot (EXPLORER_PARAMS): a frontier with no path
+            # from the robot gets no goal.
+            "use_path_distance": use_path_distance,
             "map_name": map_name,
             "use_sim_time": True,
         },

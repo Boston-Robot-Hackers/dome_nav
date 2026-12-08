@@ -159,3 +159,28 @@ on an unchanged map. 2026-12-07.
 
 Both belong with TF47.4 (an edge counts as looked at only once a scan is
 added).
+
+## TF47.7 — Sim run
+
+### Run `tf477on` (2026-12-07): the world had no opening to look at
+
+`narrow_door` as first built: `multi_room` with the spawn room's doorway
+narrowed to 0.8 m. `look_pass` on, `use_path_distance` off.
+
+| | |
+|---|---|
+| Outcome | `EXPLORED_DONE` after 144 s |
+| Goals | 7 sent, 7 reached |
+| Looks | 0 |
+| Edges left at the end | 2, both under 5 cells |
+
+- **The robot drove through the 0.8 m doorway** as a normal goal (goal 3,
+  16 s). An opening it can pass leaves nothing for the look pass.
+- **No `tf477off` run:** it would have behaved the same.
+- **The telemetry did not record `look_pass`.** `session_start` now carries
+  the four `look_*` parameters.
+
+**World changed after this run:** the 2 m doorway is back, and the top-right
+corner is a closet behind a 0.25 m gap. The path field needs `robot_radius`
+(0.17 m) of clearance, so no path passes a gap under 0.34 m. That holds only
+with path distance on, so the sim launch gained `--use_path_distance`.

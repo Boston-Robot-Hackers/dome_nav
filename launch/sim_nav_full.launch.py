@@ -82,6 +82,7 @@ def sim_nav_full_launch(
     preferred_goal_distance: float = 2.0,
     min_frontier_size: int = 5,
     look_pass: bool = True,
+    use_path_distance: bool = False,
 ):
     if not map_name:
         raise ValueError(
@@ -114,6 +115,7 @@ def sim_nav_full_launch(
         preferred_goal_distance=preferred_goal_distance,
         min_frontier_size=min_frontier_size,
         look_pass=look_pass,
+        use_path_distance=use_path_distance,
     )
 
     slam_map_path = os.path.join(dome_home(), "slam_maps", map_name)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # frontier_algorithm.py — default frontier exploration algorithm
 # Author: Pito Salas and Claude Code
-# Version: 7
+# Version: 8
 # Created: 2026-11-26
 # Updated: 2026-12-07
 # Open Source Under MIT license
@@ -249,6 +249,10 @@ class FrontierAlgorithm:
             "use_novelty_scoring": fp.use_novelty_scoring,
             "use_path_distance": fp.use_path_distance,
             "preferred_goal_distance": fp.preferred_goal_distance,
+            "look_pass": fp.look_pass,
+            "look_max_count": fp.look_max_count,
+            "look_max_s": fp.look_max_s,
+            "look_on_the_way_m": fp.look_on_the_way_m,
         }
 
 
