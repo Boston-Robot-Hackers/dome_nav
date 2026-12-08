@@ -56,8 +56,10 @@ rank file decides order across repos.
 
 **Waiting on something**
 
-- **F51, TF51.1 (depth recording by hand):** on a robot session. TF51.2,
-  TF51.3 and TF51.5 wait on it; TF51.5 also on F37's detector.
+- **F51, TF51.1 (depth recording by hand):** on a robot session, shared
+  with object discovery. **Checklist and record command:**
+  `dome2/process/02-doc/design-object-discovery.md` §11. Objects are
+  placed (2026-12-08). TF51.2, TF51.3 and TF51.5 wait on it.
 - **F50, TF50.1:** on the user (tune, or build).
 - **TF41.8 on `base2`–`base4`:** on their decision files, on the VM.
 
