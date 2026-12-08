@@ -7,9 +7,9 @@
 # "exploration_start" intent on /intent to begin exploring — see
 # process/02-doc/current.md's Intent contract table for the full payload format.
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-11-23
-# Updated: 2026-12-07
+# Updated: 2026-12-08
 # Open Source Under MIT license
 
 from better_launch import BetterLaunch, launch_this
@@ -35,7 +35,7 @@ def sim_explore_node_launch(
     w_clearance: float = 1.0,
     robot_radius: float = 0.17,
     clearance_margin_m: float = 0.05,
-    look_pass: bool = True,
+    look_pass: bool = False,
     use_path_distance: bool = False,
 ):
     if not map_name:

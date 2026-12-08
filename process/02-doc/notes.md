@@ -74,8 +74,8 @@ bl dome_nav robot.launch.py --unit announcer               # speak /dome_nav/eve
 bl dome_nav sim_nav_full.launch.py --map_name <name> --world_name multi_room
 # Worlds: simple_room, multi_room, narrow_door (multi_room plus a closet
 # behind a 0.25 m gap the robot cannot enter).
-# F47 on/off comparison (look_pass defaults True, use_path_distance False):
-bl dome_nav sim_nav_full.launch.py --map_name <name> --world_name narrow_door --use_path_distance True --look_pass False
+# F47 on/off comparison (look_pass and use_path_distance both default False):
+bl dome_nav sim_nav_full.launch.py --map_name <name> --world_name narrow_door --use_path_distance True --look_pass True
 # sim_rviz.launch.py separate optional window.
 ```
 
@@ -142,6 +142,12 @@ parameter once at startup (`explore_context.py`, `tuning_field`); the
 value all the same. Set explorer parameters at launch (run `thu10`,
 2026-12-03).
 
+**Check what a run really ran with.** The first row of its explore
+telemetry (`session_start`, `params`) records the explorer's parameters. An
+edit to `EXPLORER_PARAMS` only counts on the machine that runs the explorer;
+run `base2` was spoiled by an edit made on the robot while the explorer ran
+on the VM (2026-12-08).
+
 **Don't run `ros2` CLI checks while the robot explores.** Ten in a row pushed
 the load to 10 and tripped a collision-monitor stop (2026-12-01).
 
@@ -157,6 +163,21 @@ monitor, so comparing them shows which stage zeroed a command (F46). The
 bag did not raise the Pi's load in run `f45run1`.
 
 
+
+## Tests that need a live stack
+
+`test/test_map_validation.py` is marked `manual`: its four tests fail unless
+the slam stack is running. For a plain run:
+
+```bash
+python3 -m pytest test/ -m "not manual"
+```
+
+## Saved maps as images
+
+A saved map's `.pgm` (`~/.dome/slam_maps/<name>.pgm`, `mode: trinary`) holds
+254 for free, 0 for occupied and 205 for unknown, with row 0 at the *top*.
+Flip it vertically to get the grid's row order (`rooms_cut.py`, `load`).
 
 ## Sim troubleshooting
 

@@ -10,6 +10,9 @@ only**. It owns SLAM, map persistence, localization, Nav2 configuration and
 autonomous frontier exploration, and exposes them as ROS actions for other
 packages to sequence.
 
+It also derives **offline map products** from a saved map (see *Map
+products*). That work runs after a session, not during navigation.
+
 It does not decide *what* the robot should do. Mission sequencing, `/intent`,
 voice and CLI commands live in **dome_mission** (F35).
 
@@ -18,6 +21,8 @@ voice and CLI commands live in **dome_mission** (F35).
 - Build a map of an unknown indoor space with no teleop (`explore` mode), or
   by teleop (`slam` mode).
 - Navigate within a saved map (`nav` mode).
+- Derive offline map products from a saved map: rooms and doors first (see
+  *Map products*).
 - Report outcomes truthfully — e.g. exploration "done" vs "blocked" are
   distinct results, never conflated.
 - One code path for sim and real; they differ only in ROS params and launch.
@@ -285,7 +290,8 @@ dome_nav does **not** subscribe to `/intent` and has no `nav_status` topic
     from walls, with a clear line to half the edge, within 3 m. Nearest
     first; one look covers every edge it sees. After each look, normal goals
     come first again. The pass is capped (`look_max_count` 15, `look_max_s`
-    300 s) and can be turned off (`look_pass`, default on).
+    300 s) and is off unless asked for (`look_pass`, default off since
+    2026-12-08).
   - **An edge is looked at once**, unless the map near it has changed since.
   - **Seen but not entered:** a settled edge that still has open space
     beyond its gap after the look is listed in the result, with its
@@ -350,6 +356,30 @@ dome_nav does **not** subscribe to `/intent` and has no `nav_status` topic
   how it ended. Also the operator's manual save in teleop mapping.
 - `map_start_at_dock: true` — every map starts at the dock origin; resume
   matches the graph's first node.
+
+---
+
+## Map products
+
+Added 2026-12-08 (F48). The plan behind it is `design-survey.md`: a
+*hierarchical map* of rooms, doors and obstacles, built from a finished map.
+
+- **Offline only.** A map product is computed from a saved map, after the
+  session. Nothing here runs while the robot navigates.
+- **No node and no interface.** The builder is ROS-free modules and a
+  command; it adds no topic, service, action or message.
+- **It reads, never writes, the saved map.** Products go in their own files
+  beside it.
+- **First product: rooms and doors.**
+  - A *door* is a narrow place whose wall-to-wall cut splits the free floor
+    into two parts, each at least a minimum area. A gap between pieces of
+    furniture is not a door: the floor stays joined round them.
+  - A *room* is a part of the free floor left when every door is cut. It has
+    an id, an area, an outline and its doors.
+  - **Known limits:** two rooms joined by more than one door read as one
+    room; a map with smeared or doubled walls may yield no door.
+- **Not here:** naming rooms or objects (dome_semantic), and deciding where
+  to go (dome_mission).
 
 ---
 

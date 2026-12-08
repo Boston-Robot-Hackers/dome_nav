@@ -21,9 +21,10 @@ docs in `process/01-literate/`, project docs in `process/02-doc/`, features in
 `process/05-issues/`, and the spec at `process/02-doc/spec.md`.
 
 dome_nav is navigation **primitives only** (F35): SLAM, Nav2, frontier explore
-exposed as the `ExploreArea` action (`dome_nav_msgs`). Mission sequencing and
-go-to-label live in the sibling **dome_mission** package, which owns `/intent`.
-dome_nav never depends on `dome_semantic_msgs`.
+exposed as the `ExploreArea` action (`dome_nav_msgs`). It also builds **offline
+map products** from a saved map (F48: rooms and doors; spec, *Map products*).
+Mission sequencing and go-to-label live in the sibling **dome_mission**
+package, which owns `/intent`. dome_nav never depends on `dome_semantic_msgs`.
 
 ## Larger project
 

@@ -12,6 +12,24 @@
 
 **Test Passing:** no
 
+**Deferred 2026-12-08**, by the user: too much time for what it gives.
+
+- **On the robot the looks bought almost nothing.** Run `base2`: 11 looks
+  took 300 s and 37 m of driving for about 2 m² more map than a baseline, and
+  two baselines differ from each other by 4 m² (`TF47-results.md`, TF47.8).
+- **The robot stands still 5 to 10 s before each look.** The pick takes 2 to
+  3 s; the rest is unexplained.
+- **A look stops 0.5 m short** (`xy_goal_tolerance`), too far to see into a
+  narrow opening.
+- **What exists:** TF47.0–TF47.3 and TF47.7 are done and in the code, with no
+  tests. `look_pass` now defaults to **off**; set it true to bring the pass
+  back.
+- **What is left:** TF47.4–TF47.6, the other half of TF47.8, and TF47.9
+  (tests) and TF47.10.
+- **Worth keeping:** the list of openings seen but not entered. A map of
+  rooms and doors needs it, and the builder can take it from the finished map
+  without driving up to anything.
+
 **Description**: Implements I32. Today a frontier edge whose goal is too
 near a wall, or that no path reaches, is *settled*: the run ends
 `EXPLORED_DONE` beside it, without ever taking a closer look. This feature
@@ -87,7 +105,8 @@ such edge has also been looked at, or has no look point. TF47.1 amends it.
   `unentered`, in the `ExploreArea` result. This changes `dome_nav_msgs`, so
   `dome_mission` (the caller) must be rebuilt.
 - **The list is kept for the session only**, not with the saved map.
-- **`look_pass` is on by default.**
+- **`look_pass` is on by default.** (Changed to off when the feature was
+  deferred, 2026-12-08.)
 
 ## How to Demo
 

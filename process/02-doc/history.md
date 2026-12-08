@@ -4,6 +4,19 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-12-08 — Robot runs; F47 deferred; F48 filed
+
+- **Runs `base2`, `base3`, `base4`** on the robot, the explorer on the VM
+  (`TF47-results.md`, TF47.8). `base2` ran with looks on by mistake: the
+  edit was made on the robot, not where the explorer runs.
+- **Pi CPU measured** with `sar`: about 30% busy in a split run (I33).
+- **F47 deferred** by the user, and `look_pass` set to default off (params,
+  both sim launches, spec, notes).
+- **Room probe reworked:** a door is a cut that splits the floor in two.
+  Six of seven maps of the floor give the same two rooms.
+- **Spec amended** for offline map products; **F48 and TF48 filed** (the map
+  builder, rooms and doors). The fresh-map feature becomes F49.
+
 ## 2026-12-07 — F47's last pass; the sim run prepared
 
 - **TF47.0–TF47.3:** the last pass is in the explorer, checked on the

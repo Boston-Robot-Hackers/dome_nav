@@ -210,3 +210,54 @@ with path distance on, so the sim launch gained `--use_path_distance`.
 - **The closet's edges remain at the end** and count as looked at; the run
   still ends `EXPLORED_DONE`.
 
+
+## TF47.8 — Robot run
+
+### Runs `base2`, `base3` and `base4` (2026-12-08): looks on against two baselines
+
+Split runs, the explorer on the VM, `look_on_the_way_m` 0 in all three.
+`base2` was meant as a baseline but ran with `look_pass` on: the
+`"look_pass": False` edit was made in the robot's checkout, and the explorer
+read the VM's. Each run's `session_start` row records the value it ran with.
+
+| | `base2` (looks on) | `base3` | `base4` |
+|---|---|---|---|
+| Duration | 502 s | 203 s | 148 s |
+| Goals sent / reached | 20 / 19 | 14 / 14 | 7 / 6 |
+| Look goals | 11 | 0 | 0 |
+| Planned path, total | 65.8 m | 28.8 m | 14.3 m |
+| Known area at the last goal | 51.8 m² | 49.7 m² | 45.7 m² |
+| Outcome | `EXPLORED_DONE` | `EXPLORED_DONE` | `EXPLORED_DONE` |
+| Clusters with no path at the end | 7 of 8 | 9 of 9 | 9 of 13 |
+
+The area is from the map each last goal was picked on, not the final map, so
+each is a slight undercount.
+
+- **`base2` in order:** goals 1–8 normal (to 10:01:36), goals 9–19 looks (to
+  10:06:59), goal 20 normal, then 14 ticks with nothing usable.
+- **The robot stood still 5 to 10 s before each look** (4.9 to 9.9 s), against
+  0.4 to 1.8 s before a normal goal. The user saw it as "stopping to think".
+- **The look pick is slow:** replayed on the Pi, 2.3 to 3.2 s a pick against
+  0.14 s for a normal pick. Not measured on the VM.
+- **The rest of each gap is unexplained.** No candidate was rejected and no
+  `no_frontier` row was written in the gaps. Not checked: the VM's explorer
+  log for "NavigateToPose server not ready", which retries without an event
+  and runs the pick again.
+- **The looks cost 300 s and 37 m of path over `base3` for about 2 m² more
+  map.** The two baselines differ from each other by 4 m², so the 2 m² is
+  within the spread.
+- **The baselines differ a lot:** `base4` ended on half of `base3`'s goals.
+  Its last `no_frontier` row has four clusters refused only for the clearance
+  floor (33 cells); `base3`'s has none. Two runs is a thin baseline.
+- **Every run ends with 7 to 9 clusters no path reaches** (123 to 207 cells):
+  frontiers drawn behind walls, which the user noticed. The markers draw every
+  cluster of `min_frontier_size` or more, usable or not.
+- **Failures:** `base2` goal 16, a look at (-2.89, 7.69), timed out at 82.9 s,
+  0.83 m short. `base4` goal 6 timed out at 47.8 s, 0.65 m short.
+- **Start poses differed**, so goal positions do not compare across runs.
+
+Records: explore telemetry on the VM, copied to the robot's `/tmp`
+(`explore-2026-12-08-base{2,3,4}*`, lost at a reboot); slam telemetry in
+`~/.dome/telemetry/`; bags in `~/bags/base{2,3,4}`; `~/sar_base{2,3,4}.txt`.
+
+**Still to run:** `look_on_the_way_m` 1.0, the step's other half.

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # frontier_params.py — frontier-algorithm-owned tuning params and ROS declaration
 # Author: Pito Salas and Claude Code
-# Version: 5
+# Version: 6
 # Created: 2026-11-26
-# Updated: 2026-12-07
+# Updated: 2026-12-08
 # Open Source Under MIT license
 
 from dataclasses import dataclass, fields
@@ -104,8 +104,9 @@ class FrontierParams:
         dynamic=True,
     )
     # F47: look at settled edges before ending (process/02-doc/spec.md, Ending).
+    # Off by default: on the robot 11 looks cost 300 s for about 2 m2 of map.
     look_pass: bool = tuning_field(
-        True,
+        False,
         "Before ending, stop near each settled edge so the lidar can look in",
         important=True,
         dynamic=False,

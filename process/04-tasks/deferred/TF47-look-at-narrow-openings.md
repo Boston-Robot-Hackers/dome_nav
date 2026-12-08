@@ -2,6 +2,10 @@
 
 **Date Created:** 2026-12-06
 
+**Deferred 2026-12-08** with F47; the reasons are in the feature file. Steps
+marked "not done" below were not started, and no tests exist for the done
+ones.
+
 Implements F47 (from I32). Robot runs move the robot: they are manual, never
 part of the plain test run.
 

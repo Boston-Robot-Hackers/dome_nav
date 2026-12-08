@@ -86,7 +86,8 @@ of them.
   repeated `f11b-2`'s ending.
 - **Decisions under 10 s apart saw the same map** (three cases, after moves of
   0.93, 1.15 and 1.54 m). `map_update_interval` is 10 s, so the explorer can
-  pick a goal on a map up to 10 s old. This is F48's ground.
+  pick a goal on a map up to 10 s old. This is the ground of the fresh-map feature (not yet filed; F48 is now
+  the map builder).
 - **Scan spacing not measured:** nothing here reads the pose graph.
 - **EKF and dropped scans, daytime runs:** about as before the change (`f11d`:
   65 "Failed to meet update rate" in the session, median 0.07 s; 6 "queue is
@@ -95,6 +96,11 @@ of them.
   messages in sessions of minutes, one update taking 23 s, and 30 dropped
   scans in 2 minutes. Those runs sent no goals. Cause not looked into.
 - **Pi CPU not measured:** no `sar` record exists after 2026-12-02.
+  **Measured 2026-12-08**, explorer on the VM, `sar -u 5`: run `base2`
+  mean 29% busy, peak 67% (127 samples); run `base4` mean 31%, peak 91%
+  (49 samples, with idle time either side of the run). `base3` has no
+  record; `sar` was started after it ended. No figure from before the slam
+  change was taken the same way, so this is a level, not a comparison.
 
 Method: `ros` logs in `~/.ros/log` on the robot and the decision records;
 session lengths are from file times, so rates per minute are rough.

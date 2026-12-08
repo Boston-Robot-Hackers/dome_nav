@@ -365,6 +365,8 @@ Steps 1 and 2 of the first plan are done. Their measurements are in
 
 ## 8. Open questions
 
+- **Settled 2026-12-08:** the scope statement is amended (spec, *Map
+  products*; F48). The original question follows.
 - CLAUDE.md and F35 say `dome_nav` is navigation primitives only. A map
   builder stretches that. Settle it when the first feature is filed: amend the
   scope statement, or keep the builder as an offline tool under `tools/`.

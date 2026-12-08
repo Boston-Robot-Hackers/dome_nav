@@ -81,7 +81,7 @@ def sim_nav_full_launch(
     min_frontier_dist: float = 0.9,
     preferred_goal_distance: float = 2.0,
     min_frontier_size: int = 5,
-    look_pass: bool = True,
+    look_pass: bool = False,
     use_path_distance: bool = False,
 ):
     if not map_name:
