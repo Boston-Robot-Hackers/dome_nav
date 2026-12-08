@@ -10,8 +10,12 @@ are the source of truth; this is a narrative supplement.
   `thu08` record (`TF47-results.md`). Pushed as work in progress.
 - **Design notes revised:** `design-survey.md` v4, `design-pass1-scorer.md`
   v3; measurements moved to `design-survey-results.md`.
-- **For TF47.7:** `worlds/narrow_door.world` and a `--look_pass` argument on
-  the sim launch files.
+- **TF47.7 done:** `worlds/narrow_door.world` (a closet behind a 0.25 m
+  gap), `--look_pass` and `--use_path_distance` on the sim launch files,
+  runs `tf477on2` and `tf477off2`. `session_start` records the `look_*`
+  parameters.
+- **I33 check done:** the map kept up in `f11c`, `f11d` and `base1`
+  (findings in the issue file).
 
 ## 2026-12-04 — F46 and F30 closed; path distance on by default
 

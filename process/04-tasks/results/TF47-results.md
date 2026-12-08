@@ -184,3 +184,29 @@ narrowed to 0.8 m. `look_pass` on, `use_path_distance` off.
 corner is a closet behind a 0.25 m gap. The path field needs `robot_radius`
 (0.17 m) of clearance, so no path passes a gap under 0.34 m. That holds only
 with path distance on, so the sim launch gained `--use_path_distance`.
+
+### Runs `tf477on2` and `tf477off2` (2026-12-07): closet behind a 0.25 m gap
+
+`narrow_door` with the closet (6.7 m² inside). `use_path_distance` on in both.
+
+| | `look_pass` off | `look_pass` on |
+|---|---|---|
+| Outcome | `EXPLORED_DONE` | `EXPLORED_DONE` |
+| Goals sent / reached | 7 / 7 | 8 / 8 |
+| Looks | 0 | 1 |
+| Known area at the end | 95.68 m² | 96.86 m² |
+| Closet floor mapped | 1.89 m² (28%) | 2.44 m² (36%) |
+| Edges with no path at the end | 1 (104 cells) | 2 (100 cells) |
+
+- **The look was chosen right:** 0.25 m from the edge, centred on the gap,
+  about 0.3 m in front of the closet wall, 63 edge cells in view.
+- **It added 0.56 m² of closet** (1.87 m² before the look, 2.44 m² after).
+- **The robot stopped 0.49 m short of the look point**, about 0.8 m from the
+  wall. Nav2's `xy_goal_tolerance` is 0.5 m and every goal in both runs
+  stopped 0.48 to 0.53 m short. The user saw this and wants the robot to go
+  right up; **left untuned for now** (2026-12-07).
+- **Most of the closet stays unknown either way.** A 0.25 m gap seen from
+  0.8 m is a narrow cone.
+- **The closet's edges remain at the end** and count as looked at; the run
+  still ends `EXPLORED_DONE`.
+

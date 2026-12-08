@@ -117,6 +117,7 @@ Exploration is the `ExploreArea` action (`dome_nav_msgs`) served at
 `/explore_area`. dome_mission calls it in normal use; from the CLI:
 
 ```bash
+# Needed after every launch, sim included: the explorer idles until it gets a goal.
 ros2 action send_goal --feedback /explore_area dome_nav_msgs/action/ExploreArea "{map_name: ''}"
 # Ctrl-C cancels the goal = "explore stop" (outcome STOPPED)
 ros2 topic echo /explore/status
@@ -415,6 +416,23 @@ confirmed in the URDF, not measured):
 - The node rejects candidates after the algorithm picks them and returns them
   only as extra blacklist points (reported).
 - The global costmap has no obstacle layer (confirmed); see I17.
+
+**Measured 2026-12-07 (TF47.7 sim runs, I33 check):**
+
+- **Every goal stops about 0.49 m short.** Nav2 reports "reached" at the edge
+  of `xy_goal_tolerance` (0.5 m in the sim and real explore configs); all 15
+  goals in `tf477on2` and `tf477off2` stopped 0.48 to 0.53 m short.
+- **A gap under 0.34 m is impassable to the explorer; wider is not.** The
+  path field needs `robot_radius` (0.17 m) of clearance, and only with
+  `use_path_distance` on. The 0.74 m figure in `launch_units.py` is for a
+  goal *inside* a passage.
+- **`/map` is published every 10 s** (`map_update_interval`), so goal
+  decisions under 10 s apart see the same map.
+- **Where the records are:** explore telemetry is on the machine that runs
+  the explorer (lately the VM); slam telemetry and the per-node `ros` logs
+  (`~/.ros/log/ekf_node_*.log`, `async_slam_toolbox_node_*.log`) are on the
+  robot. Claude sessions on the robot cannot reach the VM; copy files over
+  with `scp` to the robot's `/tmp`.
 
 ## Wanted but not on Kilted (revisit on a Lyrical move)
 

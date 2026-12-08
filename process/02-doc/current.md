@@ -6,26 +6,30 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Status when we left off (2026-12-07) — TF47.7 prepared; the sim run on the VM is next
+### Status when we left off (2026-12-07) — TF47.7 and the I33 check done; robot baselines are next
 
 - **F47:** TF47.0–TF47.3 done and pushed as work in progress (`7aafc69`);
   TF47.3 checked on the `thu08` record (`TF47-results.md`), tests still to
   write.
-- **TF47.7 prepared, not run:** `worlds/narrow_door.world` (`multi_room`
-  with the spawn room's doorway at 0.8 m) and a `--look_pass` argument on
-  `sim_nav_full.launch.py`. Neither has been tried in Gazebo. Commands in
-  `notes.md`, *Launch*.
-- **I33's slam change has probably run:** `f11c`–`f11f` on the robot are
-  dated 2026-12-05/06. Not confirmed from telemetry (the I33 check, under *Next*).
+- **TF47.7 done** (`TF47-results.md`): in sim one look added 0.56 m² of a
+  closet behind a 0.25 m gap. **The robot stopped 0.49 m short of the look
+  point**: Nav2's `xy_goal_tolerance` is 0.5 m, sim and real. The user wants
+  it right up, and chose not to tune it yet.
+- **I33 check done** (in the issue file): the map kept up after the slam
+  change. Pi CPU not measured (no `sar` record since 12-02). The evening of
+  12-06 had heavy EKF delays and dropped scans, not looked into.
+- **`base1` (2026-12-07) is probably not a baseline:** the robot launch
+  leaves `look_pass` at its default, on.
 - **Clear the floor and record a bag before a run.** Every abort in `thu11`
   and `fri01` was something below the lidar; F37 is the cure.
 - **Bags left:** `f36replay_keep`, `f37replay_run6`, `tf08_frontiers`. No
   depth recording exists.
 - **Map names taken:** `survey1`, `survey2`, `thu08`, `thu11`, `fri01`,
-  `f11`, `f112`, `f11b`–`f11f`, `kitchen`, `test1`. A reused name resumes
-  the old map.
-- **Explorer parameters have no launch argument:** edit `EXPLORER_PARAMS`
-  (`launch_units.py`) and rebuild where the explorer runs.
+  `f11`, `f112`, `f11b`–`f11f`, `f14`, `kitchen`, `test1`, `base1`; in sim
+  `tf477on`, `tf477on2`, `tf477off2`. A reused name resumes the old map.
+- **Explorer parameters have no launch argument** on the robot (the user
+  declined one for `look_pass`): edit `EXPLORER_PARAMS` (`launch_units.py`)
+  and rebuild where the explorer runs, lately the VM.
 - **Stale literate docs:** `02`, `04`, `06`–`09`, `11`, `13`, `X05`, `X06`,
   `X08`, `X10`–`X12`, `X14`; `path_distance.py`, `snapshot_record.py`,
   `look_pass.py` and `look_points.py` have none.
@@ -40,26 +44,23 @@ by priority; the rank file decides order across repos.
 
 **Ready, not approved**
 
-- **I33: check the `f11c`–`f11f` telemetry** (on the VM): did the map keep
-  up, Pi CPU, EKF. No robot.
+- **RUN: two baseline runs** on the robot (`base2`, `base3`): add
+  `"look_pass": False` to `EXPLORER_PARAMS` by hand, rebuild, and take it
+  out afterwards. Run `sar` alongside for the missing CPU figure.
 - **F48, to be filed:** "no goals left" ends a run only if a scan was added
   since the last move (I33 item 3). First step: how the node learns a scan
-  was added.
+  was added. Note `/map` is published only every 10 s, so goals under 10 s
+  apart are picked on the same map.
 - **TF47.5, TF47.6, to be changed:** also list edges never looked at (cap,
   no look point, under 5 cells).
 - **TF41.8:** replay `thu11` and `fri01`; file B2's metre cost or drop it.
-- **TF47.7:** sim run on the VM, `narrow_door`, `look_pass` on and off
-  (maps `tf477on`, `tf477off`). Pull and build on the VM first. Run ahead
-  of TF47.4–TF47.6, so it tests the last pass as TF47.3 left it.
 
 **Waiting on something**
 
 - **TF47.4, to be changed** (on F48): an edge counts as looked at only once
   a scan is added. Also: a look at the robot's own position, and a look the
   costmap check refuses, both count now (`TF47-results.md`, TF47.3).
-- **RUN: two baseline runs** on the robot, `look_pass` off (on the I33
-  check).
-- **TF47.8** (on TF47.7 and the baseline runs): robot runs,
+- **TF47.8** (on the baseline runs): robot runs,
   `look_on_the_way_m` 0 and 1.0.
 - **TF47.9, TF47.10** (on the runs): tests and docs; close F47 and F48.
 - **F37, to be revived** (deferred; needs a decision): record depth by
@@ -88,6 +89,7 @@ by priority; the rank file decides order across repos.
 - **Rank file:** reword I33, add F48 above F47, add the baseline `RUN`,
   rank F37. Proposed, not applied.
 - **`min_goal_dist_m` up or `xy_goal_tolerance` down:** tuning, after F48.
+  For looks: lower it for all goals, or a tighter goal checker for looks only.
 - **Scope:** the builder stretches F35's "primitives only" scope; settle it
   when the first survey feature is filed.
 - **Audit:** `tunable_parameters.md` against F39.

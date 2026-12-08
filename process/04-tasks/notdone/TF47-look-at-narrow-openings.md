@@ -16,7 +16,7 @@ part of the plain test run.
 | TF47.4 | Look once per edge | not done |
 | TF47.5 | Seen but not entered | not done |
 | TF47.6 | Telemetry, events and markers | not done |
-| TF47.7 | Sim run | not done |
+| TF47.7 | Sim run | done |
 | TF47.8 | Robot run | not done |
 | TF47.9 | Write the tests | not done |
 | TF47.10 | Docs | not done |

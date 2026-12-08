@@ -75,6 +75,30 @@ spot will still add nothing.
 I32's "drive up and look" needs this too: a look that only turns the robot
 would add nothing to the map.
 
+## Check on the runs after the change (2026-12-07)
+
+Runs `f11c` (12-05 and 12-06), `f11d`, `f11d-2` and `base1`, 46 goal
+decisions. The installed slam config dates from 2026-12-04 17:19, before all
+of them.
+
+- **The map kept up.** Wherever two decisions were 10 s or more apart, the map
+  had changed, including after moves of 0.36, 0.50, 0.56 and 0.61 m. No run
+  repeated `f11b-2`'s ending.
+- **Decisions under 10 s apart saw the same map** (three cases, after moves of
+  0.93, 1.15 and 1.54 m). `map_update_interval` is 10 s, so the explorer can
+  pick a goal on a map up to 10 s old. This is F48's ground.
+- **Scan spacing not measured:** nothing here reads the pose graph.
+- **EKF and dropped scans, daytime runs:** about as before the change (`f11d`:
+  65 "Failed to meet update rate" in the session, median 0.07 s; 6 "queue is
+  full").
+- **The evening of 12-06 (`f11c-2`, `f11f`) was much worse:** 337 and 210 EKF
+  messages in sessions of minutes, one update taking 23 s, and 30 dropped
+  scans in 2 minutes. Those runs sent no goals. Cause not looked into.
+- **Pi CPU not measured:** no `sar` record exists after 2026-12-02.
+
+Method: `ros` logs in `~/.ros/log` on the robot and the decision records;
+session lengths are from file times, so rates per minute are rough.
+
 ## Evidence
 
 On the VM: `~/.dome/telemetry/explore-2026-12-04-f11b-2.jsonl` and its
