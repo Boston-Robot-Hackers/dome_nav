@@ -1,10 +1,23 @@
 # Design: surveying a space into a hierarchical map
 
-Date: 2026-11-28, revised 2026-11-30 (data found on the robot; sections 5–6)
+**Version:** 4
 
-Status: **agreed direction, nothing filed, nothing built.** The place graph
-has had one probe on real maps (section 6, *Probe result*); the camera is
-unmeasured.
+**Last edited:** 2026-12-07
+
+Date: 2026-11-28, revised 2026-11-30 (data found on the robot; sections 5–6)
+and **2026-12-07** (checked against F46, F47, I33 and `dome_vision` F72)
+
+Status: **agreed direction; the builder is not filed and not built.**
+
+- **Pass 1 now finishes a run** (F46, closed 2026-12-04). Two things still
+  keep its map incomplete: openings the robot can't enter (F47, in
+  progress: TF47.0–TF47.2 done) and a map that stops updating after short
+  moves (I33).
+- **The place graph** has had one probe on real maps (section 6;
+  `design-survey-results.md`).
+- **The camera is measured** (section 6; `design-survey-results.md`) and can
+  check the floor. How much floor an ordinary drive covers is not measured.
+
 This is the single current design note for surveying. It replaces seven
 earlier notes (section 12). The pass 1 scorer fix has its own file,
 `design-pass1-scorer.md`.
@@ -49,6 +62,12 @@ Three layers, all in the `map` frame.
 - A second grid records **where the camera has looked**. A cell the camera
   never saw is "not checked", which is different from "clear".
 - It stays out of the global costmap, so it cannot bring back I17.
+- **One detector, shared with F37** (added 2026-12-07). F37 (live, local
+  costmap) and this layer (offline) both need: a floor fit on every frame,
+  height above it, and stripes plus missing readings counted as an obstacle
+  (section 6). Build it once, as a ROS-free module, **for F37 first**: F37
+  is the nearer need and tests it live. A false mark costs more there (tape
+  on carpet reads 3–5 cm and would block the robot) than here.
 
 ### Layer 3 — rooms and obstacles
 
@@ -57,6 +76,13 @@ Three layers, all in the `map` frame.
   is the top of the hierarchy.
 - **Doors:** each has a position, a width, and the two rooms it joins (or one
   room and "unresolved").
+  - **A door too narrow for the robot is still a door** (added 2026-12-07).
+    It is marked *not entered*. The room behind it is a room, with its floor
+    reported as not checked. The source is F47's list of places seen but not
+    entered (position, entrance, measured gap width).
+  - **The listed position is a hint, not a fact.** It was written in the
+    map as it stood during the run; loop closure or a resumed session moves
+    the map. The builder matches each entry again to the final grid.
 - **Obstacles:** each belongs to one room and has:
   - an id and a footprint (outline in the `map` frame);
   - a source: lidar, depth, or both;
@@ -77,6 +103,18 @@ A survey is done when all three hold, and it reports each one separately:
 
 "Done with gaps" is a normal result. A silent gap is a failure.
 
+**Pass 1 fails this today:** it ends `EXPLORED_DONE` beside edges it has
+settled without listing them (I32). F47 is the cure, **but not yet the whole
+of it.** As written (TF47.5) it lists only an edge that was looked at and
+still has space beyond. Three kinds would still vanish unlisted:
+
+- edges not reached when the cap ends the last pass (15 looks or 300 s);
+- edges with no look point;
+- edges under 5 cells.
+
+Each needs a line in the run's report, with its reason. Not yet in F47's
+task file.
+
 ### Known limits
 
 - **Furniture against a wall looks like wall** in a 2D slice. It becomes part
@@ -84,8 +122,9 @@ A survey is done when all three hold, and it reports each one separately:
 - **Closed doors look like wall.** The room behind one is not found.
 - **Glass and mirrors** may leave holes or false free space in layer 1.
 - **Open-plan spaces** may come out as one large room. That is acceptable.
-- **The camera faces forward** and has a minimum range. Its useful depth range
-  and its floor false-alarm rate are **[unverified]**.
+- **The camera faces forward** and sees from 0.15 m to about 2 m (section
+  6). Printed patterns are poorly seen; pale tape on carpet reads as 3–5 cm
+  high.
 - **Obstacles above the robot's height** are ignored.
 
 ## 3. The approach: two passes, built offline
@@ -93,16 +132,44 @@ A survey is done when all three hold, and it reports each one separately:
 ### Pass 1 — structure
 
 - Lidar frontier exploration, as today. Its only job is walls and openings.
-- It needs to be good enough, not optimal. `design-pass1-scorer.md` holds the
-  fix; its stage A, the timeout ceiling (C3), B1 and B2 are probably
-  sufficient. **[unverified]** On 11-24, 8 of 17 goals failed on the fixed
-  25 s timeout, so that fix is the first one.
+- It needs to be good enough, not optimal. `design-pass1-scorer.md` holds
+  the plan.
+- **State 2026-12-07:** runs finish (`thu11` and `fri01` ended
+  `EXPLORED_DONE`; owner's coverage estimate for `fri01` 85%). For a survey,
+  pass 1 still needs:
+  - **I33:** the map must keep up with short moves;
+  - **F47:** look into openings the robot can't enter, and list what is
+    left (in progress; the list has gaps, section 2, *What "done"
+    means*);
+  - **F37:** every abort in the last two runs was an obstacle below the
+    lidar.
+- The scorer change (B2) is not needed for the map product unless replay
+  shows it; it saves travel, not rooms.
 
 ### Between the passes — find the rooms
 
 - With the lidar map complete, find doors and rooms (section 4).
 - **No circularity:** the room is known before anyone reasons about it.
-- **No one-sided doors:** both sides of every door are mapped.
+- **No one-sided doors:** both sides of every door are mapped, except doors
+  marked *not entered* (section 2).
+
+### How pass 2 starts (open, added 2026-12-07)
+
+Rooms are found offline, so pass 2 is a **second session on the pass 1
+map**. Nothing above says how the robot gets its pose in that map. Two ways:
+
+- **Resume slam on the same map name.** A reused name already resumes the old
+  map. No new code, and the map keeps improving. **[unverified]** how well
+  slam relocalises at the start, and whether the resumed map shifts enough
+  to move the room outlines.
+- **Localise on the saved map (AMCL).** Blocked by I13, and by
+  `dome_mission` I02 (no `amcl` in the explore stack).
+
+**Recommended:** resume slam; try it by hand before pass 2 is designed.
+
+Finding rooms live at the end of pass 1, in the same session, avoids the
+question but puts `scipy` and the place graph on the robot or the VM. Not
+ruled out; the explorer already runs on the VM.
 
 ### Pass 2 — obstacle coverage
 
@@ -176,6 +243,10 @@ layer 3. A table usually shows as four leg dots in the lidar plane.
   clearance.
 - **Thin-wall leaks:** a one-cell lidar dropout makes a fake edge. Require
   edge clearance of at least `robot_radius`.
+  - **That rule also erases real doors too narrow to enter** (2026-12-07).
+    Those come from F47's list instead, not from the skeleton: the list
+    gives the entrance, and the free space seen beyond it is cut off as its
+    own room.
 - **Door thresholds** (how narrow, how wide either side) will be wrong in some
   homes.
 - An alternative if the skeleton proves too noisy: a standard
@@ -184,9 +255,12 @@ layer 3. A table usually shows as four leg dots in the lidar plane.
 
 ## 5. Risks
 
-- **The camera may not support pass 2.** It sits about 0.145 m above the
-  floor (URDF figure). Its minimum range, useful depth range and floor
-  false-alarm rate are **[unverified]**. This is the first thing to test.
+- **The camera may not support pass 2.** Largely answered 2026-12-01
+  (section 6): the lens is 0.145 m above the floor (measured by the user),
+  and with extended disparity it sees the floor and solid low objects from
+  0.15 m to about 2 m. Still open: printed patterns are poorly seen, pale
+  tape reads as an obstacle, and **floor coverage on an ordinary drive is
+  not measured**.
   - **The mounting is not fixed** (user, 2026-12-01): the camera can be moved
     up or down or tilted forward, and a second camera can be added. So a poor
     result at the present mounting is a reason to try another, not yet a
@@ -200,119 +274,82 @@ layer 3. A table usually shows as four leg dots in the lidar plane.
 - **Two passes take longer** than one. Acceptable for a survey; measure it.
 - **Pass 2 drives near walls and furniture**, where Nav2 has already shown
   wedging and standoff problems.
-- **Nothing here has been measured,** but data exists on the robot (found
-  2026-11-30; none is on the Mac):
-  - **12 saved grids,** `~/.dome/slam_maps/*.pgm` (among them `n2302`,
-    `n2304`, `f36demo1`, `thu1`). Some may be early snapshots, since I18 means
-    the map is not saved on shutdown. Look at each before using it.
-  - **15 bags** in `~/bags`. None has depth images; `mon09` has `/scan`,
-    `/map` and `/tf`.
-  - **Telemetry** for the 11-24 run, in `~/.dome/telemetry/`.
+- **The pass 2 start is undesigned** (section 3, *How pass 2 starts*).
+- **Data on hand (2026-12-07).** The grids and bags found on 2026-11-30 were
+  deleted on 2026-12-04 (`history.md`), and so were the depth recordings.
+  - **Saved maps** in `~/.dome/slam_maps/` on the robot (read 2026-12-07):
+    `f11` and `f11b`–`f11f` each have a `.pgm`, and so does `fri01`. `thu08`
+    and `thu11` have a posegraph; their `.pgm` was not checked. The map is
+    now saved at session end (F44; I18 closed). **[unverified]** which of
+    the `f11` series are complete.
+  - **Telemetry, decisions and snapshots files** for every run were kept, so
+    the last map snapshot of a run can still be read (as the probe did).
+  - **No depth recording exists,** the F72 bags included. Record again
+    before the detector is built.
 
 ## 6. First steps
 
-1. **Probe the place graph on the saved grids.** No robot needed. Copy the
-   grids from the robot (section 5) and check:
-   - does the place graph give clean doors and rooms, and how many loops
-     before and after clutter filtering;
-   - do the size thresholds separate clutter from real islands.
-   **Probe result 2026-12-01** (`scratchpad/room_probe/`, picture
-   `rooms_all.png`):
+Steps 1 and 2 of the first plan are done. Their measurements are in
+`design-survey-results.md`; the conclusions are here.
 
-   - **The 13 saved `.pgm` grids are unusable:** all are snapshots from the
-     first seconds of a run, 4–12 m² (I18). The probe used the last map
-     snapshot in three decision files instead (`f41demo1`, `f41demo3`,
-     `f41full2`), 40–46 m² each, all partial.
-   - **One real opening, found on all three maps.** Cutting there gives two
-     rooms of about 20 m² each. The user confirmed it: two large rooms
-     joined by an opening about 1.3 m wide.
-   - **Clutter erasing is needed:** loops fall from 7–10 to 1–4, and doors
-     from 4–7 per map to 1–2.
-   - **Two false doors remain:** a 0.7 m gap between clutter that cut
-     nothing off, and a 0.58 m gap that split off a 1 m² alcove. A minimum
-     room size removes the second.
-   - **The door width read 0.9 m, not 1.3 m.** Twice the clearance at the
-     narrowest skeleton point reads short on an irregular opening; straight
-     across, the grid shows about 1.4 m. Measure wall to wall instead.
-   - **Cutting rooms with a wall-to-wall line leaked** on one map. Cutting
-     the graph at the door and giving each free cell to its nearest graph
-     part worked on all three.
-   - Raising the maximum door width from 1.2 m to 2.0 m changed nothing.
-   - **Thin evidence:** one doorway, one house, thresholds not tuned. A
-     complete map with several rooms and an ordinary narrow door is the next
-     test.
-2. **Record one bag by hand, for the camera.** Teleoperate the robot through
-   one room and a doorway, recording lidar, depth, TF and `/map`. No
-   exploration code.
-   - The depth image is `/oak/depth`, published by `dome_vision_ros` only when
-     its `camera.depth` setting is on (`dome_vision_ros/node.py`).
-   - Projection needs the camera intrinsics. The config names
-     `/oak/camera_info`; **[unverified]** that it is published and matches
-     the depth image. Check with `ros2 topic list` before recording.
+### Done
+
+**The place graph, probed on three partial maps (2026-12-01).**
+
+- **One real opening, found on all three maps** and confirmed by the user.
+  Cutting there gives two rooms of about 20 m² each.
+- **Clutter erasing is needed:** loops fall from 7–10 to 1–4.
+- **Two false doors remained.** A minimum room size removes one of them.
+- **Measure a door wall to wall,** not as twice the skeleton clearance (it
+  read 0.9 m for a 1.3 m opening).
+- **Cut rooms on the graph,** giving each free cell to its nearest graph
+  part. A wall-to-wall cut line leaked on one map.
+- **Thin evidence:** one doorway, one house, thresholds not tuned.
+
+**The depth camera, recorded and measured (2026-12-01, `dome_vision` F72).**
+
+- **With extended disparity (now the robot default) it sees the floor and
+  solid low objects from 0.15 m to about 2 m.** The floor is a clean plane
+  to 1.5 m; beyond that its height drifts by 10–65 mm.
+- **Printed patterns are poorly seen** at every range, and **pale tape on
+  carpet reads as 3–5 cm high.**
+- **The floor must be fitted on each frame;** the horizon row moves.
+- **`/oak/camera_info` does not describe the depth image.** The fit gives a
+  focal length of about 1,390 px, about 42° vertically.
+- **Mounting: no change.**
+- **For the detector:** stripes plus missing readings above the floor count
+  as an obstacle; a solid block cannot be required.
+- **Every bag behind these figures is deleted,** the F72 bags included
+  (`~/bags` on the robot, read 2026-12-07). They cannot be recomputed.
+
+### Next
+
+1. **Probe the place graph on a complete map.** No robot needed.
+   - `fri01` has a saved `.pgm` on the robot, and `thu11` and `fri01` both
+     ended `EXPLORED_DONE`. **[unverified]** that their last map snapshots
+     are still on the VM.
+   - The `f11` series has openings the robot did not enter, for the *not
+     entered* door class.
+   - Check: several rooms, an ordinary narrow door, and whether the size
+     thresholds hold without tuning to one house.
+2. **Decide: does the camera support pass 2?**
+   **Proposed 2026-12-07, for the owner to confirm: it does, at its present
+   mounting.** Pass 2 and layer 2 stay. The evidence is the F72 measurement.
+   Order of features:
+
+   1. the shared detector, inside F37 (section 2, layer 2);
+   2. the offline builder, rooms first (it needs no camera);
+   3. pass 2 driving, after *How pass 2 starts* is settled.
+3. **Record depth again, by hand,** before the detector is built.
+   Teleoperate through one room and a doorway, recording lidar, depth, TF
+   and `/map`. No exploration code.
+   - The depth image is `/oak/depth`, published by `dome_vision_ros` only
+     when its `camera.depth` setting is on (`dome_vision_ros/node.py`).
    - **Depth only, no RGB** (section 8).
-   - Probe offline: what the depth camera sees on the floor, how far out, how
-     many false marks on bare floor, and how much floor it covered on an
-     ordinary drive.
-
-   **Recording result 2026-12-01** (`~/bags/survey1`, `~/bags/survey2`;
-   scripts and pictures in `scratchpad/survey_probe/`; both bags were
-   deleted 2026-12-04, so the figures below cannot be recomputed):
-
-   - **The floor is seen well:** a clean plane from 0.37 m to 1.5 m ahead,
-     height noise 1–3 mm. Beyond 1.5 m the floor height drifts by 10–65 mm.
-   - **Nothing is measured closer than 0.36 m.**
-   - **How far a low object is seen depends on the object:**
-
-     | Object (true height) | Seen to | Height read |
-     |---|---|---|
-     | Brick, printed pattern (78 mm) | 0.6 m | 69–76 mm |
-     | Can on its side | 1.1 m, partly to 1.4 m | 63 mm near, 51 mm at 1.3 m |
-     | Box (70 mm) | about 1.5 m | 71 mm at 0.6 m, 55 mm at 1.5 m |
-     | Ukulele (90 mm) | about 1.9 m | merged with things beside it |
-
-   - **The brick was approached once, the can once;** the box and ukulele
-     are single-frame readings. Distances come from odometry anchored on one
-     clear frame, not from a floor mark.
-   - **Cause of the coarse depth: whole-pixel disparity.** A depth frame
-     holds 95 distinct values (34.2 m / 1…95). Steps are about 3 cm at 1 m
-     and 12 cm at 2 m; the 0.36 m minimum is disparity 95. `dome_vision`
-     sets neither subpixel nor extended disparity. Filed there as **F72**.
-   - **F72 measured 2026-12-01** (`~/bags/f72_appr_ext`, `f72_appr_ext2`;
-     full table in `dome_vision` TF72.3). With extended disparity on:
-     - **The near limit is fixed:** the box is a solid block from 2.0 m down
-       to 0.15 m. Extended disparity is now the robot default.
-     - **The patterned brick is poorly seen at every range,** 2.0 m to
-       0.2 m: thin horizontal stripes covering 16–26% of its face, the rest
-       no reading. The "seen to 0.6 m" row above understates it near and
-       overstates it far. This is the printed pattern, not range.
-     - **Box, ukulele and upright can are seen further than the table
-       above says** (box and ukulele from 2.0 m, can from 1.4 m). Those
-       earlier figures were single-frame readings.
-     - **Subpixel stays off:** no gain on floor noise, and with extended it
-       turns the median filter off.
-   - **`/oak/camera_info` does not describe the depth image.** It is for the
-     512×512 colour preview; the depth image is 1920×1080. The floor fit
-     with the lens at 0.145 m (measured by the user) gives a focal length of
-     about 1,390 px, so about 42° vertically.
-   - **The horizon row moves from frame to frame** (420–497), so the floor
-     must be fitted on each frame.
-   - **False alarm:** white tape on the carpet reads as 3–5 cm high.
-   - **Raising the camera does not help depth steps.** In a model of one
-     depth step, the height error grows in proportion to camera height
-     (4 mm at 1 m at the present mount, 14 mm at 0.45 m with 30° tilt). The
-     model says nothing about the brick pattern.
-   - **Mounting recommendation (2026-12-01): no change.** The near limit
-     was the one thing a new mount might have fixed, and the setting fixes
-     it. The brick is a pattern problem. **Untested:** whether a tilted or
-     rolled camera sees the brick pattern better.
-   - **For the obstacle detector:** stripes plus missing readings above the
-     floor must count as an obstacle; a solid block cannot be required.
-3. **Decide.** If the camera can't check the floor at its present mounting,
-   try another height or tilt, or a second camera (section 5), and record
-   again. Pass 2 and layer 2 are dropped only if no mounting works. If it can, file features: the offline builder first, pass 2
-   driving second.
-
-Stage A of `design-pass1-scorer.md` can go ahead in parallel.
+4. **Measure floor coverage** on that recording: how much free floor the
+   camera saw on an ordinary drive, at 0.15–2 m range and about 42° vertical
+   field. The 90% floor-checked threshold and the pass 2 path both depend on
+   it.
 
 ## 7. Decisions made (2026-11-28)
 
@@ -336,7 +373,13 @@ Stage A of `design-pass1-scorer.md` can go ahead in parallel.
   leave untested.
 - May the robot record depth images of the home to its own disk?
   **Recommended:** yes, depth only. No RGB is recorded, which removes most of
-  the concern.
+  the concern. Depth was recorded on 2026-12-01 (`survey1`, `survey2`), so
+  this looks answered in practice; **not recorded as a decision.**
+- **F47 keeps its *not entered* list for the session only.** The builder
+  needs it. The run's telemetry file may be enough, since the builder works
+  offline from recordings; say so in the builder's feature. The edges F47
+  never looked at must be in that file too (section 2, *What "done" means*).
+- How pass 2 gets its pose in the pass 1 map (section 3).
 - How pass 2 drives inside a room (the coverage path) is not designed.
 - Skeleton on the raw grid, or a downsampled one (0.10 m) for less noise?
 

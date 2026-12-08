@@ -9,7 +9,7 @@ Run a full checkpoint in this order:
   only (staged, unstaged, and untracked — never the whole repo); fix any
   violations before continuing
 - Update current.md's `## Open` section following `.claude/process.md`'s
-  *current.md* rules: replace the `### Pick up here` subsection with this
+  *current.md* rules: replace the `### Status when we left off` subsection with this
   session's, fold the previous one's still-open items into the grouped lists,
   move completed items to `process/02-doc/history.md` and durable facts to
   `process/02-doc/notes.md`; keep the file within its size budget

@@ -6,43 +6,67 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Pick up here (2026-12-04) — F46 and F30 closed; path distance is the robot's default
+### Status when we left off (2026-12-07) — F47 in progress; task order agreed in outline
 
-- **Try the slam fix on the robot (I33).** slam added a scan only about every
-  0.9 m, so the map froze after short moves and a run ended early. Now 0.3 m
-  and heading 0.0; watch the Pi's CPU and the EKF. New map name: `f11c`.
-- **I32, the user's idea:** drive up to an opening and look in, even if the
-  robot can't fit, and record places too narrow to visit. Needs a feature.
-- **F46 closed.** Gate passed on `thu08` and `thu11`, with caveats
-  (`TF46-results.md`, *TF46.5 the stage R gate*). Nav2 values settled
-  and pinned by test.
-- **F30 closed.** `use_path_distance` is on in `EXPLORER_PARAMS`. Run
-  `fri01`: 11 of 13 reached, no goal in an unknown cell, none stuck,
-  `EXPLORED_DONE`. The sim run was waived.
-- **`fri01`'s 2 aborts were a leg below the lidar,** as in `thu11`.
-  Clear the floor and record a bag before a run; F37 is the cure.
-- **Old bags, maps and ROS logs deleted** (`history.md`). Bags cited in
-  the docs no longer exist, except `f36replay_keep` and `f37replay_run6`.
+- **F47:** TF47.0–TF47.3 done; TF47.3 checked on the `thu08` record
+  (`TF47-results.md`), tests still to write. **Nothing of F47 is committed.**
+- **Design notes revised** (`design-survey.md` v4, `design-pass1-scorer.md`
+  v3); measurements moved to `design-survey-results.md`.
+- **I33's slam change has probably run:** `f11c`–`f11f` on the robot are
+  dated 2026-12-05/06. Not confirmed from telemetry (the I33 check, under *Next*).
+- **Clear the floor and record a bag before a run.** Every abort in `thu11`
+  and `fri01` was something below the lidar; F37 is the cure.
+- **Bags left:** `f36replay_keep`, `f37replay_run6`, `tf08_frontiers`. No
+  depth recording exists.
 - **Map names taken:** `survey1`, `survey2`, `thu08`, `thu11`, `fri01`,
-  `f11`, `f11b`. A reused name resumes the old map.
+  `f11`, `f112`, `f11b`–`f11f`, `kitchen`, `test1`. A reused name resumes
+  the old map.
+- **Explorer parameters have no launch argument:** edit `EXPLORER_PARAMS`
+  (`launch_units.py`) and rebuild where the explorer runs.
 - **Stale literate docs:** `02`, `04`, `06`–`09`, `11`, `13`, `X05`, `X06`,
-  `X08`, `X10`–`X12`, `X14`; `path_distance.py` and `snapshot_record.py`
-  have none.
+  `X08`, `X10`–`X12`, `X14`; `path_distance.py`, `snapshot_record.py`,
+  `look_pass.py` and `look_points.py` have none.
 
 **Goal:** a *hierarchical map* (rooms, doors, all obstacles), not faster
 exploration. Plan in `process/02-doc/design-survey.md` (decisions §7).
 
-**Next, in order** (none has a "go" yet):
+### Next
 
-1. **F37:** low obstacles from OAK-D depth. Every abort in the last two
-   runs was something below the lidar. Deferred; needs reviving. The
-   depth recordings (`survey1`, `survey2`) are deleted: record again if
-   the findings in `design-survey.md` are not enough.
-2. **Room probe** (`scratchpad/room_probe/`).
-3. **B2's metre cost;** I19 and I16.
-4. **Worth a look on the ground:** `fri01`'s clusters 14 and 15, at
-   (4.40, 2.54) and (-1.49, 3.75), left unmapped and furthest from
-   anything reachable. Owner's coverage estimate was 85%.
+**Approved to start: nothing.** Grouped by what each item waits on, not
+by priority; the rank file decides order across repos.
+
+**Ready, not approved**
+
+- **I33: check the `f11c`–`f11f` telemetry** (on the VM): did the map keep
+  up, Pi CPU, EKF. No robot.
+- **F48, to be filed:** "no goals left" ends a run only if a scan was added
+  since the last move (I33 item 3). First step: how the node learns a scan
+  was added.
+- **TF47.5, TF47.6, to be changed:** also list edges never looked at (cap,
+  no look point, under 5 cells).
+- **TF41.8:** replay `thu11` and `fri01`; file B2's metre cost or drop it.
+
+**Waiting on something**
+
+- **TF47.4, to be changed** (on F48): an edge counts as looked at only once
+  a scan is added. Also: a look at the robot's own position, and a look the
+  costmap check refuses, both count now (`TF47-results.md`, TF47.3).
+- **TF47.7** (on TF47.3–TF47.6): sim run, `look_pass` on and off.
+- **RUN: two baseline runs** on the robot, `look_pass` off (on the I33
+  check).
+- **TF47.8** (on TF47.7 and the baseline runs): robot runs,
+  `look_on_the_way_m` 0 and 1.0.
+- **TF47.9, TF47.10** (on the runs): tests and docs; close F47 and F48.
+- **F37, to be revived** (deferred; needs a decision): record depth by
+  hand, then the detector shared with the builder, then the local costmap
+  layer.
+- **Builder feature (rooms first)** (on the room probe holding up): file it.
+
+**Any time, no robot:** room probe on a complete map
+(`scratchpad/room_probe/`; `fri01` has a `.pgm`).
+
+**Worth a look on the ground:** `fri01`'s clusters 14 and 15, at
+(4.40, 2.54) and (-1.49, 3.75), left unmapped.
 
 ### Process kit
 
@@ -54,6 +78,11 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7).
 
 ### Decisions pending
 
+- **Survey step 3:** confirm the camera supports pass 2 at its present
+  mounting (`design-survey.md` §6).
+- **Rank file:** reword I33, add F48 above F47, add the baseline `RUN`,
+  rank F37. Proposed, not applied.
+- **`min_goal_dist_m` up or `xy_goal_tolerance` down:** tuning, after F48.
 - **Scope:** the builder stretches F35's "primitives only" scope; settle it
   when the first survey feature is filed.
 - **Audit:** `tunable_parameters.md` against F39.
@@ -84,6 +113,7 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7).
 
 ### Open features (`process/03-features/notdone/`)
 
+- **F47:** look at narrow openings; TF47.3 done; TF47.4 waits on F48.
 - **F05:** rosbag integration test, not started.
 - **F09:** T04 live smoke test.
 - **F10:** T06/T07 live verify, parked behind the start-wedge (F29).
@@ -120,8 +150,8 @@ exploration. Plan in `process/02-doc/design-survey.md` (decisions §7).
 - **I22 (low):** a goal declared stuck 0.06 m from its target.
 - **I24 (medium):** goals keep returning to the same hard frontier.
 - **I25 (low):** the failure dump names `/intent`.
-- **I32:** openings are never looked into. **I33:** frozen map after short
-  moves; config fixed, "don't end on a stale map" still open. Keep the
-  `f11b` telemetry on the VM for both.
+- **I33:** frozen map after short moves; config fixed, "don't end on a stale
+  map" still open. Keep the `f11b` and `f11d` telemetry on the VM (F47 uses
+  both).
 - **I14** works live (2026-11-24). **I15** (clean stop mid-session) still
   needs a live check. Both are in `closed/`.

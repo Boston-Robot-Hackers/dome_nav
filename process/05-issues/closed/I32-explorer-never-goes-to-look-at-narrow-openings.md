@@ -94,10 +94,26 @@ So here the run stopped at an open doorway. Because the robot drove through,
 this does not show what a look from outside alone would have added. Areas A, B,
 C, D and the F/I/L nook have not been tried.
 
+## Second case: run f11d (2026-12-06)
+
+A clean split run on a fresh map: 10 goals, 9 reached, `EXPLORED_DONE` at
+48.5 m² known. It ended next to a narrow opening the user clicked in RViz at
+(3.27, 0.74), with at least 0.75 m of open floor around it.
+
+- **The edge was seen:** 21 cells along y ≈ 0.42, x ≈ 3.0 to 3.9, with an
+  obstacle inside the opening at about (3.65, 0.3).
+- **7 cells had a path; all were refused by the clearance floor.** Their goals,
+  0.3 m back, had 0.18 to 0.23 m of clearance; the floor is 0.37 m.
+- **14 cells had no path.**
+- Found by replaying the explorer's filters on the run's `no_target_last`
+  snapshot with the run's own tuning.
+
 ## Related
 
-- F32 (deferred) would allow other sources of goals besides frontiers, which
-  this needs.
+- **F47 (2026-12-06) implements this issue's proposed direction.** It does
+  not need F32: look points are a second goal source inside the frontier
+  algorithm.
+- F32 (deferred) would allow other sources of goals besides frontiers.
 - `EXPLORED_DONE` means no acceptable goal was left, not that everything was
   mapped.
 
@@ -106,3 +122,7 @@ C, D and the F/I/L nook have not been tried.
 On the VM: `~/.dome/telemetry/explore-2026-12-04-f11b.jsonl` and its
 `.snapshots.jsonl` and `.decisions.jsonl`. Keep them: the last snapshot is the
 natural test case, where the fix should pick a goal near (-1.26, 2.46).
+
+Run f11d: `~/.dome/telemetry/explore-2026-12-06-f11d.jsonl` and its
+`.snapshots.jsonl` and `.decisions.jsonl` on the VM. The second session
+(from 10:47) is the clean run; the first failed on TF at startup.

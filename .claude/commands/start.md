@@ -5,7 +5,7 @@ allowed-tools: Read Glob Grep Bash(make *)
 To orient for this session do every step listed here:
 
 1. Read `process/02-doc/current.md`. The SessionStart hook has already printed
-   its `### Pick up here` subsection: if that is in context and complete, find
+   its `### Status when we left off` subsection: if that is in context and complete, find
    the second `### ` heading with Grep and read from there on. If it is missing
    or cut short, read the whole file. `.claude/process.md` is already loaded
    through CLAUDE.md; read it only if it is not in context.

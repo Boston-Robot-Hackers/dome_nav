@@ -42,8 +42,9 @@
   below (`EXPLORER_PARAMS` in `dome_nav/launch_units.py`). The dataclass
   defaults differ.
 - **Node constants** (`dome_nav/explorer_manager_node.py`): `EXPLORE_HZ` 1,
-  `NO_TARGET_PATIENCE` 14, `GOAL_TIMEOUT_S` 25, `STUCK_T_S` 20,
-  `MAX_GOAL_ATTEMPTS` 8.
+  `NO_TARGET_PATIENCE` 14, `STUCK_T_S` 20, `MAX_GOAL_ATTEMPTS` 8. The goal
+  timeout is `GOAL_TIMEOUT_BASE_S` 30 plus distance /
+  `GOAL_TIMEOUT_SPEED_MPS` 0.1.
 
 **Known tuning notes:**
 

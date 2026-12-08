@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_frontier_algorithm.py — unit tests for FrontierAlgorithm (pure Python, no ROS2)
 # Author: Pito Salas and Claude Code
-# Version: 4
+# Version: 5
 # Created: 2026-11-26
-# Updated: 2026-12-03
+# Updated: 2026-12-07
 # Open Source Under MIT license
 
 import json
@@ -502,8 +502,9 @@ def test_blocked_by_blacklist_is_not_settled():
 def thu08_end_decision(blacklist: list) -> GoalDecision:
     record = json.loads(THU08_END.read_text())
     record["blacklist"] = blacklist
-    algo = FrontierAlgorithm(FrontierParams(**record["algorithm"]["tuning"]))
-    return algo.next_goal(decode_context(record))
+    # look_pass off: these tests are about settling, which a look goal would hide.
+    tuning = FrontierParams(**record["algorithm"]["tuning"], look_pass=False)
+    return FrontierAlgorithm(tuning).next_goal(decode_context(record))
 
 
 def test_end_of_run_thu08_is_settled():

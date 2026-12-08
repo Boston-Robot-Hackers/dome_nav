@@ -220,6 +220,8 @@ by dome2's `test/test_launch_conventions.py`). What it means for dome_nav:
   - Result `outcome`: `EXPLORED_DONE` (no frontier left that the explorer
     would ever send), `STOPPED` (goal cancelled), `NO_TARGETS_BLOCKED`
     (a frontier remains that it would send, and cannot).
+  - Result `unentered` (F47): the places seen but not entered this session,
+    each with its position, entrance and gap width.
   - One session at a time; a second goal is rejected while exploring.
   - Cancel = "explore stop".
 
@@ -275,9 +277,22 @@ dome_nav does **not** subscribe to `/intent` and has no `nav_status` topic
   goal distance: 30 s plus the distance at 0.1 m/s, the speed measured on the
   robot (F41).
 - **Ending:** `EXPLORED_DONE` when the algorithm finds no frontiers, or
-  after a patience window in which every frontier left is *settled*: too
+  after a patience window in which every frontier left is *settled* (too
   small, its goal under the clearance floor, the robot already at it, or
-  (with path distance on) no path reaching it.
+  with path distance on, no path reaching it) **and has been looked at**.
+  - **The last pass (F47):** before ending, the robot visits a look point for
+    each settled edge of 5+ cells: reachable, at least the clearance floor
+    from walls, with a clear line to half the edge, within 3 m. Nearest
+    first; one look covers every edge it sees. After each look, normal goals
+    come first again. The pass is capped (`look_max_count` 15, `look_max_s`
+    300 s) and can be turned off (`look_pass`, default on).
+  - **An edge is looked at once**, unless the map near it has changed since.
+  - **Seen but not entered:** a settled edge that still has open space
+    beyond its gap after the look is listed in the result, with its
+    position, entrance and gap width. Kept for the session only.
+  - `look_on_the_way_m` (default 0, off): look at a settled edge whose look
+    point is within that path distance before the next normal goal.
+
   `NO_TARGETS_BLOCKED` after the patience window when any frontier left is
   refused for another reason: blacklisted, refused by the costmap, or
   beyond `max_frontier_dist`.

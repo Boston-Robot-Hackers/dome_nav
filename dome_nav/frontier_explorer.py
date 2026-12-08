@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # frontier_explorer.py — pure Python frontier detection from OccupancyGrid data
 # Author: Pito Salas and Claude Code
-# Version: 7
+# Version: 8
 # Created: 2026-11-23
-# Updated: 2026-12-03
+# Updated: 2026-12-07
 # Open Source Under MIT license
 
 import math
@@ -283,6 +283,7 @@ class ScoredCells:
     totals: list[float]
     path_field: PathField | None = None  # set when distances are path lengths
     dropped: dict[str, int] = field(default_factory=dict)  # filter name -> cells
+    clearance: Sequence[float] | None = None  # the tick's clearance field, if built
 
     def is_settled(self) -> bool:
         """True when no cell survived and no later tick could free one.
@@ -566,6 +567,7 @@ def score_frontiers(
     )
     scored = score_cells(cells, registry.cell_filters, registry.scorers)
     scored.path_field = path_field
+    scored.clearance = clearance
     if path_field is not None:
         unreached = sum(
             path_field.length_m(idx) is None

@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
 # frontier_algorithm.py — default frontier exploration algorithm
 # Author: Pito Salas and Claude Code
-# Version: 6
+# Version: 7
 # Created: 2026-11-26
-# Updated: 2026-12-03
+# Updated: 2026-12-07
 # Open Source Under MIT license
+"""The default algorithm: frontier_explorer's pick, then F47's looks.
+
+next_goal runs the normal pick first, every tick. A look goal (look_pass.py)
+replaces it in two cases: the pick is empty and every refusal is settled (the
+last pass), or look_on_the_way_m is set and a look point is that near by path.
+Only when neither gives a goal does the tick report blocked or done, so a
+session cannot end EXPLORED_DONE while a look is still owed.
+"""
 
 import math
 from dataclasses import asdict
@@ -33,6 +41,8 @@ from dome_nav.frontier_params import (
     FrontierParams,
     merge_tuning,
 )
+from dome_nav.look_pass import LookPass, LookRequest
+from dome_nav.look_points import LookPoint
 
 if TYPE_CHECKING:
     from dome_nav.frontier_params import FrontierTuning
@@ -55,10 +65,15 @@ class FrontierAlgorithm:
         self.latest_novelty: int | None = None
         self.latest_scored: ScoredCells | None = None
         self.latest_path_m: float | None = None
+        self.latest_look: LookPoint | None = None  # set when the last goal is a look
+        self.look_pass = LookPass()
         self.frontier_params = frontier_params or FrontierParams()
 
     def apply_params(self, params: FrontierParams):
         self.frontier_params = params
+
+    def start_session(self):
+        self.look_pass.reset()
 
     def next_goal(self, ctx: ExplorationContext) -> GoalDecision:
         tuning = merge_tuning(ctx.params, self.frontier_params)
@@ -67,6 +82,11 @@ class FrontierAlgorithm:
         )
         self.latest_clusters = clusters
         target = self.select_target(clusters, ctx, tuning)
+        self.latest_look = self.select_look(clusters, ctx, tuning, target is None)
+        if self.latest_look is not None:
+            self.latest_diag = None
+            self.latest_path_m = self.look_pass.latest_path_m
+            return GoalDecision.new_goal(self.latest_look.world_xy)
         if target is None:
             self.latest_diag = frontier_diag(
                 clusters,
@@ -84,6 +104,27 @@ class FrontierAlgorithm:
             return GoalDecision.blocked(self.latest_scored.is_settled())
         self.latest_diag = None
         return GoalDecision.new_goal(self.inset_goal(ctx))
+
+    def select_look(
+        self,
+        clusters: list[list[int]],
+        ctx: ExplorationContext,
+        tuning: "FrontierTuning",
+        is_pick_empty: bool,
+    ) -> LookPoint | None:
+        """The look to take in place of the normal pick, or None.
+
+        With no normal goal, a look needs every refusal settled and may be any
+        distance away. With one, it must be within look_on_the_way_m by path.
+        """
+        if is_pick_empty and not self.latest_scored.is_settled():
+            return None
+        if not is_pick_empty and tuning.look_on_the_way_m <= 0.0:
+            return None
+        max_path_m = None if is_pick_empty else tuning.look_on_the_way_m
+        return self.look_pass.next_look(
+            LookRequest(ctx, tuning, clusters, self.latest_scored, max_path_m)
+        )
 
     def inset_goal(self, ctx: ExplorationContext) -> tuple[float, float]:
         """The picked cell's goal (inset_goal_xy); stash its path length if any."""
@@ -175,7 +216,12 @@ class FrontierAlgorithm:
         return extra
 
     def decision_record(self) -> dict:
-        """Why the last goal was picked: tuning, and the best spaced-out cells."""
+        """Why the last goal was picked: tuning, and the best spaced-out cells.
+
+        A look goal records the look alone; with no tuning the replay skips it.
+        """
+        if self.latest_look is not None:
+            return {"look": look_row(self.latest_look, self.latest_path_m)}
         scored = self.latest_scored
         record = {
             "tuning": asdict(self.frontier_params),
@@ -230,6 +276,15 @@ def top_candidates(scored: ScoredCells, count: int, spacing_m: float) -> list[di
         if is_spaced:
             chosen.append(index)
     return [candidate_row(scored, index) for index in chosen]
+
+
+def look_row(look: LookPoint, path_m: float | None) -> dict:
+    return {
+        "xy": [round(v, 3) for v in look.world_xy],
+        "path_m": round(path_m, 3),
+        "dist_to_edge_m": round(look.dist_to_edge_m, 3),
+        "seen_cells": look.seen_cells,
+    }
 
 
 def candidate_row(scored: ScoredCells, index: int) -> dict:

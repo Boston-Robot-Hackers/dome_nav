@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # explorer_manager_node.py — Nav2 exploration session manager, pluggable algorithm
 # Author: Pito Salas and Claude Code
-# Version: 10
+# Version: 11
 # Created: 2026-11-23
-# Updated: 2026-12-03
+# Updated: 2026-12-07
 # Open Source Under MIT license
 
 import functools
@@ -315,6 +315,7 @@ class ExplorerManagerNode(Node):
         if map_name:
             self.map_name = map_name
         self.reset_session()
+        self.call_hook("start_session")
         self.start_tf()
         self.start_grids()
         # start_xy stays None here: the fresh TF buffer is still empty, so it is

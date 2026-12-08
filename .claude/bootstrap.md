@@ -94,7 +94,7 @@ Prompt the user to:
    error to notice.
 2. Fill in `process/02-doc/spec.md` with the app description
 3. Initialize `process/02-doc/current.md` as the session handoff file — just
-   an `## Open` section starting with `### Pick up here (YYYY-MM-DD)`, shaped
+   an `## Open` section starting with `### Status when we left off (YYYY-MM-DD)`, shaped
    and size-limited as `.claude/process.md`'s *current.md* rules say
 4. Create `process/02-doc/history.md` with a one-line header (e.g. "# History")
    — it starts empty and only grows as work is marked done

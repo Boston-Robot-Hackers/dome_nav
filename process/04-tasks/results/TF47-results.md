@@ -1,0 +1,161 @@
+# TF47 results
+
+## TF47.0 — Prototype look points on the f11b and f11d maps
+
+### Method (2026-12-06)
+
+A throwaway script, run on each map's `no_target_last` snapshot with the run's
+own tuning from its last decision record. It reuses the explorer's own code:
+`find_frontier_clusters`, `cell_contexts` and its filters,
+`clearance_field`, `path_distance_field`, `bresenham_cells`.
+
+**Which edges.** Every frontier edge of at least 3 cells that has no
+acceptable normal goal:
+
+- *too small*: under `min_frontier_size` (10);
+- *near wall*: some cells have a path, but every goal is under the 0.37 m
+  clearance floor;
+- *no path*: no cell has a path.
+
+**Rules for a look point** (first draft, to be agreed with the user):
+
+- a free cell with a path from the robot;
+- at least 0.37 m from any wall (the clearance floor);
+- a straight line through known free cells to at least half the edge's cells;
+- at most 3 m from the edge;
+- the nearest such cell to the edge wins.
+
+### f11d (2026-12-06, second session)
+
+Robot at the end: (2.40, −1.92). Edges of 10+ cells:
+
+| # | Edge | Cells | Refused | Look from | Distance | Cells seen |
+|---|---|---|---|---|---|---|
+| 1 | (3.83, 10.11) | 32 | near wall | (3.24, 9.37) | 0.46 m | 18 of 32 |
+| 2 | (4.40, 8.30) | 25 | no path | none | | |
+| 3 | (0.16, 2.60) | 24 | no path | none | | |
+| 4 | **(3.44, 0.42)** | 21 | near wall | **(3.09, 0.07)** | 0.35 m | 18 of 21 |
+| 5 | (3.90, 3.19) | 16 | near wall | (4.19, 3.82) | 0.43 m | 16 of 16 |
+| 6 | (2.02, 8.72) | 14 | no path | (2.74, 8.32) | 0.56 m | 9 of 14 |
+| 7 | (1.87, −2.17) | 12 | no path | none | | |
+| 8 | (0.50, 3.79) | 10 | no path | (0.84, 2.12) | 1.48 m | 5 of 10 |
+| 9 | (3.57, −0.73) | 10 | no path | none | | |
+| 10 | (−0.04, 3.83) | 10 | no path | (0.99, 3.02) | 1.17 m | 5 of 10 |
+
+**#4 is the opening the user clicked in RViz** at (3.27, 0.74).
+
+Plus 20 edges of 3 to 9 cells, 9 of them with a look point.
+
+### f11b (2026-12-04, first session)
+
+Robot at the end: (0.02, 1.29). Matches I32's hand-measured table:
+
+| I32 name | Edge | Cells | Refused | Look from | I32's look from |
+|---|---|---|---|---|---|
+| User's spot | (−1.52, 2.76) | 9 | too small | (−1.26, 2.46) | (−1.26, 2.46) |
+| A | (−4.36, 6.07) | 36 | no path | (−5.46, 5.06) | (−5.36, 5.06) |
+| B | (−11.04, 5.37) | 27 | near wall | (−10.41, 4.61) | (−10.41, 4.61) |
+| C | (−4.14, 3.99) | 24 | near wall | (−4.76, 4.31) | (−4.76, 4.31) |
+| D | (−3.93, −0.74) | 21 | near wall | (−3.86, −1.09) | (−3.86, −1.09) |
+| F | (−5.82, 0.23) | 19 | no path | (−4.66, 1.01) | (−4.66, 1.01) |
+| I | (−5.28, 0.30) | 15 | no path | (−4.66, 1.01) | (−4.66, 1.01) |
+
+47 edges of 3+ cells in all; 27 have a look point.
+
+### How many trips
+
+One look also counts for every other edge it sees at least half of:
+
+| Smallest edge looked at | f11d edges → trips | f11b edges → trips |
+|---|---|---|
+| 3 cells | 15 → 10 | 27 → 17 |
+| 5 cells | 10 → 9 | 21 → 15 |
+| 10 cells | 6 → 6 | 9 → 7 |
+
+**A floor of 10 cells would skip I32's own case** (the user's spot, 9
+cells). The real count will be lower than the table: each look rescans, and
+small edges near a looked-at one usually disappear.
+
+### Pictures
+
+Made by the script (not kept in the repo): white free, dark occupied, grey
+unknown; orange an edge with a look point, red one without; blue the look
+points; green the robot.
+
+### Looking on the way (the user's question, 2026-12-06)
+
+**Question:** instead of only a last pass, look at a refused edge while the
+robot is near it?
+
+**Method.** Replay each decision record (the map and robot position when
+each goal was chosen). At each one, any edge of 5+ cells whose look point is
+within a set path distance of the robot is "looked at on the way", once.
+Then count the edges with a look point on the final map that were not looked
+at: what the last pass still has to do. Edges are matched by centroid within
+0.5 m.
+
+| Run | On the way within | Looks on the way | At edges still there at the end | At edges that went away anyway | Last pass: edges left |
+|---|---|---|---|---|---|
+| f11d | 1 m | 9 | 2 | 7 | 10 → 8 |
+| f11d | 2 m | 16 | 4 | 12 | 10 → 6 |
+| f11b | 1 m | 16 | 8 | 8 | 21 → 11 |
+| f11b | 2 m | 31 | 11 | 20 | 21 → 11 |
+
+**Only looking at an edge seen in two decisions running made it worse:**
+f11d 5 looks, none useful; f11b 5 looks, last pass 21 → 19.
+
+**Reading:**
+
+- **Most edges refused early go away by themselves** as exploration reaches
+  them: f11d 7 of 9 at 1 m.
+- **It pays on f11b, hardly on f11d.** f11b's last pass halves (21 → 11) for
+  16 short stops; f11d's drops by 2 for 9.
+- **The f11d opening the user clicked is not reached on the way** at either
+  distance: it would still be the last pass's job.
+
+**Limits:** decisions are only where goals were chosen, not every point on
+the way; the map change a look would cause is not simulated; two runs.
+
+### Agreed (2026-12-06)
+
+- **Look points as drawn** in the pictures: accepted.
+- **Edge minimum: 5 cells.**
+- **The last pass is capped.** Proposed: 15 looks or 300 s, whichever first
+  (`look_max_count`, `look_max_s`).
+- **Looking on the way:** a parameter, `look_on_the_way_m`, off by default;
+  TF47.8 compares 0 and 1 m on the robot.
+
+## TF47.3 — The last pass in the explorer
+
+Checked by driving `FrontierAlgorithm.next_goal` on the `thu08` end-of-run
+record (`test/fixtures`, robot at (1.35, -4.66)), moving the robot to each goal
+on an unchanged map. 2026-12-07.
+
+**Last pass, defaults:** 7 looks, then one normal goal, then blocked and settled.
+
+| # | Kind | Goal (m) | Path (m) | Edge cells seen |
+|---|---|---|---|---|
+| 1 | look | (1.29, -4.16) | 0.521 | 23 |
+| 2 | look | (0.89, -3.66) | 0.666 | 4 |
+| 3 | look | (0.74, -3.61) | 0.171 | 20 |
+| 4 | look | (-0.36, -2.31) | 1.756 | 6 |
+| 5 | look | (0.14, -0.26) | 2.257 | 12 |
+| 6 | look | (2.24, -2.41) | 3.020 | 5 |
+| 7 | look | (2.24, 0.34) | 2.916 | 4 |
+| 8 | normal | (3.39, -2.93) | | |
+
+- **`look_max_count` 2:** two looks, then blocked and settled.
+- **`look_pass` off:** blocked and settled at once, as before F47.
+- **`look_on_the_way_m`**, robot at (2.24, 0.34) where a normal goal exists:
+  0 gives the normal goal; 1.0 gives a look first.
+
+**Found, not fixed:**
+
+- **A look can be at the robot's own position.** The on-the-way look above
+  was 0.0 m away, and look 3 was 0.17 m from look 2. Such a goal succeeds at
+  once and uses up one of `look_max_count` without a new view.
+- **A look refused by the node's costmap check still counts** as taken, and
+  its edges as looked at.
+
+Both belong with TF47.4 (an edge counts as looked at only once a scan is
+added).

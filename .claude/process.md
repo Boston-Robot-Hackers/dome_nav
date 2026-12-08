@@ -12,8 +12,10 @@
 
 # current.md
 * `process/02-doc/current.md` is read at every session start, so its size costs every session. Budget: **about 6 KB / 120 lines**.
-* It holds only `## Open`. The first subsection is `### Pick up here (YYYY-MM-DD)`: the latest session's handoff, replaced each checkpoint. The SessionStart hook prints only that subsection.
+* It holds only `## Open`. The first subsection is `### Status when we left off (YYYY-MM-DD)`: the latest session's handoff, replaced each checkpoint. The SessionStart hook prints only that subsection.
 * After it, grouped lists of what is still open, one or two lines per item, e.g. `### Next`, `### Waiting on people`, `### Decisions pending`, `### Chores`, `### Blocked`, `### Open issues`.
+* `### Next` opens with one line saying what the user has approved to start, naming each item by its ID: `**Approved to start: TF47.3 only.** The rest is a proposed order.` Never refer to an item by its position in the list ("only 2 has a go"). If nothing is approved, say so.
+* `### Next` is grouped by what each item waits on, not numbered: **Approved**, **Ready, not approved**, **Waiting on something** (each item names what it waits on). Priority is the rank file's job, not this list's.
 * Done → `history.md` (newest first). Durable facts (how things work, hazards, commands, architecture) → `notes.md`. Detail lives in feature, task and issue files; current.md points to them.
 * Hazards that must be known before *any* edit go in CLAUDE.md, which is always loaded, not in current.md or notes.md.
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # frontier_params.py — frontier-algorithm-owned tuning params and ROS declaration
 # Author: Pito Salas and Claude Code
-# Version: 4
+# Version: 5
 # Created: 2026-11-26
-# Updated: 2026-12-03
+# Updated: 2026-12-07
 # Open Source Under MIT license
 
 from dataclasses import dataclass, fields
@@ -102,6 +102,34 @@ class FrontierParams:
         "Preferred goal distance (m) from the robot; scorer pulls toward it",
         important=True,
         dynamic=True,
+    )
+    # F47: look at settled edges before ending (process/02-doc/spec.md, Ending).
+    look_pass: bool = tuning_field(
+        True,
+        "Before ending, stop near each settled edge so the lidar can look in",
+        important=True,
+        dynamic=False,
+    )
+    look_max_count: int = tuning_field(
+        15,
+        "Most looks per session",
+        important=False,
+        dynamic=False,
+    )
+    look_max_s: float = tuning_field(
+        300.0,
+        "Most seconds from the first look to the last one started, per session",
+        important=False,
+        dynamic=False,
+        min_value=0.0,
+    )
+    look_on_the_way_m: float = tuning_field(
+        0.0,
+        "Look at a settled edge whose look point is within this path length (m) "
+        "before the next normal goal; 0 = off",
+        important=False,
+        dynamic=False,
+        min_value=0.0,
     )
 
 
