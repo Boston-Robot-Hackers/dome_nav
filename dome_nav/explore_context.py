@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # explore_context.py — data types and protocol for pluggable exploration algorithms
 # Author: Pito Salas and Claude Code
-# Version: 5
+# Version: 6
 # Created: 2026-11-26
-# Updated: 2026-12-07
+# Updated: 2026-12-08
 # Open Source Under MIT license
 
 from collections.abc import Sequence
@@ -104,7 +104,7 @@ class ExploreParams:
 
 
 @dataclass
-class ExplorationContext:
+class ExploreContext:
     """Read-only view; the node passes the OccupancyGrid's array.array uncopied."""
 
     map_data: Sequence[int]
@@ -145,11 +145,28 @@ class MarkerSpec:
     goal_xy: tuple[float, float] | None
 
 
-class ExplorationAlgorithm(Protocol):
+# The optional ExploreAlgorithm hooks. The node calls them by name and refuses
+# any name not listed, so a misspelt hook raises instead of doing nothing.
+OPTIONAL_HOOKS = frozenset(
+    {
+        "marker_spec",
+        "frontier_count",
+        "exhaustion_report",
+        "failure_report",
+        "telemetry_extra",
+        "session_params",
+        "decision_record",
+        "goal_path_m",
+        "start_session",
+    }
+)
+
+
+class ExploreAlgorithm(Protocol):
     """Pluggable exploration strategy contract; free of ROS imports.
 
-    next_goal is the only required method. These optional hooks are called via
-    getattr; a plugin omits any it doesn't need:
+    next_goal is the only required method. These optional hooks (OPTIONAL_HOOKS)
+    are called via getattr; a plugin omits any it doesn't need:
         marker_spec(rc) -> MarkerSpec | None
         frontier_count(rc) -> int   (feeds ExploreArea feedback)
         exhaustion_report(rc) -> str | None
@@ -157,10 +174,11 @@ class ExplorationAlgorithm(Protocol):
         telemetry_extra() -> dict
         session_params() -> dict
         decision_record() -> dict   (why the last goal was picked; F41)
+        goal_path_m() -> float | None   (path length to the last goal)
         start_session()   (forget per-session state)
     Tuning params are declared by the node, not the algorithm: an algorithm with
     params sets a `tuning_cls` dataclass attribute (fields built with
     tuning_field) and implements apply_params(params) to receive the values.
     """
 
-    def next_goal(self, ctx: ExplorationContext) -> GoalDecision: ...
+    def next_goal(self, ctx: ExploreContext) -> GoalDecision: ...

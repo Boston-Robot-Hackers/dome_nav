@@ -54,3 +54,19 @@ gap.
 down, so `destroy_node()` and the telemetry close can run while a pool
 thread is still inside `explore_tick`. The likely result is a traceback at
 exit. Unverified on the robot.
+
+## Resolution (2026-12-08)
+
+- **Reproduced in a test, then fixed.**
+  `test_session_started_during_teardown_keeps_its_subscriptions` holds
+  `stop_tf` open, starts a session in the gap, then lets the teardown
+  finish. Before the fix it failed with `tf_listener` `None`; after it, it
+  passes.
+
+- **Fix:** the second option above. `stop_lock` is renamed `session_lock`.
+  `stop_exploring` now does its whole teardown inside it, and
+  `start_session` takes it, so a new session waits until the old one has
+  torn down.
+
+- **Not fixed here:** the *Related, lower* item about `main()` and
+  `rclpy.spin`. It is logged as a chore in `chores.md`.

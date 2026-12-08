@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # costmap_diagnostics.py — Nav2 costmap reads and the nav-failure dump (ROS side)
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-26
-# Updated: 2026-11-30
+# Updated: 2026-12-08
 # Open Source Under MIT license
 
 import math
@@ -12,6 +12,12 @@ from nav_msgs.msg import OccupancyGrid
 
 XY = tuple[float, float]
 SEP = "=" * 60
+# The CLI way to start exploring (notes.md, *Exploration control*); dome_nav has
+# no /intent, so the ExploreArea action is the only entry point.
+EXPLORE_RESTART_COMMAND = (
+    "ros2 action send_goal --feedback /explore_area "
+    "dome_nav_msgs/action/ExploreArea \"{map_name: ''}\""
+)
 
 # /global_costmap/costmap and /local_costmap/costmap are nav_msgs/OccupancyGrid:
 # Nav2 scales the raw 0-255 costmap onto this topic (lethal 254->100,
@@ -137,8 +143,8 @@ def format_failure_diagnostics(
 
     lines.append(SEP)
     lines.append(
-        "To resume: ros2 topic pub --once /intent std_msgs/msg/String "
-        '\'{data: "{\\"name\\": \\"exploration_resume\\"}"}\''
+        "Exploration goes on with the next goal. To start a new run after "
+        f"this one ends: {EXPLORE_RESTART_COMMAND}"
     )
     lines.append(SEP)
     return "\n".join(lines)
@@ -150,8 +156,10 @@ def failure_costmap_lines(
     gc = costmap_cell_cost(cm, goal_xy)
     rc = costmap_cell_cost(cm, robot_xy) if robot_xy else None
     lines = [
-        f"  {label:6s} costmap @ goal={gc!s:>4}  @ robot={rc!s:>4}"
-        f"  (lethal={LETHAL_COST} inscribed={INSCRIBED_COST} unknown=-1)",
+        (
+            f"  {label:6s} costmap @ goal={gc!s:>4}  @ robot={rc!s:>4}"
+            f"  (lethal={LETHAL_COST} inscribed={INSCRIBED_COST} unknown=-1)"
+        ),
         f"  {label:6s} costmap 4-cell radius around GOAL (XXX=lethal ???=unknown):",
         f"      {costmap_radius_costs(cm, goal_xy, 4)}",
     ]

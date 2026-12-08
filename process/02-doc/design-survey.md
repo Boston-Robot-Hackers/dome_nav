@@ -333,7 +333,7 @@ Steps 1 and 2 of the first plan are done. Their measurements are in
    - Check: several rooms, an ordinary narrow door, and whether the size
      thresholds hold without tuning to one house.
 2. **Decide: does the camera support pass 2?**
-   **Proposed 2026-12-07, for the owner to confirm: it does, at its present
+   **Confirmed by the owner 2026-12-08: it does, at its present
    mounting.** Pass 2 and layer 2 stay. The evidence is the F72 measurement.
    Order of features:
 
@@ -354,14 +354,25 @@ Steps 1 and 2 of the first plan are done. Their measurements are in
 ## 7. Decisions made (2026-11-28)
 
 - **Layers:** the three in section 2. The place graph is a tool only.
-- **File format:** one directory per survey, holding the grid, the depth
-  layer, and a JSON or YAML file for rooms, doors and obstacles. The grid
+- **File format (changed 2026-12-08):** products are files beside the saved
+  map, as F48 writes them (`<map>.rooms.yaml`, `<map>.rooms.png`), not one
+  directory per survey. Later layers follow the same pattern. The grid
   export fails on some runs (I16) and must be fixed or worked round.
 - **Floor-checked threshold:** 90% of each room's free floor, to be revised
   after the first recording.
 - **Where it is built:** offline on the Mac or VM first; live later if needed.
 - **Where the code lives: no new repo.** The builder goes in the `dome_nav`
   repo, as ROS-free modules in the style of F39.
+
+Added 2026-12-08 (F51, TF51.0), by the owner:
+
+- **The camera supports pass 2 at its present mounting.**
+- **The robot may record depth of the home.**
+  - Depth only (`/oak/depth`), never RGB.
+  - The bags may be copied to the VM or the Mac for building.
+  - A recording is kept at least until the feature that uses it is closed.
+    The recordings of 2026-12-01 were deleted on 2026-12-04, and their
+    measurements cannot be recomputed.
 
 ## 8. Open questions
 
@@ -373,10 +384,8 @@ Steps 1 and 2 of the first plan are done. Their measurements are in
   **Recommended:** ROS-free modules in the package, and the scope statement
   amended to add offline map products. Code under `tools/` alone is easy to
   leave untested.
-- May the robot record depth images of the home to its own disk?
-  **Recommended:** yes, depth only. No RGB is recorded, which removes most of
-  the concern. Depth was recorded on 2026-12-01 (`survey1`, `survey2`), so
-  this looks answered in practice; **not recorded as a decision.**
+- **Settled 2026-12-08** (section 7): the robot may record depth images of
+  the home, depth only.
 - **F47 keeps its *not entered* list for the session only.** The builder
   needs it. The run's telemetry file may be enough, since the builder works
   offline from recordings; say so in the builder's feature. The edges F47

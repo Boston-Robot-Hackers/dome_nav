@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # explore_maps.py — small occupancy grids shared by the F41 tests
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-30
-# Updated: 2026-12-01
+# Updated: 2026-12-08
 # Open Source Under MIT license
 
-from dome_nav.explore_context import ExplorationContext, ExploreParams, MapInfo
+from dome_nav.explore_context import ExploreContext, ExploreParams, MapInfo
 
 UNKNOWN, FREE, WALL = -1, 0, 100
 
@@ -34,9 +34,9 @@ def room_map(size: int, resolution: float = 0.05) -> tuple[list[int], MapInfo]:
     return grid, info
 
 
-def room_ctx(size: int = 60, robot_xy=(2.4, 0.6)) -> ExplorationContext:
+def room_ctx(size: int = 60, robot_xy=(2.4, 0.6)) -> ExploreContext:
     grid, info = room_map(size)
-    return ExplorationContext(
+    return ExploreContext(
         map_data=grid,
         map_info=info,
         robot_xy=robot_xy,
@@ -86,7 +86,7 @@ def two_room_ctx(is_door_open: bool = True, has_frontier_b: bool = True):
     if not has_frontier_b:
         rows[5] = "#....#.....#"
     grid, info = grid_from_rows(rows)
-    return ExplorationContext(
+    return ExploreContext(
         map_data=grid,
         map_info=info,
         robot_xy=TWO_ROOM_ROBOT_XY,

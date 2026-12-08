@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # explorer_manager_node.py — Nav2 exploration session manager, pluggable algorithm
 # Author: Pito Salas and Claude Code
-# Version: 11
+# Version: 12
 # Created: 2026-11-23
-# Updated: 2026-12-07
+# Updated: 2026-12-08
 # Open Source Under MIT license
 
 import functools
@@ -42,8 +42,9 @@ from dome_nav.costmap_diagnostics import (
 )
 from dome_nav.decision_record import DecisionWriter, encode_decision
 from dome_nav.explore_context import (
-    ExplorationAlgorithm,
-    ExplorationContext,
+    OPTIONAL_HOOKS,
+    ExploreAlgorithm,
+    ExploreContext,
     ExploreParams,
     GoalOutcome,
     MapInfo,
@@ -67,9 +68,9 @@ XY = tuple[float, float]
 
 # Registry of selectable exploration algorithms. The node instantiates the class
 # named by the `explore_algorithm` ROS param; tests can still inject any
-# ExplorationAlgorithm via the constructor.
+# ExploreAlgorithm via the constructor.
 DEFAULT_ALGORITHM = "frontier"
-ALGORITHM_REGISTRY: dict[str, type[ExplorationAlgorithm]] = {
+ALGORITHM_REGISTRY: dict[str, type[ExploreAlgorithm]] = {
     "frontier": FrontierAlgorithm,
     "hello": HelloWorldAlgorithm,
 }
@@ -125,7 +126,7 @@ class ExplorerManagerNode(Node):
     FRESH_MAP_SETTLE_S = 3.0
     FRESH_MAP_WAIT_MAX_S = 15.0
 
-    def __init__(self, algorithm: ExplorationAlgorithm | None = None):
+    def __init__(self, algorithm: ExploreAlgorithm | None = None):
         super().__init__("explore_manager_node")
         self.nav_client = ActionClient(self, NavigateToPose, "navigate_to_pose")
         self.save_map_client = self.create_client(Trigger, "/dome_nav/save_map")
@@ -193,7 +194,9 @@ class ExplorerManagerNode(Node):
         # A tick slower than the 1Hz timer would otherwise overlap itself in
         # the reentrant group and end a session several times (I29).
         self.tick_lock = threading.Lock()
-        self.stop_lock = threading.Lock()
+        # Serializes session start and end: a session ends once (I29), and a
+        # new one waits for the old one's teardown to finish (I34).
+        self.session_lock = threading.Lock()
 
         self.params = declare_dataclass_params(self, ExploreParams)
         if algorithm is not None:
@@ -217,7 +220,6 @@ class ExplorerManagerNode(Node):
         self.latest_map_info: MapInfo | None = None
         self.latest_global_costmap: OccupancyGrid | None = None
         self.latest_local_costmap: OccupancyGrid | None = None
-        self.paused_on_failure = False
         self.reset_session()
         self.clear_active_goal()
         self.get_logger().debug("ExplorerManagerNode ready.")
@@ -258,7 +260,10 @@ class ExplorerManagerNode(Node):
         )
 
     def call_hook(self, hook: str, *args, default=None):
-        """Call optional hook: absent -> default, present -> called opaquely."""
+        """Call optional hook: absent -> default, present -> called opaquely.
+        Raises ValueError for a name not in OPTIONAL_HOOKS (a misspelt hook)."""
+        if hook not in OPTIONAL_HOOKS:
+            raise ValueError(f"unknown algorithm hook {hook!r}")
         fn = getattr(self.algorithm, hook, None)
         return fn(*args) if fn is not None else default
 
@@ -304,23 +309,23 @@ class ExplorerManagerNode(Node):
         )
         # Dump diagnostics but do not halt: while frontiers remain the tick loop
         # blacklists the failed goal and reselects; NO_TARGETS_BLOCKED patience is
-        # the real stop. Flag/resume intent kept for manual pause paths.
-        self.paused_on_failure = False
+        # the real stop.
 
     def start_session(self, map_name: str = "") -> bool:
         """Begin an exploration session. Only from IDLE/DONE; returns False if a
         session is already running. `map_name` empty keeps the current map."""
-        if self.state not in ("IDLE", "DONE"):
-            return False
-        if map_name:
-            self.map_name = map_name
-        self.reset_session()
-        self.call_hook("start_session")
-        self.start_tf()
-        self.start_grids()
-        # start_xy stays None here: the fresh TF buffer is still empty, so it is
-        # captured on the first tick where map->base_footprint resolves.
-        self.state = "EXPL"
+        with self.session_lock:
+            if self.state not in ("IDLE", "DONE"):
+                return False
+            if map_name:
+                self.map_name = map_name
+            self.reset_session()
+            self.call_hook("start_session")
+            self.start_tf()
+            self.start_grids()
+            # start_xy stays None here: the fresh TF buffer is still empty, so
+            # it is captured on the first tick where map->base_footprint resolves.
+            self.state = "EXPL"
         self.publish_status("EXPL")
         radius_note = (
             f", max_radius={self.params.max_explore_radius}m"
@@ -409,8 +414,6 @@ class ExplorerManagerNode(Node):
 
     def advance_session(self):
         if self.state != "EXPL":
-            return
-        if self.paused_on_failure:
             return
         if self.start_xy is None:
             # Deferred from exploration_start: TF buffer was empty then.
@@ -543,7 +546,7 @@ class ExplorerManagerNode(Node):
         )
         self.abandon_active_goal()
 
-    def write_decision(self, ctx: ExplorationContext, goal_xy: XY):
+    def write_decision(self, ctx: ExploreContext, goal_xy: XY):
         """Record what the pick was made from; a failed write must not stop a run."""
         record = encode_decision(
             ctx, self.goal_count, goal_xy, self.call_hook("decision_record", default={})
@@ -586,7 +589,7 @@ class ExplorerManagerNode(Node):
         decision = None
         ctx = None
         for _ in range(self.MAX_GOAL_ATTEMPTS):
-            ctx = ExplorationContext(
+            ctx = ExploreContext(
                 map_data=map_data,
                 map_info=info,
                 robot_xy=robot_xy,
@@ -901,20 +904,21 @@ class ExplorerManagerNode(Node):
 
     def stop_exploring(self, new_state: str):
         # A session ends once: the tick and the action's cancel path run on
-        # different threads and may both get here (I29).
-        with self.stop_lock:
+        # different threads and may both get here (I29). The teardown stays
+        # inside the lock so a session started meanwhile waits for it (I34).
+        with self.session_lock:
             if self.state != "EXPL":
                 return
             self.state = new_state
-        if self.goal_handle is not None:
-            self.goal_handle.cancel_goal_async()
-            self.goal_handle = None
-        self.has_active_goal = False
-        self.stop_tf()
-        self.stop_grids()
-        self.publish_status(new_state)
-        self.write_session_end(new_state)
-        self.request_map_save()
+            if self.goal_handle is not None:
+                self.goal_handle.cancel_goal_async()
+                self.goal_handle = None
+            self.has_active_goal = False
+            self.stop_tf()
+            self.stop_grids()
+            self.publish_status(new_state)
+            self.write_session_end(new_state)
+            self.request_map_save()
 
     def request_map_save(self):
         # Saved here, while the stack is up: the save at shutdown races

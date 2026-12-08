@@ -89,7 +89,7 @@ way in, normal exploration carries on through it.
 
 - **F32's candidate-source abstraction is not required.** Look points are a
   second goal source inside the frontier algorithm, not a pluggable source.
-  F32 stays deferred.
+  (F32 was deleted on 2026-12-08, never started.)
 - Lowering `clearance_margin_m` (considered on 2026-12-06, dropped: point 6).
 - Driving through a gap narrower than the path rule allows.
 

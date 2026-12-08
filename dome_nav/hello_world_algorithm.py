@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # hello_world_algorithm.py — minimal reference exploration algorithm
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-26
-# Updated: 2026-11-30
+# Updated: 2026-12-08
 # Open Source Under MIT license
 
 # Minimal reference algorithm and template for writing a new one. Only next_goal
@@ -12,7 +12,7 @@
 
 from dataclasses import dataclass
 
-from dome_nav.explore_context import ExplorationContext, GoalDecision, tuning_field
+from dome_nav.explore_context import ExploreContext, GoalDecision, tuning_field
 
 
 @dataclass
@@ -39,7 +39,7 @@ class HelloWorldAlgorithm:
     def apply_params(self, params: HelloParams):
         self.step_distance_m = params.preferred_goal_distance
 
-    def next_goal(self, ctx: ExplorationContext) -> GoalDecision:
+    def next_goal(self, ctx: ExploreContext) -> GoalDecision:
         if self.emitted:
             return GoalDecision.done()
         self.emitted = True

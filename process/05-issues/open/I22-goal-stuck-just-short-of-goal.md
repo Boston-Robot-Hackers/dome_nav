@@ -19,3 +19,40 @@ result). Not investigated; one occurrence.
 
 None. Candidates to check: Nav2 had not yet reported success when the
 explorer's no-progress timer fired; or the yaw tolerance was not met.
+
+## Findings 2026-12-08
+
+Offline, from `~/.dome/telemetry/explore-2026-11-30-f41demo1.jsonl`. The run
+has no snapshots file, because it predates F45.
+
+**What the data shows**
+
+- **Goal 5:** sent at 17:22:16 from (1.62, -4.64), 1.19 m away. Declared
+  `stuck` at 17:22:51, after 34.8 s, with the robot at (1.193, -5.777),
+  0.06 m from the goal.
+- **The stuck detector fires after 20 s with no progress** (`STUCK_T_S`).
+  So the robot got within 0.06 m in about 15 s, then Nav2 sent no result
+  for 20 s.
+- **The robot did not move again.** Goal 6 was sent 1 s later, 2.17 m away.
+  It was declared `stuck` after 20.8 s with the robot at exactly the same
+  (1.193, -5.777). The session was then stopped by hand (`STOPPED`, 3.7 s
+  later).
+- **So the fault is not just about goal 5's tolerance.** After arriving,
+  the robot made no motion on two goals in a row. That fits Nav2 stalling
+  (the controller, or a goal it could neither finish nor fail). It fits an
+  unmet yaw tolerance on goal 5 less well, because that would not stop goal
+  6 from moving.
+
+**What the data does not show**
+
+- **Nav2's own state:** no Nav2 log, status or error code is recorded for a
+  `stuck` result (the node cancels the goal itself), and there is no bag of
+  this run here.
+- **Whether `cmd_vel` was published, or the yaw error at arrival.**
+- **Why the same thing happened twice more.** Across all explore telemetry
+  here, three `stuck` results sit inside the 0.5 m `xy_goal_tolerance`:
+  `f41demo1` goal 5 (0.06 m), `diag6` goal 9 (0.19 m) and `thu10` goal 7
+  (0.18 m). The two later ones were not looked into.
+
+**Note:** if it recurs, the evidence needed is the Nav2 log, or a bag with
+`/cmd_vel`, `/plan` and the action status, for the minute after the arrival.

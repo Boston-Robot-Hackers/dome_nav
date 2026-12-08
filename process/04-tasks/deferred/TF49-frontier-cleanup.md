@@ -10,7 +10,7 @@ TF49.7 moves the robot.
 | Step | Title | Status |
 |---|---|---|
 | TF49.0 | Amend the spec's Exploration section | not done |
-| TF49.1 | Choose the distance and pocket size on pictures | not done |
+| TF49.1 | Choose the distance and pocket size on pictures | pictures drawn for five robot maps (2026-12-08, `scratchpad/tf49/`, see `index.md`); sim maps not on the robot; awaiting the user's choice |
 | TF49.2 | Settle narrow openings and the clearance-floor overlap | not done |
 | TF49.3 | The cleanup in the frontier finder | not done |
 | TF49.4 | Markers and telemetry | not done |

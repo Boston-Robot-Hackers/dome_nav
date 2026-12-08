@@ -8,7 +8,7 @@ Feature file name must be `FNN-<slug>.md` where `NN` matches the feature number.
 
 **Date Created:** 2026-11-23
 
-**Done:** no (deferred 2026-11-23 by the user — written, not started)
+**Done:** no (deferred 2026-11-23 by the user; moved back to notdone 2026-12-08, not started and not approved to start)
 
 **Tasks File Created:** yes
 

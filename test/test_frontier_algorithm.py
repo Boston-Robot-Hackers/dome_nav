@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_frontier_algorithm.py — unit tests for FrontierAlgorithm (pure Python, no ROS2)
 # Author: Pito Salas and Claude Code
-# Version: 6
+# Version: 7
 # Created: 2026-11-26
-# Updated: 2026-12-07
+# Updated: 2026-12-08
 # Open Source Under MIT license
 
 import json
@@ -14,7 +14,7 @@ import pytest
 
 from dome_nav.decision_record import decode_context
 from dome_nav.explore_context import (
-    ExplorationContext,
+    ExploreContext,
     ExploreParams,
     GoalDecision,
     GoalOutcome,
@@ -63,8 +63,8 @@ def make_ctx(
     blacklist: set[tuple[float, float]] | None = None,
     start_xy: tuple[float, float] | None = None,
     shared: ExploreParams | None = None,
-) -> ExplorationContext:
-    return ExplorationContext(
+) -> ExploreContext:
+    return ExploreContext(
         map_data=map_data,
         map_info=map_info,
         robot_xy=robot_xy,

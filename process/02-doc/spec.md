@@ -39,7 +39,7 @@ voice and CLI commands live in **dome_mission** (F35).
 - Semantic / object mapping (dome_semantic, F33). dome_nav never depends on
   `dome_semantic_msgs`.
 - Outdoor or GPS navigation (future; see *Localization*).
-- Optimal-coverage exploration (F32 deferred).
+- Optimal-coverage exploration.
 - Escaping from a start pose wedged against an obstacle (F29 deferred) — the
   robot must start in free space.
 - Choosing the ROS middleware (see *Platform*).

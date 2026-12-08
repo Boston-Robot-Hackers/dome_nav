@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # decision_record.py — one replayable record per exploration goal decision
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-30
-# Updated: 2026-11-30
+# Updated: 2026-12-08
 # Open Source Under MIT license
 """What the explorer knew when it picked a goal, so the pick can be replayed.
 
@@ -21,7 +21,7 @@ import zlib
 from array import array
 from dataclasses import asdict
 
-from dome_nav.explore_context import ExplorationContext, ExploreParams, MapInfo
+from dome_nav.explore_context import ExploreContext, ExploreParams, MapInfo
 
 XY = tuple[float, float]
 
@@ -32,7 +32,7 @@ def decisions_path(telemetry_path: str) -> str:
 
 
 def encode_decision(
-    ctx: ExplorationContext, goal_num: int, goal_xy: XY, algorithm: dict
+    ctx: ExploreContext, goal_num: int, goal_xy: XY, algorithm: dict
 ) -> dict:
     grid_bytes = array("b", ctx.map_data).tobytes()
     return {
@@ -48,11 +48,11 @@ def encode_decision(
     }
 
 
-def decode_context(record: dict) -> ExplorationContext:
-    """Rebuild the ExplorationContext a record was written from."""
+def decode_context(record: dict) -> ExploreContext:
+    """Rebuild the ExploreContext a record was written from."""
     grid_bytes = zlib.decompress(base64.b64decode(record["map_zlib_b64"]))
     start_xy = record["start_xy"]
-    return ExplorationContext(
+    return ExploreContext(
         map_data=array("b", grid_bytes),
         map_info=MapInfo(**record["map_info"]),
         robot_xy=tuple(record["robot_xy"]),

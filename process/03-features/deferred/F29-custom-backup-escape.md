@@ -113,7 +113,7 @@ instead of always reversing.
 - **Detecting** the wedge via footprint/local-costmap analysis (start-pose wedge
   detection) — this feature reuses the *existing* no-progress stuck signal as the
   trigger; footprint-based detection is a separate concern (see F27 scope-out).
-- Reason-tagged goal exclusion — that is **F28**.
+- Reason-tagged goal exclusion (was F28, deleted on 2026-12-08, never started).
 - Any change to collision_monitor / `FootprintApproach` configuration.
 
 ## Constraints

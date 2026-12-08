@@ -1,6 +1,11 @@
 # F43 — `domelog` plug-in: report, filters, replay
 
-**Priority**: High
+> **Deferred 2026-12-08 (user), never started.** It waits on `dome_telemetry`
+> F04 (`domelog`), which is not approved either. Only TF43.3, the plug-in
+> module, needs F04; the `report` columns and `filters` work standalone
+> through `tools/explore_report.py` and could be revived on their own.
+
+**Priority**: Low
 
 **Date Created:** 2026-12-02
 

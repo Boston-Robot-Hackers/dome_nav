@@ -18,7 +18,7 @@
 ## Architecture essentials
 
 - **One explorer node for sim and real:** `explorer_manager_node.py`
-  (injected `ExplorationAlgorithm`, default `FrontierAlgorithm`). Sim vs real
+  (injected `ExploreAlgorithm`, default `FrontierAlgorithm`). Sim vs real
   differ only by ROS params. Exposes the `ExploreArea` action (`dome_nav_msgs`);
   no `/intent` — that's dome_mission's.
 - **F23 decoupling:** node knows nothing about frontiers. Protocol =

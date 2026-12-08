@@ -140,3 +140,23 @@ their floors (two rooms and a doorway, a table beside it, a chair leg in
 it, a passage with a neck, one open room, two doors), which say what is
 being checked and keep 600 KB of maps out of the repo. The ten real maps
 are the table above, redone by hand when the rule changes.
+
+## First real `.rooms.yaml` files
+
+**Result 2026-12-08:** `python3 tools/build_rooms.py <map>` run on eight
+saved maps in `~/.dome/slam_maps/`. Each now has a `.rooms.yaml` and
+`.rooms.png` beside it.
+
+| Map | Rooms | Doors |
+|---|---|---|
+| `fri01` | 2 | 1 (1.06 m) |
+| `thu11` | 2 | 1 |
+| `kitchen` | 3 | 2 (1.05 m, 1.56 m) |
+| `survey1` | 1 | 0 |
+| `survey2` | 1 | 0 |
+| `base2`, `base3`, `base4` | 2 each | 1 each |
+
+**Checked by the user 2026-12-08: the pictures are correct,** including
+`kitchen` D2, the one-room result of `survey1` and `survey2`, and `thu11`.
+This is the first evidence of the builder on real maps beyond the ten
+probe maps.

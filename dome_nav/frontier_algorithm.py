@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # frontier_algorithm.py — default frontier exploration algorithm
 # Author: Pito Salas and Claude Code
-# Version: 8
+# Version: 9
 # Created: 2026-11-26
-# Updated: 2026-12-07
+# Updated: 2026-12-08
 # Open Source Under MIT license
 """The default algorithm: frontier_explorer's pick, then F47's looks.
 
@@ -19,7 +19,7 @@ from dataclasses import asdict
 from typing import TYPE_CHECKING
 
 from dome_nav.explore_context import (
-    ExplorationContext,
+    ExploreContext,
     GoalDecision,
     MarkerSpec,
     RenderContext,
@@ -50,7 +50,7 @@ if TYPE_CHECKING:
 
 class FrontierAlgorithm:
     """Default algorithm: wraps frontier_explorer's pure functions behind the
-    ExplorationAlgorithm protocol.
+    ExploreAlgorithm protocol.
 
     Owns its own FrontierParams and its latest_clusters/latest_diag state (for the
     viz/diag hooks); neither is protocol surface. next_goal merges shared ctx.params
@@ -75,7 +75,7 @@ class FrontierAlgorithm:
     def start_session(self):
         self.look_pass.reset()
 
-    def next_goal(self, ctx: ExplorationContext) -> GoalDecision:
+    def next_goal(self, ctx: ExploreContext) -> GoalDecision:
         tuning = merge_tuning(ctx.params, self.frontier_params)
         clusters = find_frontier_clusters(
             ctx.map_data, ctx.map_info, tuning.frontier_buffer_cells
@@ -108,7 +108,7 @@ class FrontierAlgorithm:
     def select_look(
         self,
         clusters: list[list[int]],
-        ctx: ExplorationContext,
+        ctx: ExploreContext,
         tuning: "FrontierTuning",
         is_pick_empty: bool,
     ) -> LookPoint | None:
@@ -126,7 +126,7 @@ class FrontierAlgorithm:
             LookRequest(ctx, tuning, clusters, self.latest_scored, max_path_m)
         )
 
-    def inset_goal(self, ctx: ExplorationContext) -> tuple[float, float]:
+    def inset_goal(self, ctx: ExploreContext) -> tuple[float, float]:
         """The picked cell's goal (inset_goal_xy); stash its path length if any."""
         scored = self.latest_scored
         goal_xy = scored.survivors[scored.best_index()].goal_world_xy
@@ -145,7 +145,7 @@ class FrontierAlgorithm:
     def select_target(
         self,
         clusters: list[list[int]],
-        ctx: ExplorationContext,
+        ctx: ExploreContext,
         tuning: "FrontierTuning",
     ) -> tuple[float, float] | None:
         """One F31 pipeline pick; stash the winner's raw novelty for telemetry.

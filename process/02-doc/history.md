@@ -4,6 +4,35 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## 2026-12-08 — F48 closed; backlog cleanup; I25 and I34 fixed; F51 filed
+
+- **F48 closed:** rooms and doors from a saved map (`tools/build_rooms.py`,
+  modules `room_map`, `room_doors`, `room_builder`, `room_picture`).
+  **First real rooms files** written beside eight saved maps; the user
+  found the pictures correct (`TF48-results.md`).
+- **TF41.8 replay of `thu11` and `fri01`:** 4 of 4 jumps are
+  clearance-caused, so B2 is not dropped (`TF41-results.md`).
+- **Backlog triaged and cleaned.** Deleted as obsolete: F05, F09, F10, F26,
+  F28, F32, F40, with their task files. F43 deferred. Four chore lines
+  closed or trimmed, two deleted (mon21 params; Mode B `basement1`, a
+  duplicate of spec open decision 6).
+- **I25 fixed and closed:** the failure dump gives the `ExploreArea`
+  command; the dead `paused_on_failure` flag is removed.
+- **I34 fixed and closed:** a session started during the previous one's
+  teardown lost its subscriptions. Reproduced in a test, then fixed with
+  one `session_lock` round start and teardown.
+- **Chores:** a misspelt algorithm hook now raises (`OPTIONAL_HOOKS`);
+  `Exploration*` renamed to `Explore*` (`ExploreContext`,
+  `ExploreAlgorithm`).
+- **F50 back in `notdone/`:** TF50.0 partly done. 7 of 61 reached goals
+  moved the robot under 0.3 m; `thu11` goal 14 ended its run early.
+- **F49:** candidate pictures drawn for five robot maps (`scratchpad/tf49/`).
+- **I22 and I24 investigated** offline; findings in the issue files.
+- **F51 and TF51 filed:** what remains of `design-survey.md`. TF51.0
+  settled: the camera supports pass 2 at its present mounting; depth of
+  the home may be recorded (depth only); products stay beside the map.
+- **F37 moved back to `notdone/`,** not started.
+
 ## 2026-12-08 — Robot runs; F47 deferred; F48 filed
 
 - **Runs `base2`, `base3`, `base4`** on the robot, the explorer on the VM

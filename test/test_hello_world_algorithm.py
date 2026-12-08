@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # test_hello_world_algorithm.py — unit tests for HelloWorldAlgorithm (pure Python)
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-26
-# Updated: 2026-11-30
+# Updated: 2026-12-08
 # Open Source Under MIT license
 
 from dome_nav.explore_context import (
-    ExplorationContext,
+    ExploreContext,
     ExploreParams,
     GoalOutcome,
 )
@@ -16,7 +16,7 @@ from dome_nav.hello_world_algorithm import HelloParams, HelloWorldAlgorithm
 
 
 def make_ctx(robot_xy=(0.0, 0.0)):
-    return ExplorationContext(
+    return ExploreContext(
         map_data=[],
         map_info=MapInfo(width=0, height=0, resolution=1.0, origin_x=0.0, origin_y=0.0),
         robot_xy=robot_xy,

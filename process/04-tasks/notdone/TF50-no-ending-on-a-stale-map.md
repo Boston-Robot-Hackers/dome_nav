@@ -2,14 +2,14 @@
 
 **Date Created:** 2026-12-08
 
-Feature: `process/03-features/deferred/F50-no-ending-on-a-stale-map.md`.
+Feature: `process/03-features/notdone/F50-no-ending-on-a-stale-map.md`.
 
 ## Status
 
 | Step | Title | Status |
 |---|---|---|
-| TF50.0 | Find how the node can learn a scan was added | not done |
-| TF50.1 | Settle the refresh step and the limits | not done |
+| TF50.0 | Find how the node can learn a scan was added | partly done (2026-12-08); slam_toolbox `.cpp` not on the machine |
+| TF50.1 | Settle the refresh step and the limits | not done; needs the user |
 | TF50.2 | Amend the spec's Exploration section | not done |
 | TF50.3 | Track map freshness in the node | not done |
 | TF50.4 | The ending rule | not done |

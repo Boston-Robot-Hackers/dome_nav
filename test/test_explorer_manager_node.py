@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 # test_explorer_manager_node.py — unit tests for ExplorerManagerNode
 # Author: Pito Salas and Claude Code
-# Version: 12
+# Version: 13
 # Created: 2026-11-23
 # Updated: 2026-12-08
 # Open Source Under MIT license
 
+import inspect
 import json
 import math
 import queue
+import re
 import threading
 import time
 from unittest.mock import MagicMock, patch
@@ -23,7 +25,12 @@ from nav_msgs.msg import OccupancyGrid
 from rclpy.action.server import RCLError
 from rclpy.executors import MultiThreadedExecutor
 
-from dome_nav.explore_context import ExploreParams, GoalDecision, MarkerSpec
+from dome_nav.explore_context import (
+    OPTIONAL_HOOKS,
+    ExploreParams,
+    GoalDecision,
+    MarkerSpec,
+)
 from dome_nav.frontier_algorithm import FrontierAlgorithm
 from dome_nav.frontier_params import FrontierParams
 
@@ -317,9 +324,9 @@ def test_find_frontier_sends_algorithm_goal(node):
 
 def test_protocol_no_longer_requires_cluster_state():
     # The required protocol surface must not mention frontier internals.
-    from dome_nav.explore_context import ExplorationAlgorithm
+    from dome_nav.explore_context import ExploreAlgorithm
 
-    annotations = getattr(ExplorationAlgorithm, "__annotations__", {})
+    annotations = getattr(ExploreAlgorithm, "__annotations__", {})
     assert "latest_clusters" not in annotations
     assert "latest_diag" not in annotations
 
@@ -1603,3 +1610,56 @@ def test_unsettled_no_target_streak_clears_the_blacklist_and_goes_on(node):
     assert node.state == "EXPL"
     assert node.blacklist_cleared_once
     assert node.blacklist == set()
+
+
+def test_session_started_during_teardown_keeps_its_subscriptions(node):
+    # Regression for I34: a session started while the last one is still tearing
+    # down must not lose its TF listener and grid subscriptions to that teardown.
+    node.state = "IDLE"
+    assert node.start_session() is True
+    in_teardown = threading.Event()
+    release_teardown = threading.Event()
+    original_stop_tf = node.stop_tf
+
+    def held_stop_tf():
+        in_teardown.set()
+        release_teardown.wait(timeout=5.0)
+        original_stop_tf()
+
+    node.stop_tf = held_stop_tf
+    stopper = threading.Thread(target=node.stop_exploring, args=("DONE",))
+    starter = threading.Thread(target=node.start_session)
+    stopper.start()
+    assert in_teardown.wait(timeout=5.0)
+    starter.start()
+    starter.join(timeout=0.3)
+    release_teardown.set()
+    stopper.join(timeout=5.0)
+    starter.join(timeout=5.0)
+    assert not stopper.is_alive() and not starter.is_alive()
+    assert node.state == "EXPL"
+    assert node.tf_listener is not None
+    assert node.map_sub is not None
+
+
+def test_call_hook_rejects_a_misspelt_hook_name(node):
+    with pytest.raises(ValueError, match="failure_reprot"):
+        node.call_hook("failure_reprot")
+
+
+def test_call_hook_returns_default_when_algorithm_lacks_a_known_hook(node):
+    # MockAlgorithm implements no optional hooks.
+    assert node.call_hook("telemetry_extra", default={"absent": True}) == {
+        "absent": True
+    }
+
+
+def test_every_hook_name_the_node_calls_is_a_known_hook():
+    # Some hooks fire only on rare paths (a nav failure), so check the source
+    # rather than wait for a run to reach them.
+    from dome_nav import explorer_manager_node
+
+    source = inspect.getsource(explorer_manager_node)
+    called = set(re.findall(r'call_hook\(\s*"(\w+)"', source))
+    assert called
+    assert called <= OPTIONAL_HOOKS

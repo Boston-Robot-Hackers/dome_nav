@@ -21,3 +21,46 @@ Unverified. Either the blacklist radius (0.5 m) is smaller than the
 frontier, so a neighbouring cell is picked, or the one-time clearing brings
 the frontier back. The planned parking stage of the scorer design
 (`design-pass1-scorer.md`, D1) addresses this.
+
+## Findings 2026-12-08
+
+Offline, over every `explore-*.jsonl` in `~/.dome/telemetry/` (2026-11-24
+to 2026-12-05), with a scratch script. For each failed goal (`aborted`,
+`stuck`, `timeout`, `rejected`), I looked for a later goal in the same
+session within 0.5 m of it. A failure counts as blacklisted if the next
+`goal_sent` row's `blacklisted` count grew.
+
+**What the data shows**
+
+- **81 failed goals.** 68 were followed by another goal in the same
+  session: 52 blacklisted and 16 not.
+- **27 later goals landed within 0.5 m of an earlier failure:**
+  - **13: blacklisted, no clear in between,** at 0.22 to 0.49 m. Examples:
+    `f38demo` goal 11, revisited four times (goals 12, 13, 16, 17);
+    `diag5` goal 1 (goals 2, 3); `f41demo1`, `diag2`, `diag4`, `f46run1`.
+  - **11: not blacklisted, no clear,** often at 0.0 to 0.1 m (`thu11` goal
+    8, `f45run1` goal 7, `f41full2` goals 9 and 14, `fri01` goal 11). These
+    are presumably the start-occupied aborts, which are deliberately not
+    blacklisted (I14). Unverified per case.
+  - **3: after a `blacklist_cleared`** (`wed03` goal 11 → 31 to 33, `diag2`).
+- **The one-time clear is a minor cause, 3 of 27.**
+- **The main cause of revisiting a blacklisted goal is in the code.**
+  `keep_off_blacklist` (`frontier_explorer.py:360`) tests the *raw frontier
+  cell* against the blacklist. The blacklist holds the *sent goal*, which is
+  `goal_inset_m` (0.3) closer to the robot (`inset_goal_xy`, `:670`). So a
+  cell just outside 0.5 m of an entry can produce a goal about 0.2 m from
+  it. That matches the 0.22 to 0.49 m seen. `frontier_params.py:152-154`
+  already notes the mismatch and only guards `blacklist_radius >
+  goal_inset_m`.
+
+**What the data does not show**
+
+- **Whether a revisited goal was really the same hard frontier.** It was a
+  goal near a failed one, which is not necessarily the same frontier.
+- **Why each unblacklisted failure was not blacklisted.** Start-occupied is
+  the likely reason, but the reason is not in the `goal_sent` row.
+- **Runs whose telemetry is on the VM** (`base2`–`base4`).
+
+**Candidate fix (a decision, not made):** test the exclusion against the
+candidate's goal point (`goal_world_xy`) rather than its raw cell, or widen
+the radius by `goal_inset_m`. Either changes which goals are offered.

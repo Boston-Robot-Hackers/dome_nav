@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_costmap_diagnostics.py — costmap reads and the nav-failure dump (ROS side)
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-26
-# Updated: 2026-11-30
+# Updated: 2026-12-08
 # Open Source Under MIT license
 
 from nav_msgs.msg import OccupancyGrid
@@ -101,3 +101,14 @@ def test_format_failure_diagnostics_appends_algorithm_report():
         algorithm_report="  frontiers: 2 clusters available",
     )
     assert "frontiers: 2 clusters available" in out
+
+
+def test_failure_diagnostics_points_at_explore_area_not_intent():
+    # Regression for I25: the dump advised a dead /intent "exploration_resume".
+    out = format_failure_diagnostics(
+        (1.0, 1.0), (0.0, 0.0), "aborted", 12.0, 3, None, None, set()
+    )
+    assert "/explore_area" in out
+    assert "dome_nav_msgs/action/ExploreArea" in out
+    assert "/intent" not in out
+    assert "exploration_resume" not in out

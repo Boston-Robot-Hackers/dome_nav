@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # decision_replay.py — re-run goal scorers on recorded exploration decisions
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-11-30
-# Updated: 2026-12-03
+# Updated: 2026-12-08
 # Open Source Under MIT license
 """Replay decision records (decision_record.py) through alternative scorers.
 
-Each record is rebuilt into the ExplorationContext the live pick was made from,
+Each record is rebuilt into the ExploreContext the live pick was made from,
 then run through a scorer that returns a goal. The scorers
 (design-pass1-scorer.md, A3 and B1):
 
@@ -34,7 +34,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from dome_nav.decision_record import decode_context
-from dome_nav.explore_context import ExplorationContext
+from dome_nav.explore_context import ExploreContext
 from dome_nav.frontier_algorithm import FrontierAlgorithm
 from dome_nav.frontier_explorer import (
     CellCtx,
@@ -50,7 +50,7 @@ from dome_nav.frontier_params import FrontierParams, FrontierTuning, merge_tunin
 from dome_nav.path_distance import path_distance_field
 
 XY = tuple[float, float]
-GoalScorer = Callable[[ExplorationContext, FrontierParams], XY | None]
+GoalScorer = Callable[[ExploreContext, FrontierParams], XY | None]
 
 SAME_GOAL_M = 0.05
 
@@ -80,17 +80,15 @@ class ReplaySummary:
     no_path: int | None = None  # recorded picks no path reaches; path_distance only
 
 
-def live_goal(ctx: ExplorationContext, frontier: FrontierParams) -> XY | None:
+def live_goal(ctx: ExploreContext, frontier: FrontierParams) -> XY | None:
     return FrontierAlgorithm(frontier).next_goal(ctx).xy
 
 
-def no_clearance_goal(ctx: ExplorationContext, frontier: FrontierParams) -> XY | None:
+def no_clearance_goal(ctx: ExploreContext, frontier: FrontierParams) -> XY | None:
     return live_goal(ctx, replace(frontier, w_clearance=0.0))
 
 
-def no_clearance_bonus_goal(
-    ctx: ExplorationContext, frontier: FrontierParams
-) -> XY | None:
+def no_clearance_bonus_goal(ctx: ExploreContext, frontier: FrontierParams) -> XY | None:
     tuning = merge_tuning(ctx.params, frontier)
     registry = build_registry(tuning, ctx.map_info, ctx.start_xy)
     scorers = [
@@ -117,7 +115,7 @@ def no_clearance_bonus_goal(
     return scored.survivors[scored.best_index()].goal_world_xy
 
 
-def path_distance_goal(ctx: ExplorationContext, frontier: FrontierParams) -> XY | None:
+def path_distance_goal(ctx: ExploreContext, frontier: FrontierParams) -> XY | None:
     return live_goal(ctx, replace(frontier, use_path_distance=True))
 
 
@@ -150,7 +148,7 @@ def metre_cost(cell: CellCtx, cluster_length_m: float) -> float:
 
 
 def metre_cost_cells(
-    ctx: ExplorationContext, tuning: FrontierTuning
+    ctx: ExploreContext, tuning: FrontierTuning
 ) -> list[tuple[CellCtx, float]]:
     """Every cell passing the live filters, with its B2 cost."""
     registry = build_registry(tuning, ctx.map_info, ctx.start_xy)
@@ -180,7 +178,7 @@ def metre_cost_cells(
     return costed
 
 
-def metre_cost_goal(ctx: ExplorationContext, frontier: FrontierParams) -> XY | None:
+def metre_cost_goal(ctx: ExploreContext, frontier: FrontierParams) -> XY | None:
     tuning = merge_tuning(ctx.params, frontier)
     costed = metre_cost_cells(ctx, tuning)
     if not costed:

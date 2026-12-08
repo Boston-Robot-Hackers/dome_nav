@@ -63,6 +63,26 @@ slam settings) are done and checked on the robot.
   after every goal. That is tuning with its own costs (`current.md`,
   *Decisions pending*); TF50.0 says whether it is enough alone.
 
+## TF50.0 findings (2026-12-08)
+
+Details are in `process/04-tasks/results/TF50-results.md`.
+
+- **Which slam_toolbox output marks an added scan: not settled.** The
+  headers declare a `pose` publisher and a graph-marker publisher. When each
+  one fires is in the `.cpp` source, which is not on the robot. The bags
+  don't record either topic.
+- **Diffing `/map` works but is late:** up to 10 s on the robot. It is
+  blind to a scan that changes no cell.
+- **Short moves are common.** 7 of 61 reached goals on five runs moved the
+  robot under 0.3 m. One of them, `thu11` goal 14, ended the run, before
+  the slam change. None did on `base2`–`base4`.
+- **Tuning alone would close the gap if `min_goal_dist_m −
+  xy_goal_tolerance ≥ 0.3`.** That rests on I33's figure of one scan per
+  0.27 m, and on tuning costs not yet weighed.
+- **Recommendation, provisional:** decide first whether the tuning route is
+  acceptable (TF50.1). If it is, F50 may need no new code. If not, settle
+  the `pose` question with a short live check before choosing a method.
+
 ## Out of scope
 
 - slam_toolbox's settings (done under I33).

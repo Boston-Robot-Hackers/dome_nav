@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # look_pass.py — choose the next look at a settled frontier edge, once per edge (F47)
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-12-07
-# Updated: 2026-12-07
+# Updated: 2026-12-08
 # Open Source Under MIT license
 """The session side of F47: which settled edge to look at next, and when to stop.
 
@@ -33,7 +33,7 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from dome_nav.explore_context import ExplorationContext
+from dome_nav.explore_context import ExploreContext
 from dome_nav.frontier_explorer import (
     SETTLED_REFUSALS,
     ScoredCells,
@@ -63,14 +63,14 @@ XY = tuple[float, float]
 class LookRequest:
     """One tick's inputs: the map, its clusters, and the normal pick's scoring."""
 
-    ctx: ExplorationContext
+    ctx: ExploreContext
     tuning: FrontierTuning
     clusters: list[list[int]]
     scored: ScoredCells
     max_path_m: float | None  # None: last pass, any distance; else on the way
 
 
-def centroid(edge: Sequence[int], ctx: ExplorationContext) -> XY:
+def centroid(edge: Sequence[int], ctx: ExploreContext) -> XY:
     points = [cell_to_world(cell, ctx.map_info) for cell in edge]
     return (
         sum(x for x, _ in points) / len(points),
@@ -147,7 +147,7 @@ class LookPass:
         self,
         look: LookPoint,
         edges: list[list[int]],
-        ctx: ExplorationContext,
+        ctx: ExploreContext,
         grid: LookGrid,
         rules: LookRules,
     ):

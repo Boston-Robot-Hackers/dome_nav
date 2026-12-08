@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # algo_demo.py — interactive CLI visualization of FrontierAlgorithm on small maps
 # Author: Pito Salas and Claude Code
+# Version: 1
+# Created: 2026-12-08
+# Updated: 2026-12-08
 # Open Source Under MIT license
 #
 # Usage:
@@ -15,22 +18,22 @@
 
 import argparse
 import math
-import sys
 import os
+import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from dome_nav.explore_context import ExplorationContext, ExploreParams
+from dome_nav.explore_context import ExploreParams
 from dome_nav.frontier_algorithm import FrontierAlgorithm
-from dome_nav.frontier_params import FrontierParams, merge_tuning
 from dome_nav.frontier_explorer import (
     MapInfo,
     cell_to_world,
     find_frontier_clusters,
+    frontier_diag,
     nudge_toward_robot,
     pick_best_frontier,
-    frontier_diag,
 )
+from dome_nav.frontier_params import FrontierParams, merge_tuning
 
 # ---------------------------------------------------------------------------
 # ANSI color helpers
@@ -49,24 +52,24 @@ def colored(text: str, code: str) -> str:
     return f"{code}{text}{RESET}"
 
 
-C_UNKNOWN = DIM + "\033[37m"       # dim white
-C_FREE = "\033[90m"                 # dark gray
-C_WALL = BOLD + "\033[37m"          # bright white bold
-C_ROBOT = BOLD + "\033[96m"         # bright cyan bold
-C_GOAL = BOLD + "\033[93m"          # bright yellow bold
-C_BLACKLIST = "\033[91m"            # red
-C_TARGET = BOLD + fg256(213)        # bright pink — raw pick_best_frontier cell
+C_UNKNOWN = DIM + "\033[37m"  # dim white
+C_FREE = "\033[90m"  # dark gray
+C_WALL = BOLD + "\033[37m"  # bright white bold
+C_ROBOT = BOLD + "\033[96m"  # bright cyan bold
+C_GOAL = BOLD + "\033[93m"  # bright yellow bold
+C_BLACKLIST = "\033[91m"  # red
+C_TARGET = BOLD + fg256(213)  # bright pink — raw pick_best_frontier cell
 
 # Distinct 256-color palette for up to 8 clusters; cycles if more
 CLUSTER_COLORS = [
-    fg256(226),   # bright yellow
-    fg256(51),    # bright cyan
-    fg256(213),   # pink
-    fg256(118),   # bright green
-    fg256(208),   # orange
-    fg256(171),   # purple
-    fg256(123),   # sky blue
-    fg256(154),   # yellow-green
+    fg256(226),  # bright yellow
+    fg256(51),  # bright cyan
+    fg256(213),  # pink
+    fg256(118),  # bright green
+    fg256(208),  # orange
+    fg256(171),  # purple
+    fg256(123),  # sky blue
+    fg256(154),  # yellow-green
 ]
 
 CLUSTER_LABELS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -121,7 +124,7 @@ MAPS: dict[str, list[str]] = {
         # 30x30 — three rooms (top-left, top-right, bottom) joined by corridors.
         # Vertical wall at col 14, rows 1-20; door at rows 10-11.
         # Horizontal wall at row 14; doors at cols 6-7 (left) and cols 20-21 (right).
-        "??????????????????????????????" ,
+        "??????????????????????????????",
         "?0000000000000#00000000000000?",
         "?0000000000000#00000000000000?",
         "?0000000000000#00000000000000?",
@@ -218,8 +221,9 @@ def parse_map(rows: list[str]) -> tuple[list[int], MapInfo]:
                 data.append(CELL_OCC)
             else:
                 data.append(CELL_UNK)
-    info = MapInfo(width=width, height=height, resolution=1.0,
-                   origin_x=0.0, origin_y=0.0)
+    info = MapInfo(
+        width=width, height=height, resolution=1.0, origin_x=0.0, origin_y=0.0
+    )
     return data, info
 
 
@@ -276,7 +280,7 @@ def render(
             if rc == robot_rc:
                 row_parts.append(colored("R", C_ROBOT))
             elif rc == target_rc and rc == goal_rc:
-                row_parts.append(colored("T", C_TARGET))   # same cell: T wins
+                row_parts.append(colored("T", C_TARGET))  # same cell: T wins
             elif rc == target_rc:
                 row_parts.append(colored("T", C_TARGET))
             elif rc == goal_rc:
@@ -344,9 +348,9 @@ def has_line_of_sight(
     c1 = int((to_xy[0] - info.origin_x) / info.resolution)
     r1 = int((to_xy[1] - info.origin_y) / info.resolution)
     for c, r in bresenham_cells(c0, r0, c1, r1)[1:-1]:
-        if 0 <= r < info.height and 0 <= c < info.width:
-            if data[r * info.width + c] == CELL_OCC:
-                return False
+        in_map = 0 <= r < info.height and 0 <= c < info.width
+        if in_map and data[r * info.width + c] == CELL_OCC:
+            return False
     return True
 
 
@@ -359,9 +363,9 @@ def uncover_around_robot(
         if data[idx] != CELL_UNK:
             continue
         wx, wy = cell_to_world(idx, info)
-        if math.sqrt((wx - rx) ** 2 + (wy - ry) ** 2) <= radius:
-            if has_line_of_sight(data, info, robot_xy, (wx, wy)):
-                data[idx] = CELL_FREE
+        in_range = math.sqrt((wx - rx) ** 2 + (wy - ry) ** 2) <= radius
+        if in_range and has_line_of_sight(data, info, robot_xy, (wx, wy)):
+            data[idx] = CELL_FREE
     return data
 
 
@@ -401,9 +405,9 @@ def nudge_away_from_unknown(
         cand_xy = (target_xy[0] + dir_x * step, target_xy[1] + dir_y * step)
         cc = int((cand_xy[0] - info.origin_x) / info.resolution)
         cr = int((cand_xy[1] - info.origin_y) / info.resolution)
-        if 0 <= cr < info.height and 0 <= cc < info.width:
-            if data[cr * info.width + cc] == CELL_FREE:
-                return cand_xy
+        in_map = 0 <= cr < info.height and 0 <= cc < info.width
+        if in_map and data[cr * info.width + cc] == CELL_FREE:
+            return cand_xy
     return target_xy
 
 
@@ -418,7 +422,7 @@ def uncover_along_path(
     # so the robot uncovers cells it passes through, not just the destination.
     dx = to_xy[0] - from_xy[0]
     dy = to_xy[1] - from_xy[1]
-    dist = math.sqrt(dx ** 2 + dy ** 2)
+    dist = math.sqrt(dx**2 + dy**2)
     steps = max(1, int(dist / (radius / 2)))
     for i in range(steps + 1):
         t = i / steps
@@ -429,21 +433,37 @@ def uncover_along_path(
 
 def main():
     parser = argparse.ArgumentParser(description="FrontierAlgorithm interactive demo")
-    parser.add_argument("--map", choices=list(MAPS.keys()), default="room",
-                        help="Map to explore (default: room)")
-    parser.add_argument("--inset", type=float, default=0.3,
-                        help="goal_inset_m (default: 0.3)")
-    parser.add_argument("--min-size", type=int, default=1,
-                        help="min_frontier_size (default: 1)")
-    parser.add_argument("--min-dist", type=float, default=0.0,
-                        help="min_frontier_dist (default: 0.0)")
-    parser.add_argument("--sensor-radius", type=float, default=2.5,
-                        help="Lidar reveal radius in cells (default: 2.5)")
-    parser.add_argument("--auto", action="store_true",
-                        help="Run without pausing between steps")
-    parser.add_argument("--nudge-mode", choices=["robot", "unknown"], default="robot",
-                        help="goal nudge strategy: toward robot (current) or "
-                             "away from unknown cells (prototype, T04n)")
+    parser.add_argument(
+        "--map",
+        choices=list(MAPS.keys()),
+        default="room",
+        help="Map to explore (default: room)",
+    )
+    parser.add_argument(
+        "--inset", type=float, default=0.3, help="goal_inset_m (default: 0.3)"
+    )
+    parser.add_argument(
+        "--min-size", type=int, default=1, help="min_frontier_size (default: 1)"
+    )
+    parser.add_argument(
+        "--min-dist", type=float, default=0.0, help="min_frontier_dist (default: 0.0)"
+    )
+    parser.add_argument(
+        "--sensor-radius",
+        type=float,
+        default=2.5,
+        help="Lidar reveal radius in cells (default: 2.5)",
+    )
+    parser.add_argument(
+        "--auto", action="store_true", help="Run without pausing between steps"
+    )
+    parser.add_argument(
+        "--nudge-mode",
+        choices=["robot", "unknown"],
+        default="robot",
+        help="goal nudge strategy: toward robot (current) or "
+        "away from unknown cells (prototype, T04n)",
+    )
     args = parser.parse_args()
 
     rows = MAPS[args.map]
@@ -466,8 +486,7 @@ def main():
     no_frontier_count = 0
     step = 0
 
-    nudge_desc = ("toward R" if args.nudge_mode == "robot"
-                  else "away from unknown")
+    nudge_desc = "toward R" if args.nudge_mode == "robot" else "away from unknown"
     compact_legend = (
         f"{colored('R', C_ROBOT)}=robot "
         f"{colored('T', C_TARGET)}=target(best-scored frontier cell) "
@@ -479,31 +498,32 @@ def main():
         f"{colored('?', C_UNKNOWN)}=unknown"
     )
 
-    print(f"\nMap: {args.map}  size: {info.width}x{info.height}  "
-          f"min_size={tuning.min_frontier_size}  "
-          f"min_dist={tuning.min_frontier_dist}  inset={tuning.goal_inset_m}  "
-          f"nudge_mode={args.nudge_mode}\n")
+    print(
+        f"\nMap: {args.map}  size: {info.width}x{info.height}  "
+        f"min_size={tuning.min_frontier_size}  "
+        f"min_dist={tuning.min_frontier_dist}  inset={tuning.goal_inset_m}  "
+        f"nudge_mode={args.nudge_mode}\n"
+    )
 
     while True:
-        ctx = ExplorationContext(
-            map_data=data,
-            map_info=info,
-            robot_xy=robot_xy,
-            blacklist=blacklist,
-            start_xy=None,
-            params=params,
-        )
         algo.latest_clusters = find_frontier_clusters(
             data, info, tuning.frontier_buffer_cells
         )
         target_xy = pick_best_frontier(
-            algo.latest_clusters, info, robot_xy, tuning,
-            blacklist=blacklist, data=data,
+            algo.latest_clusters,
+            info,
+            robot_xy,
+            tuning,
+            blacklist=blacklist,
+            data=data,
         )
         if target_xy is None:
             algo.latest_diag = frontier_diag(
-                algo.latest_clusters, info, robot_xy,
-                tuning.min_frontier_size, tuning.min_frontier_dist,
+                algo.latest_clusters,
+                info,
+                robot_xy,
+                tuning.min_frontier_size,
+                tuning.min_frontier_dist,
                 tuning.max_frontier_dist,
             )
             goal_xy = None
@@ -515,29 +535,46 @@ def main():
                 goal_xy = nudge_toward_robot(target_xy, robot_xy, args.inset)
 
         print(compact_legend)
-        print(render(data, info, robot_xy, goal_xy, target_xy, blacklist,
-                     algo.latest_clusters, tuning.min_frontier_size))
+        print(
+            render(
+                data,
+                info,
+                robot_xy,
+                goal_xy,
+                target_xy,
+                blacklist,
+                algo.latest_clusters,
+                tuning.min_frontier_size,
+            )
+        )
 
         if goal_xy is None:
             no_frontier_count += 1
             diag = algo.latest_diag or {}
-            print(f"\nStep {step}: no frontier "
-                  f"({no_frontier_count}/{PATIENCE})  diag={diag}")
+            print(
+                f"\nStep {step}: no frontier "
+                f"({no_frontier_count}/{PATIENCE})  diag={diag}"
+            )
             if no_frontier_count >= PATIENCE:
                 print("\nExploration complete — no frontiers remain.")
                 break
         elif not has_line_of_sight(data, info, robot_xy, goal_xy):
             no_frontier_count = 0
-            print(f"\nStep {step}: path to ({goal_xy[0]:.2f},{goal_xy[1]:.2f})"
-                  f" blocked by obstacle — blacklisting")
+            print(
+                f"\nStep {step}: path to ({goal_xy[0]:.2f},{goal_xy[1]:.2f})"
+                f" blocked by obstacle — blacklisting"
+            )
             blacklist.add(goal_xy)
         else:
             no_frontier_count = 0
-            dist = math.sqrt((goal_xy[0] - robot_xy[0]) ** 2
-                             + (goal_xy[1] - robot_xy[1]) ** 2)
+            dist = math.sqrt(
+                (goal_xy[0] - robot_xy[0]) ** 2 + (goal_xy[1] - robot_xy[1]) ** 2
+            )
             legend = cluster_legend(algo.latest_clusters, tuning.min_frontier_size)
-            print(f"\nStep {step}: goal=({goal_xy[0]:.2f},{goal_xy[1]:.2f})"
-                  f"  dist={dist:.2f}  blacklisted={len(blacklist)}{legend}")
+            print(
+                f"\nStep {step}: goal=({goal_xy[0]:.2f},{goal_xy[1]:.2f})"
+                f"  dist={dist:.2f}  blacklisted={len(blacklist)}{legend}"
+            )
             data = uncover_along_path(data, info, robot_xy, goal_xy, args.sensor_radius)
             robot_xy = goal_xy
             blacklist.add(goal_xy)

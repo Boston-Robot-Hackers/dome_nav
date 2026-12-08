@@ -9,7 +9,7 @@ Each step is numbered `TFNN.N`, matching this file's own `TFNN` (e.g. `TF03.0`,
 
 For each task step, add a test when feasible. If not feasible, note why.
 
-**Deferred 2026-11-23** by the user: written, not started.
+**Deferred 2026-11-23** by the user; moved back to `notdone/` 2026-12-08. Not started, and not approved to start.
 
 ## Status
 
