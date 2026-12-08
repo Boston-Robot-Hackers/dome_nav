@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_explorer_manager_node.py — unit tests for ExplorerManagerNode
 # Author: Pito Salas and Claude Code
-# Version: 11
+# Version: 12
 # Created: 2026-11-23
-# Updated: 2026-12-03
+# Updated: 2026-12-08
 # Open Source Under MIT license
 
 import json
@@ -1243,11 +1243,15 @@ def test_explore_tick_survives_concurrent_executor_spin(ros):
                     node.start_session()
                 time.sleep(0.02)
         finally:
+            # Executor.shutdown destroys its guard condition before callbacks
+            # already queued have run, so an error raised during teardown is
+            # rclpy's, not the node's. Count only what the window raised.
+            window_errors = [errors.get() for _ in range(errors.qsize())]
             executor.shutdown()
             spin_thread.join(timeout=5.0)
             node.destroy_node()
 
-    assert errors.empty(), f"executor thread crashed: {errors.get()!r}"
+    assert not window_errors, f"executor thread crashed: {window_errors[0]!r}"
 
 
 def test_cancel_records_stopped_outcome_in_session_end(node):

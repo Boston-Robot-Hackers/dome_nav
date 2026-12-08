@@ -4,13 +4,13 @@
 
 **Date Created:** 2026-12-08
 
-**Done:** no
+**Done:** yes
 
 **Tasks File Created:** yes
 
-**Tests Written:** no
+**Tests Written:** yes
 
-**Test Passing:** no
+**Test Passing:** yes
 
 **Description**: The first piece of the *hierarchical map*
 (`process/02-doc/design-survey.md`, layer 3). Given a saved map, find its
@@ -46,19 +46,59 @@ same floor; the user confirmed the split is the real one.
 
 Wider limits (cut up to 2.2 m, neck up to 2 m) found the same doors.
 
+## The output, agreed 2026-12-08 (TF48.1)
+
+Prototype: `scratchpad/room_probe/tf481/base3.rooms.yaml` and `.png`, made
+by `tf481_proto.py` and redrawn by `tf481_regen.py`.
+
+- **Two files beside the saved map:** `<map>.rooms.yaml` and
+  `<map>.rooms.png` in `~/.dome/slam_maps/`. The map's own files are never
+  changed.
+- **YAML**, all positions in metres in the map frame.
+- **A room:** `id`, `area_m2`, `centroid`, `doors`. **A room is designated
+  by its centroid.** Ids (`R1` the largest) hold within one map only;
+  matching rooms between maps is left for later.
+- **A door:** `id`, `width_m`, `centre`, `ends` (the two ends of its cut),
+  `joins`.
+- **No outline in the file. The picture carries the shape**, and it can be
+  redrawn from the saved map and the file alone: cut the free floor at each
+  door's `ends`; the floor around each `centroid` is that room. Checked on
+  six maps.
+- **The picture:** rooms tinted, id and area at the centroid, each door's cut
+  with its id and width, a 1 m bar, the map origin.
+
+Two things found while making it, **both settled in TF48.3 (2026-12-08):
+the file carries the recomputable area, and the command reports a centroid
+that lies outside its room.** As first written:
+
+- **Which area goes in the file.** The probe counts the cleaned floor
+  (clutter erased, small holes filled); redrawing from the file counts raw
+  free cells and gives 0.3 to 0.6 m² less. The file should carry the figure
+  that can be recomputed from it.
+- **A centroid can fall outside its own room** (a C-shaped room). The
+  redraw takes the free cell nearest the centroid, which is right on these
+  maps; the builder must check it and say so when it is not.
+
 ## Open questions
+
+**All closed 2026-12-08.** The two limits below stay as they are, by the
+user's decision (`TF48-results.md`, TF48.5); a smeared map now gives a wider
+door rather than none. As first written:
 
 - **A passage has two ends.** The neck on this floor is a short passage. The
   cut lands at its lower end in `base2` and its upper end elsewhere, so about
   2 m² changes rooms. Options: always the narrowest cut; the cut nearest the
   smaller room; or the passage as a piece of its own.
+  **Tried on six maps 2026-12-08 (TF48.2, `TF48-results.md`): the narrowest
+  of *all* the cuts that split the floor lands at the same end on every map,
+  `base2` included.** The flip came from trying only some cuts. **Chosen
+  by the user 2026-12-08: rule A, the narrowest cut**, searched among all
+  the splitting cuts of a passage. The passage's floor goes to the room on
+  its side of that cut.
 - **Two doors between the same two rooms** read as one room. No map here has
   that case.
 - **A smeared map finds no door** (`base1`, doubled walls). Report it as "no
   door found", or try to clean the map first?
-- **The output file's format and name.** `design-survey.md` §7 says one
-  directory per survey with a JSON or YAML file; this feature has no survey
-  yet, only a saved map.
 
 ## Out of scope
 

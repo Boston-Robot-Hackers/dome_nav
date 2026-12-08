@@ -130,6 +130,47 @@ run, 360 s, 11 goals, ended `NO_TARGETS_BLOCKED` again. Shorter than
 - Script: session scratch, not kept; it used `decode_context`,
   `find_frontier_clusters` and the three cell filters.
 
+**Fifth result 2026-12-08 (replay of `thu11` and `fri01`, after F46):** the
+check the design note asks for before B2 is filed (section 4). Both runs
+finished `EXPLORED_DONE`; `thu11` 232 s and 14 goals, `fri01` 242 s and 13.
+
+- **Timeouts:** none in either run. `thu11` 11 reached and 3 aborted;
+  `fri01` 11 reached and 2 aborted.
+- **Jumps 1 each, revisits 4 and 3.** `thu11` goal 3 at 4.58 m; `fri01` goal
+  4 at 5.10 m. Both were reached.
+- **Replay:** live reproduces 14 of 14 and 13 of 13.
+
+| Scorer | `thu11` changed | mean | `fri01` changed | mean |
+|---|---|---|---|---|
+| `no_clearance` | 14 of 14 | −0.44 m | 12 of 13 | −0.85 m |
+| `no_clearance_bonus` | 11 of 14 | −0.08 m | 11 of 13 | −0.19 m |
+| `metre_cost` | 10 of 14 | −0.71 m | 12 of 13 | −1.09 m |
+| `path_distance` | 13 of 14 | −0.02 m | 0 of 13 | 0.00 m |
+
+- **Both jumps are clearance-caused in replay.** `thu11` goal 3:
+  `no_clearance` picks a goal 2.59 m nearer, `metre_cost` 3.97 m nearer.
+  `fri01` goal 4: 3.35 m and 4.44 m nearer.
+- **So is the one jump left unchecked on 2026-12-02:** `f41full3-3` goal 8
+  (7.03 m) comes out 5.00 m nearer under `no_clearance` and 6.69 m nearer
+  under `metre_cost`.
+- **Every jump checked so far, 4 of 4, is clearance-caused** (`f41demo3`
+  goal 7, `f41full3-3` goal 8, `thu11` goal 3, `fri01` goal 4).
+- **Three more long goals are not flagged as jumps but behave the same
+  under `no_clearance`:** `thu11` goals 6 (3.90 m) and 7 (5.62 m, aborted)
+  come out 2.01 and 3.61 m nearer, and `fri01` goal 9 (6.21 m) 5.52 m
+  nearer. `metre_cost` leaves those three where they are (0.00, 0.00 and
+  −0.27 m), so B2 as designed would not have shortened them.
+- **`path_distance` changes nothing on `fri01`** because that run already
+  used it live; `thu11` did not, and 3 of its recorded picks have no path.
+- **Reading:** clearance-caused jumps are still there after F46. **The
+  section 3 hypothesis holds on every case seen, so the condition for
+  dropping B2 is not met.**
+- **Not done:** `base2`–`base4`. Their decision files are on the VM; only
+  their slam telemetry is on the robot. The replay also skips look goals,
+  and `base2` ran with looks on.
+- Script: inline, not kept; it called `replay_record` once per goal and
+  scorer.
+
 ## TF41.9 — Live verify
 
 **Partial result 2026-11-30 (robot, `f41demo1`):** every *Expected output*

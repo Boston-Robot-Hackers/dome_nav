@@ -1,0 +1,13 @@
+map: survey1
+frame: map
+built: '2026-12-08'
+resolution_m: 0.05
+free_area_m2: 3.9
+rooms:
+- id: R1
+  area_m2: 3.0
+  centroid:
+  - -0.02
+  - 0.15
+  doors: []
+doors: []

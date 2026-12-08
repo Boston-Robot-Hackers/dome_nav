@@ -167,10 +167,11 @@ bag did not raise the Pi's load in run `f45run1`.
 ## Tests that need a live stack
 
 `test/test_map_validation.py` is marked `manual`: its four tests fail unless
-the slam stack is running. For a plain run:
+the slam stack is running. A plain run leaves them out (`addopts` in
+`setup.cfg`, since 2026-12-08). To run them, with the stack up:
 
 ```bash
-python3 -m pytest test/ -m "not manual"
+python3 -m pytest test/ -m manual
 ```
 
 ## Saved maps as images

@@ -187,6 +187,12 @@ kept. Count the jumps with today's scorer, and what `metre_cost` would pick.
 `preferred_goal_distance` is looked at alone. This is A3 again on runs that
 finished.
 
+**Replayed 2026-12-08 (`TF41-results.md`, fifth result): clearance-caused
+jumps are still there.** One jump in each run, both clearance-caused; so is
+every jump checked so far, 4 of 4. **The condition for dropping B2 is not
+met.** One caution for B2's design: three other long goals (3.9 to 6.2 m)
+shrink under `no_clearance` but not under `metre_cost`.
+
 **B2. A cost in metres, no min-max normalisation.**
 
 `J = L + w_c * max(0, c_ref - c) - w_g * min(g, g_cap)`

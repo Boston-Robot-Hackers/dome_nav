@@ -1,0 +1,22 @@
+map: base3
+frame: map
+built: '2026-12-08'
+resolution_m: 0.05
+free_area_m2: 43.8
+rooms:
+- id: R1
+  area_m2: 22.5
+  centroid: [5.14, 3.48]
+  doors: [D1]
+- id: R2
+  area_m2: 21.5
+  centroid: [3.12, -1.86]
+  doors: [D1]
+doors:
+- id: D1
+  width_m: 1.12
+  centre: [3.79, 1.37]
+  ends:
+  - [3.31, 1.67]
+  - [4.26, 1.07]
+  joins: [R1, R2]

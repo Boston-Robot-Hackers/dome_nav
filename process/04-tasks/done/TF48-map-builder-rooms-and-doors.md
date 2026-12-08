@@ -10,12 +10,12 @@ robot.
 | Step | Title | Status |
 |---|---|---|
 | TF48.0 | Amend the spec's scope | done (2026-12-08) |
-| TF48.1 | Agree the output by hand | not done |
-| TF48.2 | Settle where a passage is cut | not done |
-| TF48.3 | Door and room modules | not done |
-| TF48.4 | The builder command | not done |
-| TF48.5 | Record the known limits | not done |
-| TF48.6 | Write the tests | not done |
+| TF48.1 | Agree the output by hand | done (2026-12-08) |
+| TF48.2 | Settle where a passage is cut | done (2026-12-08): rule A, the narrowest cut |
+| TF48.3 | Door and room modules | done (2026-12-08) |
+| TF48.4 | The builder command | done (2026-12-08) |
+| TF48.5 | Record the known limits | done (2026-12-08): both limits stay as they are |
+| TF48.6 | Write the tests | done (2026-12-08) |
 
 Results of runs and measurements: `process/04-tasks/results/TF48-results.md`.
 

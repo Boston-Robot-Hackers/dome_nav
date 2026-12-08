@@ -1,0 +1,34 @@
+map: fri01
+frame: map
+built: '2026-12-08'
+resolution_m: 0.05
+free_area_m2: 41.2
+rooms:
+- id: R1
+  area_m2: 22.7
+  centroid:
+  - 2.11
+  - 5.39
+  doors:
+  - D1
+- id: R2
+  area_m2: 18.1
+  centroid:
+  - -1.08
+  - 0.38
+  doors:
+  - D1
+doors:
+- id: D1
+  width_m: 1.06
+  centre:
+  - 0.09
+  - 3.26
+  ends:
+  - - -0.29
+    - 3.63
+  - - 0.46
+    - 2.88
+  joins:
+  - R1
+  - R2

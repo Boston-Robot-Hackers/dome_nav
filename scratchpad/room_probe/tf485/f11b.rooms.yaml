@@ -1,0 +1,55 @@
+map: f11b
+frame: map
+built: '2026-12-08'
+resolution_m: 0.05
+free_area_m2: 42.6
+rooms:
+- id: R1
+  area_m2: 19.1
+  centroid:
+  - -2.34
+  - 0.62
+  doors:
+  - D2
+- id: R2
+  area_m2: 18.5
+  centroid:
+  - -6.65
+  - 3.79
+  doors:
+  - D1
+  - D2
+- id: R3
+  area_m2: 4.0
+  centroid:
+  - -9.86
+  - 4.53
+  doors:
+  - D1
+doors:
+- id: D1
+  width_m: 1.5
+  centre:
+  - -8.93
+  - 4.08
+  ends:
+  - - -8.66
+    - 4.78
+  - - -9.21
+    - 3.38
+  joins:
+  - R2
+  - R3
+- id: D2
+  width_m: 1.06
+  centre:
+  - -5.13
+  - 1.75
+  ends:
+  - - -5.51
+    - 1.38
+  - - -4.76
+    - 2.13
+  joins:
+  - R1
+  - R2

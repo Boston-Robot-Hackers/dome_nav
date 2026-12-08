@@ -58,7 +58,7 @@ slam_toolbox:
     # General Parameters
     use_scan_matching: true
     use_scan_barycenter: true
-    minimum_travel_distance: 0.1  # SIM (real 0.3): fold scans every 0.1 m so the map grows early
+    minimum_travel_distance: 0.3  # same as real since 2026-12-08 (was 0.1), so sim maps are no cleaner than the robot's
     minimum_travel_heading: 0.1  # SIM (real 0.0): fold scans every ~6 deg of rotation
     check_min_dist_and_heading_precisely: false
     scan_buffer_size: 10

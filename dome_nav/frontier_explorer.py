@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # frontier_explorer.py — pure Python frontier detection from OccupancyGrid data
 # Author: Pito Salas and Claude Code
-# Version: 8
+# Version: 9
 # Created: 2026-11-23
-# Updated: 2026-12-07
+# Updated: 2026-12-08
 # Open Source Under MIT license
 
 import math
@@ -358,10 +358,10 @@ def select_cell(
 
 
 def keep_off_blacklist(ctx: CellCtx) -> bool:
-    br = ctx.tuning.blacklist_radius
+    radius_sq = ctx.tuning.blacklist_radius**2
     wx, wy = ctx.world_xy
     return not any(
-        math.sqrt((wx - bx) ** 2 + (wy - by) ** 2) < br for bx, by in ctx.blacklist
+        (wx - bx) ** 2 + (wy - by) ** 2 < radius_sq for bx, by in ctx.blacklist
     )
 
 

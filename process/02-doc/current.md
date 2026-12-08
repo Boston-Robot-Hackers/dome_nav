@@ -6,14 +6,21 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Status when we left off (2026-12-08) — F47 deferred; F48 (rooms and doors) filed, plan awaiting approval
+### Status when we left off (2026-12-08) — F48 closed; F49 and F50 deferred
 
-- **F48 filed, not approved:** the map builder, rooms and doors from a saved
-  map. The spec and CLAUDE.md now allow offline map products. TF48.0 done;
-  TF48.1 (agree the output by hand, on `base3`) is the first open step.
-- **The door rule works on six of seven maps of this floor:** a narrow place
-  whose cut splits the floor into two parts of 4 m² or more. Scratch code:
-  `scratchpad/room_probe/rooms_cut.py`. The user confirmed the split.
+- **F48 (rooms and doors) is closed.** `python3 tools/build_rooms.py <map>`
+  writes `<map>.rooms.yaml` and `.rooms.png` beside a saved map; modules
+  `room_map`, `room_doors`, `room_builder`, `room_picture`; 14 tests. Rule
+  A (the narrowest splitting cut) gives the same door on ten maps. Both
+  known limits stay, by the user's decision. **No `.rooms` file has been
+  written beside a saved map yet;** pictures of every map are in
+  `scratchpad/room_probe/tf485/`.
+- **F49 (frontier cleanup) and F50 (no ending on a stale map) were filed
+  and then deferred by the user, both low priority.**
+- **TF41.8 replay of `thu11` and `fri01` done:** every jump checked, 4 of 4,
+  is clearance-caused, so B2 is not dropped (`TF41-results.md`).
+- **Sim config changed, not yet run in sim:** lidar 455 samples, slam
+  `minimum_travel_distance` 0.3 (`chores.md`).
 - **F47 deferred by the user** (reasons in the feature file). `look_pass`
   now defaults to **off** everywhere.
 - **Robot runs `base2` (looks on), `base3`, `base4`** are in
@@ -22,8 +29,8 @@ facts (architecture, params, launch, commands) → `notes.md`.
 - **The VM still has a hand edit:** `"look_pass": False` in its
   `EXPLORER_PARAMS`. Pull and rebuild there, and drop the line.
 - **`base1` is not a baseline** (looks on) and its map is smeared.
-- **Four `manual` tests fail unless the slam stack is running**
-  (`test_map_validation.py`). Run `python3 -m pytest test/ -m "not manual"`.
+- **Plain `python3 -m pytest test/` now leaves out the four `manual`
+  tests** (`setup.cfg`); `-m manual` runs them, with the slam stack up.
 - **Bags:** `base2`–`base4`, `f36replay_keep`, `f37replay_run6`,
   `tf08_frontiers`. No depth recording exists.
 - **Map names taken:** `survey1`, `survey2`, `thu08`, `thu11`, `fri01`,
@@ -44,17 +51,12 @@ by priority; the rank file decides order across repos.
 
 **Ready, not approved**
 
-- **TF48.1:** a hand-made rooms-and-doors file and picture for `base3`.
-- **TF48.2:** where a passage is cut (`base2` cuts at the other end).
-- **F49, to be filed:** "no goals left" ends a run only if a scan was added
-  since the last move (I33 item 3). First step: how the node learns a scan
-  was added. `/map` is published only every 10 s.
-- **TF41.8:** replay `thu11`, `fri01` and `base2`–`base4`; file B2's metre
-  cost or drop it. The replay skips look goals.
+- **B2, the metre cost:** to be filed, now that the replay kept it.
 
 **Waiting on something**
 
-- **TF48.3–TF48.6** (on TF48.1 and TF48.2): modules, command, limits, tests.
+- **TF41.8 on `base2`–`base4`** (on their decision files, which are on the
+  VM). The replay skips look goals.
 - **F37, to be revived** (deferred; needs a decision): record depth by
   hand, then the detector shared with the builder, then the local costmap
   layer.
@@ -74,9 +76,8 @@ by priority; the rank file decides order across repos.
 
 - **Survey step 3:** confirm the camera supports pass 2 at its present
   mounting (`design-survey.md` §6).
-- **Rank file:** reword I33, drop F47, add F48 and F49, rank F37.
-  Proposed, not applied.
-- **`min_goal_dist_m` up or `xy_goal_tolerance` down:** tuning, after F49.
+- **Rank file:** rank F37. Proposed, not applied.
+- **`min_goal_dist_m` up or `xy_goal_tolerance` down:** tuning, after F50.
 - **Frontier markers:** draw unusable frontiers in another colour? Every
   run ends with 7 to 9 unreachable clusters drawn as if usable.
 - **Audit:** `tunable_parameters.md` against F39.
@@ -107,7 +108,6 @@ by priority; the rank file decides order across repos.
 
 ### Open features (`process/03-features/notdone/`)
 
-- **F48:** map builder, rooms and doors; **not approved**.
 - **F05:** rosbag integration test, not started.
 - **F09:** T04 live smoke test.
 - **F10:** T06/T07 live verify, parked behind the start-wedge (F29).
@@ -122,6 +122,10 @@ by priority; the rank file decides order across repos.
 
 ### Deferred (`process/03-features/deferred/`)
 
+- **F49 (low):** frontier cleanup. First step TF49.1, the distance and
+  pocket size chosen on pictures.
+- **F50 (low):** "no goals left" ends a run only on a fresh map (I33 item
+  3). First step TF50.0; no robot needed.
 - **F47:** look at narrow openings. TF47.0–TF47.3 and TF47.7 are in the
   code, untested; `look_pass` off. The pick takes 2 to 3 s and the robot
   stands 5 to 10 s before each look, cause not found.
@@ -148,6 +152,8 @@ by priority; the rank file decides order across repos.
 - **I24 (medium):** goals keep returning to the same hard frontier.
 - **I25 (low):** the failure dump names `/intent`.
 - **I33:** frozen map after short moves; config fixed, "don't end on a stale
-  map" still open (F49).
+  map" still open (F50).
+- **I34 (low):** a session started just as the last one ends can lose its
+  map and TF subscriptions. Found by reading; never seen.
 - **I14** works live (2026-11-24). **I15** (clean stop mid-session) still
   needs a live check. Both are in `closed/`.

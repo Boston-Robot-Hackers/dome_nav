@@ -1,0 +1,13 @@
+map: f11
+frame: map
+built: '2026-12-08'
+resolution_m: 0.05
+free_area_m2: 4.3
+rooms:
+- id: R1
+  area_m2: 3.3
+  centroid:
+  - -0.09
+  - 0.21
+  doors: []
+doors: []

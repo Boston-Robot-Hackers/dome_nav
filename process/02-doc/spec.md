@@ -374,10 +374,17 @@ Added 2026-12-08 (F48). The plan behind it is `design-survey.md`: a
   - A *door* is a narrow place whose wall-to-wall cut splits the free floor
     into two parts, each at least a minimum area. A gap between pieces of
     furniture is not a door: the floor stays joined round them.
+  - Along a passage many neighbouring cuts split the floor the same way.
+    **The door is the narrowest of them** (F48, TF48.2).
   - A *room* is a part of the free floor left when every door is cut. It has
-    an id, an area, an outline and its doors.
+    an id, an area, a centroid and its doors. **A room is designated by its
+    centroid;** the file carries no outline.
+  - **Files:** `<map>.rooms.yaml` and `<map>.rooms.png` beside the saved
+    map, written by `tools/build_rooms.py <map>`. The picture is drawn from
+    the saved map and the file alone.
   - **Known limits:** two rooms joined by more than one door read as one
-    room; a map with smeared or doubled walls may yield no door.
+    room; a map with smeared or doubled walls may yield no door, or a wider
+    one.
 - **Not here:** naming rooms or objects (dome_semantic), and deciding where
   to go (dome_mission).
 

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # test_frontier_explorer.py — unit tests for FrontierExplorer pure logic
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-12-03
-# Updated: 2026-12-03
+# Updated: 2026-12-08
 # Open Source Under MIT license
 
 import math
+from types import SimpleNamespace
 
 import pytest
 
@@ -21,6 +22,7 @@ from dome_nav.frontier_explorer import (
     frontier_diag,
     keep_clearance_floor,
     keep_goal_outside_tolerance,
+    keep_off_blacklist,
     nudge_toward_robot,
     pick_best_frontier,
     score_clearance_bonus,
@@ -1096,3 +1098,16 @@ def test_a_surviving_cell_is_not_settled():
     info = make_info(20, 1, resolution=0.1)
     tuning = filters(min_frontier_dist=0.5, goal_inset_m=0.3, min_goal_dist_m=0.6)
     assert not score_frontiers([[7], [12]], info, (0.05, 0.05), tuning).is_settled()
+
+
+@pytest.mark.parametrize(
+    "cell_x, is_kept",
+    [(0.5, False), (0.99, False), (1.0, True), (1.01, True)],
+)
+def test_keep_off_blacklist_radius_boundary(cell_x, is_kept):
+    ctx = SimpleNamespace(
+        tuning=SimpleNamespace(blacklist_radius=1.0),
+        world_xy=(cell_x, 0.0),
+        blacklist={(0.0, 0.0)},
+    )
+    assert keep_off_blacklist(ctx) is is_kept
