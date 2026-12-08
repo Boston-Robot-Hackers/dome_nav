@@ -44,8 +44,9 @@ The tests are written once, in TF51.11, after the behaviour has settled.
 `design-survey.md` §7.
 
 - **Camera:** yes, at its present mounting.
-- **Depth recording:** yes, depth only; bags may be copied to the VM or
-  the Mac; kept at least until the feature using them is closed.
+- **Depth recording:** yes; bags may be copied to the VM or the Mac; kept
+  at least until the feature using them is closed. RGB was allowed later
+  the same day, for the object-discovery recordings.
 - **File layout:** files beside the saved map; §7 amended.
 
 ## TF51.1 — Record depth by hand
@@ -56,7 +57,11 @@ and no explorer running. Record the lidar scan, `/oak/depth`, `/tf`,
 
 - `/oak/depth` is published only when `dome_vision_ros` has `camera.depth`
   on (design note §6, step 3). Check it before driving.
-- Depth only, no RGB.
+- The builder needs depth only. The same session may also record RGB,
+  for the object-discovery prototypes (owner, 2026-12-08).
+- Log power alongside (`dome2/process/02-doc/power_testing.md`): the Pi
+  and the OAK-D share one 5 V rail and brown out under load
+  (`dome_vision` F69). Run on battery and note the pack voltage.
 - Keep the bag: every earlier depth recording was deleted.
 
 **Test**: none feasible; a robot run. Checked by `ros2 bag info` showing

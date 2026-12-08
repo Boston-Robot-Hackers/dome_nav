@@ -368,7 +368,9 @@ Added 2026-12-08 (F51, TF51.0), by the owner:
 
 - **The camera supports pass 2 at its present mounting.**
 - **The robot may record depth of the home.**
-  - Depth only (`/oak/depth`), never RGB.
+  - Depth only (`/oak/depth`) for the map builder. **RGB may be recorded
+    too, for the object-discovery recordings** (owner, later on 2026-12-08;
+    that work needs colour crops). Same copying and retention rules.
   - The bags may be copied to the VM or the Mac for building.
   - A recording is kept at least until the feature that uses it is closed.
     The recordings of 2026-12-01 were deleted on 2026-12-04, and their
@@ -385,7 +387,7 @@ Added 2026-12-08 (F51, TF51.0), by the owner:
   amended to add offline map products. Code under `tools/` alone is easy to
   leave untested.
 - **Settled 2026-12-08** (section 7): the robot may record depth images of
-  the home, depth only.
+  the home, and RGB for the object-discovery recordings.
 - **F47 keeps its *not entered* list for the session only.** The builder
   needs it. The run's telemetry file may be enough, since the builder works
   offline from recordings; say so in the builder's feature. The edges F47
