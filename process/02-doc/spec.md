@@ -470,18 +470,17 @@ they are understood.
 - **Low obstacles (F37, in progress).** Anything about 3 cm or taller and
   below the lidar plane is marked in the local costmap from the OAK-D's
   depth, through a small depth image from dome_vision (dome_vision/F73).
-- **Wires and flat clutter (wanted, not designed).** A cable is 5 to 8 mm
-  tall, which is inside the depth noise on the floor (TF37.0), so depth
-  cannot see it. The likely route is the colour image: dome_vision detects
-  it, and dome_nav marks the costmap from the detection projected onto the
-  floor plane. The detector would come from open-ended object discovery
-  (dome2 `design-object-discovery.md`), which is planned to replace the
-  can/cup model, not from a new trained class. No feature filed.
-- **Carpet (wanted, not designed).** Carpet is not an obstacle and depth
-  does not show it. Candidate signals are the colour image (floor texture)
-  and the robot's own motion (odometry against scan match, IMU, motor
-  current), which only sees carpet once the robot is on it. No feature
-  filed.
+- **Wires and flat clutter (F54, filed, method not yet tried).** A cable is
+  5 to 8 mm tall, which is inside the depth noise on the floor (TF37.0), so
+  depth cannot see it. F54 marks floor that does not look like the floor
+  already driven over, from the colour image, without naming the object.
+  Naming it could later come from open-ended object discovery (dome2
+  `design-object-discovery.md`).
+- **Carpet (partly in F54).** Carpet is not an obstacle and depth does not
+  show it. F54 must tell a carpet edge from clutter so the robot may cross
+  it. Driving differently on carpet is still wanted and not designed;
+  candidate signals are floor texture and the robot's own motion (odometry
+  against scan match, IMU, motor current).
 
 **Boundaries that hold for all three:**
 

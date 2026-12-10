@@ -6,32 +6,32 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Status when we left off (2026-12-10) — F37 started; its depth source exists
+### Status when we left off (2026-12-10) — low obstacles reach the costmap; strays open
 
-- **F37 is approved (all steps).** TF37.0 (survey) and TF37.1 (the
-  `depth_cloud` unit, `/dome_nav/depth_points`) are done; TF37.1 is **not
-  committed**. **Next: TF37.2**, the costmap source; it needs base running.
-- **dome_vision now publishes what F37 needs** (its F73, closed):
-  `/oak/depth_small`, 320x180 at 10 Hz, with its own camera info.
-  `/oak/depth` itself shrank to 640x360.
-- **dome_vision's focal length was wrong by 1.32** (its I08, fixed). The
-  camera pitch is now 4.0 degrees down, in dome2's URDFs; restart base to
-  pick it up. Lens height taped at 145 mm.
-- **Seen on the robot:** depth marks a can at 20 cm, the floor is flat to a
-  few mm out to 1.5 m, and the nearest floor in view is 0.44 m ahead of
-  `base_link` (`notes.md`, *OAK-D depth stream*).
-- **Spec has a new section, *Floor hazards*:** low obstacles (F37), wires
-  and clutter, carpet; the last two wanted, not designed. A ToF ring
-  (VL53L8CX) is under consideration for the sides and rear.
-- **The second-floor run is now F53, was F52.** The VM pushed its own F52
-  (faster on long goals) first. Still approved; nothing done on it today.
-- **Pulled from the VM today:** sim through `robot.launch.py` units, the
-  `house` world, I35. The `sim_*` launches and sim URDFs left this repo.
-- **Carried over, unchecked today:** the VM's `"look_pass": False` hand
-  edit; sim lidar 455 samples and slam `minimum_travel_distance` 0.3 not
-  yet run in sim. Bags and taken map names: `history.md`, 2026-12-08.
-- **Stale literate docs:** as on 2026-12-08, plus whatever the VM's launch
-  changes touched; run `/literate` when wanted.
+- **TF37.2 is written and half proven.** The local costmap takes
+  `/dome_nav/depth_points` as `depth_mark` and `depth_clear`. On the robot
+  two cans at 0.34 m and 0.44 m were marked below the lidar plane and
+  cleared when taken away (`results/TF37-results.md`).
+- **Open in TF37.2: stray marks.** An empty floor marks 5 to 13 low cells
+  per reading, from single bad depth pixels. Marking from 6 cm instead of
+  4 cm did not help. Proposed, **not approved**: a filter that needs
+  several points per cell. Whether strays disturb driving is untested.
+- **Nav2 did not take the 320x180 cloud** (0.9 MB); cause not established.
+  dome_vision's `depth_small_factor` default is now 4, so
+  `/oak/depth_small` is 160x90.
+- **F54 is filed, not approved:** no-go zones from the floor's appearance
+  (sock, cable; a carpet edge stays drivable). First steps are a capture
+  and a hand trial on images.
+- **Not wired in:** nothing starts `depth_cloud` in dome2's
+  `explore.launch.py`; only the local costmap sees low obstacles (the
+  global planner does not).
+- **Earlier today:** TF37.0 and TF37.1 done; dome_vision F73 and I08
+  closed; camera pitch 4.0 degrees in dome2's URDFs; second-floor run
+  renumbered F52 to F53 (`history.md`).
+- **Carried over, unchecked:** the VM's `"look_pass": False` hand edit; sim
+  lidar 455 samples and slam `minimum_travel_distance` 0.3 not run in sim.
+- **Stale literate docs:** `11-launch_units.md` (source changed today),
+  plus those listed on 2026-12-08; run `/literate` when wanted.
 
 **Goal:** a *hierarchical map* (rooms, doors, all obstacles), not faster
 exploration. Plan in `design-survey.md` (decisions §7); what is left is F51.
@@ -43,14 +43,16 @@ rank file decides order across repos.
 
 **Approved**
 
-- **F37:** TF37.2 next (costmap source; needs base for TF). TF37.5, the
-  demo, moves the robot.
+- **F37:** TF37.2 open on stray marks (filter step proposed, not
+  approved). Then TF37.3, TF37.4; TF37.5, the demo, moves the robot.
 - **F53** (was F52): one explore run (`up1`) on the second floor, robot +
   VM. TF53.0 done; preflight and discovery done (`TF53-results.md`). Next:
   block the stairs (TF53.1), reach check, run.
 
 **Ready, not approved**
 
+- **F54 (new 2026-12-10):** no-go zones from the floor's appearance (sock,
+  cable; carpet edge allowed). Starts with a hand trial on captured images.
 - **F51, TF51.4 and TF51.6 (lidar half):** obstacle prototype by hand from
   a saved map. No robot needed.
 - **I13:** the param edits are offline; checking them needs the robot.
@@ -75,9 +77,11 @@ rank file decides order across repos.
 - **`expbegin.bash`, `expend.bash`, `expresume.bash`** post to `/intent`,
   which dome_nav no longer reads. Delete or keep?
 - **F42:** keep or revert.
-- **Rank file:** F37, F50, F51 and F53 are unranked; I33's `Now` line is stale.
+- **Rank file:** F37, F50, F51, F53, F54 and I35 are unranked; I33's `Now` line is stale.
 - **Carpet:** avoid it, drive differently on it, or only record it? (spec
-  open decision 7.)
+  open decision 7.) F54 only lets the robot cross its edge.
+- **F54:** approve TF54.0 and TF54.1? Where the image work runs (dome_nav
+  or dome_vision) is decided at TF54.2.
 - **ToF ring:** buy four VL53L8CX carriers for the sides and rear, or not.
 - **Blacklist near-duplicates chore:** nothing piles up (6 entries at most
   in 15 runs). Delete the chore?
@@ -110,7 +114,8 @@ rank file decides order across repos.
 - **F52:** drive faster on long goals. From the VM; three decisions open,
   not approved.
 - **F51 (high):** the rest of the hierarchical map. Not approved.
-- **F37:** low obstacles from OAK-D depth. Approved; TF37.0 done.
+- **F37:** low obstacles from OAK-D depth. Approved; TF37.0, TF37.1 done.
+- **F54:** no-go zones from the floor's appearance. Not approved.
 - **F50 (low):** "no goals left" only on a fresh map (I33 item 3).
 - **F15:** T05 live verify.
 - **F36:** robot + VM run; TF36.3 blocked on I13.

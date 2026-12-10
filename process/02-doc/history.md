@@ -4,6 +4,33 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## Status carried out of current.md (2026-12-10, second checkpoint)
+
+- **F37 is approved (all steps).** TF37.0 (survey) and TF37.1 (the
+  `depth_cloud` unit, `/dome_nav/depth_points`) are done; TF37.1 is **not
+  committed**. **Next: TF37.2**, the costmap source; it needs base running.
+- **dome_vision now publishes what F37 needs** (its F73, closed):
+  `/oak/depth_small`, 320x180 at 10 Hz, with its own camera info.
+  `/oak/depth` itself shrank to 640x360.
+- **dome_vision's focal length was wrong by 1.32** (its I08, fixed). The
+  camera pitch is now 4.0 degrees down, in dome2's URDFs; restart base to
+  pick it up. Lens height taped at 145 mm.
+- **Seen on the robot:** depth marks a can at 20 cm, the floor is flat to a
+  few mm out to 1.5 m, and the nearest floor in view is 0.44 m ahead of
+  `base_link` (`notes.md`, *OAK-D depth stream*).
+- **Spec has a new section, *Floor hazards*:** low obstacles (F37), wires
+  and clutter, carpet; the last two wanted, not designed. A ToF ring
+  (VL53L8CX) is under consideration for the sides and rear.
+- **The second-floor run is now F53, was F52.** The VM pushed its own F52
+  (faster on long goals) first. Still approved; nothing done on it today.
+- **Pulled from the VM today:** sim through `robot.launch.py` units, the
+  `house` world, I35. The `sim_*` launches and sim URDFs left this repo.
+- **Carried over, unchecked today:** the VM's `"look_pass": False` hand
+  edit; sim lidar 455 samples and slam `minimum_travel_distance` 0.3 not
+  yet run in sim. Bags and taken map names: `history.md`, 2026-12-08.
+- **Stale literate docs:** as on 2026-12-08, plus whatever the VM's launch
+  changes touched; run `/literate` when wanted.
+
 ## Status carried out of current.md (2026-12-10): the 2026-12-08 handoff
 
 - **Backlog cleanup.** F05, F09, F10, F26, F28, F32 and F40 were deleted

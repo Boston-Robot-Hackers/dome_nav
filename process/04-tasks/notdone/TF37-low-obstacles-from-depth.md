@@ -17,7 +17,7 @@ For each task step, add a test when feasible. If not feasible, note why.
 |---|---|---|
 | TF37.0 | Survey the depth stream on the robot | done 2026-12-10 |
 | TF37.1 | Depth → point cloud | done 2026-12-10 (tests in TF37.4's pass already written) |
-| TF37.2 | Cloud as a local-costmap observation source | not done |
+| TF37.2 | Cloud as a local-costmap observation source | marks and clears live (2026-12-10); stray marks open |
 | TF37.3 | Optional `collision_monitor` source | not done |
 | TF37.4 | Test-writing pass | not done |
 | TF37.5 | Verify on the robot | not done |

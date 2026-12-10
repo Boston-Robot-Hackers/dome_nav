@@ -91,3 +91,61 @@ it comes from; if moving it to the costmap costs too much, the options are
 a larger `depth_small_factor` in dome_vision or loading the node into
 Nav2's container.
 
+
+## TF37.2 — cloud in the local costmap (live, 2026-12-10)
+
+Robot idle, no goal. Vision, `depth_cloud` unit, `nav2` unit, base, and a
+stand-in map-to-odom transform. Two cans at 0.34 m and 0.44 m ahead.
+
+### Nav2 ignores the 320×180 cloud
+
+- **320×180 cloud (0.92 MB): 0 cells marked**, on three fresh Nav2 starts.
+  The cloud itself was right (cans 4–13 cm high in `odom`, floor at +0.4 cm)
+  and the costmap was subscribed.
+- **160×90 cloud (0.23 MB): 14–22 cells marked**, on the same Nav2, by
+  restarting only dome_vision with `depth_small_factor: 4`.
+- Cause not established. Guess: large best-effort messages lost on the way
+  into the Nav2 container. Python subscribers received the large cloud.
+
+### Marking and clearing (160×90)
+
+- **Marked:** the cans, in the three voxel layers below the lidar plane
+  (0–15 cm), at 0.34 m and 0.44 m. A few stray cells behind each can, out to
+  about 0.9 m.
+- **Cleared:** after the cans were taken away, layers 5–15 cm went from 29
+  cells to 0 in the zone 0.2–1.0 m ahead; layer 0–5 cm from 7 to 2, then 0 on
+  the next reading.
+
+### Stray marks on an empty floor
+
+Five readings a few seconds apart: 6–13 low cells marked each time.
+
+- Two cells at 1.48 m ahead, 0.55 m left were marked in all five (probably a
+  real object; not checked).
+- 27 other cells came and went. Most are beyond 1.1 m; a single cell near
+  0.33 m appeared in two of five readings.
+- In the cloud, per frame, 0.2–0.5 m ahead: median 2 points above 4 cm (max
+  8), heights up to 8 cm. Raising the floor cut to 6 cm leaves median 0, max 5.
+
+### Load
+
+Whole stack, idle: Pi about 26% busy; dome_vision 19% of a core; no throttling.
+Not measured while driving.
+
+### After the default changed to 4
+
+dome_vision's `depth_small_factor` default and robot config set to 4
+(160×90, `fx` 114.4). With the shipped config and a fresh Nav2, the costmap
+marks low cells again (6, all strays on the empty floor). The cans were not
+put back for this run.
+
+### Marking from 6 cm instead of 4 cm: no gain
+
+Eight readings of the empty floor at `min_obstacle_height: 0.06`: 5, 7, 8, 9,
+9, 9, 16 and 36 low cells marked (4 cm gave 6–13 over five readings).
+
+- Four cells at 1.36 m ahead were marked in every reading (probably a real
+  object; not checked).
+- Stray cells still appeared at 0.32–0.82 m in four of the eight readings.
+- **Put back to 0.04.** The strays are not a height problem; they need a
+  filter on point count per cell.

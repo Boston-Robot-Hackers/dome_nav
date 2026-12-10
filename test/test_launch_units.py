@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # test_launch_units — each launch unit starts exactly its own nodes (F36)
 # Author: Pito Salas and Claude Code
-# Version: 7
+# Version: 8
 # Created: 2026-11-23
 # Updated: 2026-12-10
 # Open Source Under MIT license
@@ -20,6 +20,7 @@ import yaml
 
 from dome_nav.frontier_params import FrontierParams
 from dome_nav.launch_units import (
+    DEPTH_POINTS_TOPIC,
     EXPLORER_PARAMS,
     NAV2_EXPLORE_CONFIG,
     UNITS,
@@ -208,6 +209,37 @@ class TestDepthCloud:
     def test_sim_time_reaches_the_node(self):
         (node,) = run("depth_cloud", unit_args(sim_time=True)).nodes
         assert node[2]["use_sim_time"] is True
+
+
+def local_costmap() -> dict:
+    config = Path(__file__).parent.parent / "config" / NAV2_EXPLORE_CONFIG
+    costmap = yaml.safe_load(config.read_text())["local_costmap"]["local_costmap"]
+    return costmap["ros__parameters"]
+
+
+def local_voxel_layer() -> dict:
+    return local_costmap()["voxel_layer"]
+
+
+class TestDepthCostmapSources:
+    def test_both_depth_sources_read_the_units_cloud(self):
+        layer = local_voxel_layer()
+        sources = layer["observation_sources"].split()
+        assert {"scan", "depth_mark", "depth_clear"} <= set(sources)
+        assert layer["depth_mark"]["topic"] == DEPTH_POINTS_TOPIC
+        assert layer["depth_clear"]["topic"] == DEPTH_POINTS_TOPIC
+
+    def test_marking_excludes_the_floor_and_clearing_includes_it(self):
+        layer = local_voxel_layer()
+        mark, clear = layer["depth_mark"], layer["depth_clear"]
+        assert mark["marking"] is True and mark["clearing"] is False
+        assert clear["marking"] is False and clear["clearing"] is True
+        assert mark["min_obstacle_height"] > 0.0
+        assert clear["min_obstacle_height"] < 0.0
+
+    def test_depth_marks_nothing_beyond_the_rolling_costmap(self):
+        half_width_m = local_costmap()["width"] / 2
+        assert local_voxel_layer()["depth_mark"]["obstacle_max_range"] <= half_width_m
 
 
 class TestStartUnit:

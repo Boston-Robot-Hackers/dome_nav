@@ -477,8 +477,10 @@ Raw numbers: `process/04-tasks/results/TF37-results.md`.
   full 1080p frame, not the 512x512 preview.
 - **`/oak/camera_info` describes the 512x512 preview, not the depth image.**
   Use `/oak/depth_small/camera_info` with `/oak/depth_small` (dome_vision
-  F73): 320x180, `fx` 228.9. Until 2026-12-10 `/oak/camera_info` also had a
-  focal length 1.32 times too small (dome_vision I08, fixed).
+  F73): 160x90 since the factor became 4 on 2026-12-10 (`fx` 114.4); 320x180
+  before, whose 0.9 MB cloud Nav2's costmap did not take (TF37.2). Until
+  2026-12-10 `/oak/camera_info` also had a focal length 1.32 times too small
+  (dome_vision I08, fixed).
 - **`camera_link` is an optical frame** (z forward, x right, y down). URDF
   joint `base_link_to_camera_link`: xyz `0.13 0 0.075`, pitched 4.0 degrees
   down. The TF comes from dome2's `base.launch.py`, not from dome_vision.
