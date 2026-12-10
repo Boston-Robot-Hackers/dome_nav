@@ -1,0 +1,19 @@
+# explorer_sim.yaml — explorer_manager_node tuning for the Gazebo sim (dome2 F06)
+#
+# Selected by `--sim True` on robot.launch.py, or given by name with
+# `--explore_params <file>` to compare tunings. The values are the defaults
+# sim_explore_node.launch.py passed by hand, now that it is retired.
+# Parameters left out take the node's own defaults.
+/**:
+  ros__parameters:
+    max_frontier_dist: 15.0
+    min_frontier_dist: 0.9
+    preferred_goal_distance: 2.0
+    min_frontier_size: 5
+    w_distance: 1.0
+    w_novelty: 1.0
+    w_clearance: 1.0
+    robot_radius: 0.17
+    clearance_margin_m: 0.05
+    look_pass: false
+    use_path_distance: false

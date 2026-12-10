@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # utils.py — shared launch utilities for dome_nav
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-12-07
-# Updated: 2026-12-07
+# Updated: 2026-12-10
 # Open Source Under MIT license
 
 import hashlib
@@ -44,6 +44,7 @@ WORLD_SPAWN_XY: dict[str, tuple[float, float]] = {
     "simple_room": (-1.0, -1.0),
     "multi_room": (1.0, 1.0),
     "narrow_door": (1.0, 1.0),
+    "house": (7.5, 9.4),  # the hallway (dome2 F06, TF06.11)
 }
 
 

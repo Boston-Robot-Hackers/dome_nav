@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_launch_files — robot.launch.py and remote.launch.py offer the right units
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-23
-# Updated: 2026-11-30
+# Updated: 2026-12-10
 # Open Source Under MIT license
 """Tests for dome_nav's two launch files (F36).
 
@@ -114,16 +114,3 @@ def test_remote_units_are_a_subset_of_robot_units():
     assert set(load("remote.launch.py").REMOTE_UNITS) <= set(
         load("robot.launch.py").ROBOT_UNITS
     )
-
-
-class TestSimNavFullLaunch:
-    def test_process_title_keeps_ros_log_file_name_short(self, monkeypatch):
-        """ROS names its log `<title> (LaunchService)_<pid>_<ms>.log`, max 255."""
-        module = load("sim_nav_full.launch.py")
-        titles = []
-        monkeypatch.setattr(module, "setproctitle", titles.append)
-        monkeypatch.setattr(module, "wait_for_map_odom_tf", lambda bl: None)
-        module.sim_nav_full_launch(map_name="m" * 200, world_name="multi_room")
-        (title,) = titles
-        log_file_name = f"{title} (LaunchService)_4194304_1796085510633.log"
-        assert len(log_file_name) <= 255

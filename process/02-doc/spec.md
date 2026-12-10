@@ -153,14 +153,14 @@ go-to-label). dome_nav adds no wrapper node in `nav` mode.
 **Target:** units `localization` + `nav2` (F36 TF36.3, after I13).
 `robot_nav.launch.py` is a known exception until then.
 
-### Sim (`sim_nav_full.launch.py`)
+### Sim (dome2's `vm_sim.launch.py`)
 
-Single command: Gazebo + SLAM + Nav2 + explorer, sim params. Same explorer node
-and code as `explore`. `sim_rviz.launch.py` is an optional separate window.
-
-The sim combines DOME packages, so under the stack convention it belongs to
-dome2 (dome2 F06). dome_nav's `sim_*.launch.py` files are untested and left
-to F06.
+The sim combines DOME packages, so it lives in dome2 (F06). It includes this
+package's `robot.launch.py` units with `--sim True`, which selects
+`mapper_params_online_async_sim.yaml`, `nav2_params_explore_sim.yaml` and
+`config/explorer_sim.yaml`. `sim` is separate from `sim_time` (only the
+clock), so a bag replay keeps the real params. dome_nav's own `sim_*.launch.py`
+files and sim URDFs were deleted on 2026-12-10.
 
 ---
 

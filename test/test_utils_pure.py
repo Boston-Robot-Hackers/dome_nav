@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 # test_utils_pure.py — pure unit tests for dome_nav.utils config writing
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-12-07
-# Updated: 2026-12-07
+# Updated: 2026-12-10
 # Open Source Under MIT license
+
+from pathlib import Path
 
 import pytest
 import yaml
 
 from dome_nav.utils import (
+    WORLD_SPAWN_XY,
     available_worlds,
     require_world_name,
     world_spawn_xy,
@@ -106,3 +109,9 @@ def test_world_spawn_xy_known_world():
 
 def test_world_spawn_xy_unknown_world_defaults_origin():
     assert world_spawn_xy("some_future_world") == (0.0, 0.0)
+
+
+def test_every_installed_world_has_a_spawn_point():
+    """A world without one spawns the robot at (0, 0), inside a wall corner."""
+    worlds_dir = Path(__file__).parent.parent / "worlds"
+    assert set(available_worlds(str(worlds_dir))) <= set(WORLD_SPAWN_XY)

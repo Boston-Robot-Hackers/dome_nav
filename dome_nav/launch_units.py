@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # launch_units — dome_nav's separately placeable launch units (F36)
 # Author: Pito Salas and Claude Code
-# Version: 6
+# Version: 7
 # Created: 2026-11-23
-# Updated: 2026-12-04
+# Updated: 2026-12-10
 # Open Source Under MIT license
 """The nodes each dome_nav launch unit starts, shared by both launch files.
 
@@ -51,6 +51,8 @@ class UnitArgs:
     max_explore_radius: float
     blacklist_radius: float
     log_level: str = "warn"
+    sim: bool = False
+    explore_params: str = ""
 
     def __post_init__(self):
         if self.log_level not in LOG_LEVELS:
@@ -84,8 +86,11 @@ EXPLORER_PARAMS = {
 }
 
 NAV2_EXPLORE_CONFIG = "nav2_params_explore_real.yaml"
+NAV2_SIM_CONFIG = "nav2_params_explore_sim.yaml"
 NAV2_CONTAINER = "nav2_container"
 SLAM_CONFIG = "mapper_params_online_async.yaml"
+SLAM_SIM_CONFIG = "mapper_params_online_async_sim.yaml"
+EXPLORER_SIM_CONFIG = "explorer_sim.yaml"
 
 
 def require_map_name(unit: str, unit_args: UnitArgs) -> None:
@@ -105,7 +110,9 @@ def start_slam(bl, unit_args: UnitArgs) -> None:
     bl.include(
         "slam_toolbox",
         "online_async_launch.py",
-        slam_params_file=bl.find("dome_nav", SLAM_CONFIG),
+        slam_params_file=bl.find(
+            "dome_nav", SLAM_SIM_CONFIG if unit_args.sim else SLAM_CONFIG
+        ),
         use_sim_time=str(unit_args.sim_time).lower(),
     )
     bl.node(
@@ -120,12 +127,14 @@ def start_slam(bl, unit_args: UnitArgs) -> None:
 
 
 def start_nav2(bl, unit_args: UnitArgs) -> None:
-    """Upstream Nav2 with the explore config, composed into one process.
+    """Upstream Nav2 with the explore config (real or sim), in one process.
 
     The container gets the params file as upstream `bringup_launch.py` gives
     it; `navigation_launch.py` then loads the servers into it by name.
     """
-    params_file = bl.find("dome_nav", NAV2_EXPLORE_CONFIG)
+    params_file = bl.find(
+        "dome_nav", NAV2_SIM_CONFIG if unit_args.sim else NAV2_EXPLORE_CONFIG
+    )
     bl.node(
         "rclcpp_components",
         "component_container_isolated",
@@ -146,14 +155,22 @@ def start_nav2(bl, unit_args: UnitArgs) -> None:
 
 
 def start_explorer(bl, unit_args: UnitArgs) -> None:
-    """The frontier explorer; idle until an ExploreArea goal arrives."""
+    """The frontier explorer; idle until an ExploreArea goal arrives.
+
+    Its tuning is EXPLORER_PARAMS on the robot, or a params file: the one
+    named by `explore_params`, else the sim's when `sim` is set.
+    """
     require_map_name("explorer", unit_args)
+    tuning_file = unit_args.explore_params or (
+        EXPLORER_SIM_CONFIG if unit_args.sim else ""
+    )
     bl.node(
         "dome_nav",
         "explorer_manager_node",
         name="explore_manager",
+        param_files=[bl.find("dome_nav", tuning_file)] if tuning_file else [],
         params={
-            **EXPLORER_PARAMS,
+            **({} if tuning_file else EXPLORER_PARAMS),
             "max_explore_radius": unit_args.max_explore_radius,
             "blacklist_radius": unit_args.blacklist_radius,
             "map_name": unit_args.map_name,

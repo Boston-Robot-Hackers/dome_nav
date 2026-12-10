@@ -64,3 +64,18 @@ session within 0.5 m of it. A failure counts as blacklisted if the next
 **Candidate fix (a decision, not made):** test the exclusion against the
 candidate's goal point (`goal_world_xy`) rather than its raw cell, or widen
 the radius by `goal_inset_m`. Either changes which goals are offered.
+
+## Findings 2026-12-10 (sim, `house` world)
+
+dome2 F06's `house` world reproduces it. Run `house1`, on the VM, log
+`~/.ros/log/2026-12-10-10-30-17-343404-vm-583080/launch.log`:
+
+- **Goal #27** at map (1.79, 5.17), 12.4 m away: `ABORTED after 21.2s` with
+  "failed to plan", then blacklisted. The spot is the 0.4 m pocket between
+  bedroom 2's wardrobe and the north wall, which the robot can't enter.
+- "Blocked: targets exist but all filtered — clearing blacklist once and
+  retrying" (10:42:37).
+- **Goal #28** at map (1.78, 5.17), **0.01 m from #27**, `blacklisted=0`:
+  aborted the same way. The run then ended `NO_TARGETS_BLOCKED`.
+- So this is the one-time clear case, not the inset mismatch. It cost
+  about 40 s of a 12-minute run.

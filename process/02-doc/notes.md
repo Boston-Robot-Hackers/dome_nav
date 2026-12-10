@@ -70,13 +70,14 @@ bl dome_nav robot.launch.py --unit nav2
 bl dome_nav robot.launch.py --unit nav2 --log_level info   # full Nav2 output (default warn, F38)
 bl dome_nav robot.launch.py --unit announcer               # speak /dome_nav/events (needs dome_voice speech_output)
 
-# Sim — single command:
-bl dome_nav sim_nav_full.launch.py --map_name <name> --world_name multi_room
+# Sim: dome2's vm_sim.launch.py (dome2 F06; dome_nav's sim_* files were
+# deleted 2026-12-10). It includes the units above with --sim True, which
+# picks the *_sim params and config/explorer_sim.yaml. On the VM:
+ROS_DOMAIN_ID=42 bl dome2 vm_sim.launch.py --map_name <name> --world_name multi_room
 # Worlds: simple_room, multi_room, narrow_door (multi_room plus a closet
-# behind a 0.25 m gap the robot cannot enter).
-# F47 on/off comparison (look_pass and use_path_distance both default False):
-bl dome_nav sim_nav_full.launch.py --map_name <name> --world_name narrow_door --use_path_distance True --look_pass True
-# sim_rviz.launch.py separate optional window.
+# behind a 0.25 m gap the robot cannot enter), house (15 x 15 m, seven rooms,
+# two loops, furniture whose legs the lidar sees; layout in its header).
+# Another tuning: a params file in config/, --explore_params <file>.
 ```
 
 `robot.launch.py` offers the `slam`, `nav2` and `explorer` units;
@@ -203,8 +204,8 @@ Rescued from the deleted `simhowto.md` (2026-11-28). Not re-run since.
   `ros2 node list --no-daemon --spin-time 10`. A VM reboot cleared it once.
 - **Launch aborts with "File name too long":** ROS names its log file after
   the process title, which `better_launch` fills with every launch argument.
-  `sim_nav_full.launch.py` sets a short title for this reason; a launch file
-  with a long argument list needs the same.
+  The old `sim_nav_full.launch.py` (deleted 2026-12-10) set a short title
+  for this reason; a launch file with a long argument list needs the same.
 
 ## Telemetry convention (F38, all DOME packages)
 
@@ -407,15 +408,13 @@ measured on the robot.
 - The dataclass defaults in `dome_nav/frontier_params.py` differ (1.3 m, 1.0 m,
   15 cells). Don't quote those as the robot's values.
 
-**Sensor heights** (`dome2/config/dome3.urdf`, `config/dome3_sim.urdf`;
+**Sensor heights** (`dome2/config/dome3.urdf`, `dome2/config/dome3_sim.urdf`;
 confirmed in the URDF, not measured):
 
 - `base_link` is 0.07 m above the footprint. The lidar is about 0.175 m above
   the floor and the camera about 0.145 m.
 - The camera is below the lidar plane, so it cannot see over anything that
   blocks the lidar.
-- A comment in `config/dome3_sim.urdf` gives a different hardware laser
-  position, `-0.15 0 0.1` from `base_link`. Unresolved.
 - Lidar range is 10 m (confirmed).
 
 **Map freshness** (confirmed):

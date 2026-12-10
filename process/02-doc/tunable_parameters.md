@@ -24,7 +24,7 @@ If you only touch a handful of knobs, touch these. All are runtime-configurable
 (launch-file or YAML) and have the biggest, most predictable effect on behavior.
 
 Recommended-value columns are the values the shipped launch/YAML configs actually
-set (sim = `sim_explore_node.launch.py` / `nav2_params_explore_sim.yaml`;
+set (sim = `config/explorer_sim.yaml` / `nav2_params_explore_sim.yaml`;
 real = `robot_explore.launch.py` / `nav2_params_explore_real.yaml`). Use them as
 the starting point, not the dataclass defaults.
 
@@ -135,12 +135,10 @@ Which parameters each launch file actually sets. `just_explorer`, `nav_experimen
 
 | Launch file | Explorer params set | Config files used |
 |---|---|---|
-| `sim_explore_node.launch.py` (duplicated in `sim_nav_full.launch.py:72-81`) | `max_frontier_dist=15.0`, `min_frontier_dist=0.9`, `preferred_goal_distance=2.0`, `blacklist_radius=0.5`, `min_frontier_size=5`, `w_*=1.0`, `robot_radius=0.17`, `clearance_margin_m=0.05`, `max_explore_radius=0.0`, `map_name` (required), `use_sim_time=True` | sim yamls |
+| `robot.launch.py --sim True` (via dome2's `vm_sim.launch.py`) | `config/explorer_sim.yaml`: `max_frontier_dist=15.0`, `min_frontier_dist=0.9`, `min_frontier_size=5`, `clearance_margin_m=0.05`, `use_path_distance=false` | `mapper_params_online_async_sim.yaml` / `nav2_params_explore_sim.yaml` |
 | `robot_explore.launch.py` | `max_frontier_dist=0.0`, `min_frontier_dist=0.5`, `preferred_goal_distance=2.0`, `blacklist_radius=0.5`, `frontier_buffer_cells=0`, `min_frontier_size=10`, `w_*=1.0`, `robot_radius=0.17`, `clearance_margin_m=0.20`; sets `slam_manager_node.map_persist_path` | `mapper_params_online_async.yaml`, `nav2_params_explore_real.yaml` |
 | `robot.launch.py` / `remote.launch.py` (`--unit`) | `explorer` unit: same values as `robot_explore` (`launch_units.EXPLORER_PARAMS`) | `slam`: `mapper_params_online_async.yaml`; `nav2`: `nav2_params_explore_real.yaml` |
 | `robot_nav.launch.py` | — | `nav2_params_localization_real.yaml` + `nav2_params_real.yaml`, static map `~/.dome/slam_maps/basement1.yaml` |
-| `sim_slam.launch.py` / `sim_nav2.launch.py` | — | `mapper_params_online_async_sim.yaml` / `nav2_params_explore_sim.yaml` |
-| `sim_robot.launch.py` | `world_name`, `urdf_name="minimal_sim.urdf"`, spawn z=0.05 | — |
 
 ---
 
@@ -232,32 +230,18 @@ All files in `launch/`. **Composed** = brings up a full stack (often via `bl.inc
 
 ### Simulation
 
-| File | Kind | Purpose |
-|---|---|---|
-| `sim_nav_full.launch.py` | composed | Single-command full sim stack; includes the four sim leaves in dependency order. **Everyday sim entry point.** |
-| `sim_robot.launch.py` | leaf | Gazebo + spawn + bridge + RSP + laser TF. Visible TF-correct robot, no slam/Nav2. |
-| `sim_slam.launch.py` | leaf | slam_toolbox online_async; split from sim_nav so `/map` can be confirmed before Nav2. |
-| `sim_nav2.launch.py` | leaf | Nav2 stack; split so it starts only after `/map` exists (else lifecycle abort). |
-| `sim_explore_node.launch.py` | leaf | explorer_manager_node only; needs sim_robot + sim_slam + sim_nav2 already up. Manual-debug counterpart of sim_nav_full's explorer. |
-| `sim_rviz.launch.py` | leaf | RViz2 with `use_sim_time`. Optional viz. |
+dome_nav's `sim_*.launch.py` files were deleted on 2026-12-10. The sim is
+dome2's `vm_sim.launch.py`, which includes the units above with `--sim True`
+(dome2 F06).
 
 ### Redundancy assessment
 
-- **`sim_explore_node.launch.py` ⇄ `sim_nav_full.launch.py:72-81` — real duplication.**
-  The explorer param block is copy-pasted in both (noted in §4). Only `sim_explore_node`'s
-  header even admits it ("same sim-only exploration defaults as sim_nav_full"). Change one,
-  the other drifts. **Candidate for dedupe**: factor the param dict into a shared helper both
-  include, or have `sim_nav_full` `bl.include(sim_explore_node)` like it does the other leaves.
-- **`just_explorer` vs `sim_explore_node`** — near-overlap (both = explorer-only). Not
-  redundant: `just_explorer` takes tuning as explicit args and is stack-agnostic;
-  `sim_explore_node` hard-codes sim defaults. Keep both, but `sim_explore_node` could become
-  a thin `just_explorer` wrapper.
 - **`robot_explore` vs `nav_experiment`** — overlap (both = slam + Nav2 + explorer). Not
   redundant: `nav_experiment` swaps configs via args for A/B testing; `robot_explore` is the
   fixed production stack. Purposeful split.
 - **Units vs `robot_explore`** — `slam` + `nav2` + `explorer` units start the same nodes
   as `robot_explore`, which is retired once that is demonstrated (F36 TF36.5).
 
-**Verdict**: one genuine redundancy — the duplicated sim explorer params
-(`sim_explore_node` ⇄ `sim_nav_full`). Everything else is intentional
-leaf/composed layering from the F13 T04 split.
+**Verdict**: the one genuine redundancy, the sim explorer params copied in
+`sim_explore_node` and `sim_nav_full`, went with those files (deleted
+2026-12-10; the sim tuning is now `config/explorer_sim.yaml`).

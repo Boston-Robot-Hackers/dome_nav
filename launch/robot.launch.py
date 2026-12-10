@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # robot.launch.py — dome_nav on the physical robot: one launch unit per include
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-11-17
-# Updated: 2026-11-24
+# Updated: 2026-12-10
 # Open Source Under MIT license
 #
 # Usage:
@@ -42,6 +42,8 @@ def robot_launch(
     max_explore_radius: float = 0.0,
     blacklist_radius: float = 0.5,
     log_level: str = "warn",
+    sim: bool = False,
+    explore_params: str = "",
 ):
     """Start one robot-side unit.
 
@@ -63,10 +65,26 @@ def robot_launch(
         nav2 only: ROS log level for the Nav2 nodes ("debug", "info", "warn",
         "error", "fatal"). Default "warn" keeps the log to dome_nav's events;
         use "info" or "debug" when debugging Nav2.
+    sim : bool
+        Use the Gazebo sim's params for slam, Nav2 and the explorer
+        (dome2's vm_sim.launch.py sets it). Separate from sim_time, which
+        is only the clock: a bag replay uses sim time with real params.
+    explore_params : str
+        Explorer only: a params file in dome_nav's config/ to tune it with,
+        in place of the built-in tuning, e.g. explorer_sim.yaml. Comparing
+        two tunings means two runs with two files.
     """
     start_unit(
         BetterLaunch(),
         unit,
         ROBOT_UNITS,
-        UnitArgs(map_name, sim_time, max_explore_radius, blacklist_radius, log_level),
+        UnitArgs(
+            map_name,
+            sim_time,
+            max_explore_radius,
+            blacklist_radius,
+            log_level,
+            sim,
+            explore_params,
+        ),
     )

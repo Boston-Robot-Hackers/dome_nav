@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_launch_units — each launch unit starts exactly its own nodes (F36)
 # Author: Pito Salas and Claude Code
-# Version: 5
+# Version: 6
 # Created: 2026-11-23
-# Updated: 2026-12-04
+# Updated: 2026-12-10
 # Open Source Under MIT license
 """Tests for `dome_nav.launch_units` with a fake BetterLaunch.
 
@@ -204,3 +204,55 @@ class TestStartUnit:
 
     def test_every_unit_is_offered_on_the_robot(self):
         assert set(UNITS) == set(ROBOT_UNITS)
+
+
+class TestSim:
+    """`sim` picks the Gazebo sim's params; `sim_time` alone does not (dome2 F06)."""
+
+    def test_sim_time_alone_keeps_real_params(self):
+        bl = run("nav2", unit_args(sim_time=True))
+        assert bl.includes[0][2]["params_file"] == NAV2_PARAMS
+
+    def test_sim_selects_sim_slam_params(self):
+        bl = run("slam", dataclasses.replace(unit_args(), sim=True))
+        assert bl.includes[0][2]["slam_params_file"] == (
+            "/share/dome_nav/mapper_params_online_async_sim.yaml"
+        )
+
+    def test_sim_selects_sim_nav2_params(self):
+        bl = run("nav2", dataclasses.replace(unit_args(), sim=True))
+        assert bl.includes[0][2]["params_file"] == (
+            "/share/dome_nav/nav2_params_explore_sim.yaml"
+        )
+
+    def test_sim_explorer_tuned_from_file(self):
+        (node,) = run("explorer", dataclasses.replace(unit_args(), sim=True)).nodes
+        assert node[2]["param_files"] == ["/share/dome_nav/explorer_sim.yaml"]
+        assert not EXPLORER_PARAMS.keys() & node[2]["params"].keys()
+
+    def test_explore_params_file_wins(self):
+        args = dataclasses.replace(
+            unit_args(), sim=True, explore_params="explorer_wide.yaml"
+        )
+        (node,) = run("explorer", args).nodes
+        assert node[2]["param_files"] == ["/share/dome_nav/explorer_wide.yaml"]
+
+    def test_robot_explorer_has_no_params_file(self):
+        (node,) = run("explorer").nodes
+        assert node[2]["param_files"] == []
+        assert EXPLORER_PARAMS.items() <= node[2]["params"].items()
+
+
+def test_sim_explorer_file_names_known_parameters():
+    """Every key in explorer_sim.yaml is one the explorer declares."""
+    config = Path(__file__).parent.parent / "config" / "explorer_sim.yaml"
+    tuning = yaml.safe_load(config.read_text())["/**"]["ros__parameters"]
+    declared = {field.name for field in dataclasses.fields(FrontierParams)}
+    assert tuning.keys() <= declared | EXPLORER_PARAMS.keys()
+
+
+def test_sim_collision_monitor_feeds_twist_mux():
+    config = Path(__file__).parent.parent / "config" / "nav2_params_explore_sim.yaml"
+    params = yaml.safe_load(config.read_text())
+    monitor = params["collision_monitor"]["ros__parameters"]
+    assert monitor["cmd_vel_out_topic"] == "cmd_vel_nav2"
