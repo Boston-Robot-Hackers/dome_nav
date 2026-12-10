@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # robot.launch.py — dome_nav on the physical robot: one launch unit per include
 # Author: Pito Salas and Claude Code
-# Version: 4
+# Version: 5
 # Created: 2026-11-17
 # Updated: 2026-12-10
 # Open Source Under MIT license
@@ -10,12 +10,13 @@
 #   bl dome_nav robot.launch.py --map_name <name>                  # slam unit
 #   bl dome_nav robot.launch.py --unit nav2                        # Nav2 only
 #   bl dome_nav robot.launch.py --unit explorer --map_name <name>  # explorer only
+#   bl dome_nav robot.launch.py --unit depth_cloud                 # depth points (needs dome_vision)
 #   bl dome2 explore.launch.py --map_name <name>                   # slam, nav2, explorer
 """Start one of dome_nav's robot-capable launch units (F36).
 
 A unit is a group of nodes placed as one; see `dome_nav.launch_units`. This
-file offers every unit that can run on the robot: `slam`, `nav2` and
-`explorer`. Modes are combinations of units chosen in dome2, e.g. its
+file offers every unit that can run on the robot: `slam`, `nav2`,
+`explorer`, `announcer` and `depth_cloud`. Modes are combinations of units chosen in dome2, e.g. its
 `explore.launch.py` includes this file once per unit, with `unit=`.
 
 `nav2` is robot-only for now (it includes the safety stop) and uses the
@@ -31,7 +32,7 @@ from better_launch import BetterLaunch, launch_this
 
 from dome_nav.launch_units import UnitArgs, start_unit
 
-ROBOT_UNITS = ("slam", "nav2", "explorer", "announcer")
+ROBOT_UNITS = ("slam", "nav2", "explorer", "announcer", "depth_cloud")
 
 
 @launch_this(ui=True)
@@ -50,7 +51,8 @@ def robot_launch(
     Parameters
     ----------
     unit : str
-        The unit to start: "slam", "nav2", "explorer" or "announcer".
+        The unit to start: "slam", "nav2", "explorer", "announcer" or
+        "depth_cloud".
     map_name : str
         Name of the map slam_manager saves and reloads, and the explorer
         records. Required by "slam" and "explorer".

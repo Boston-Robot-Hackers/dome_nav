@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # test_launch_units — each launch unit starts exactly its own nodes (F36)
 # Author: Pito Salas and Claude Code
-# Version: 6
+# Version: 7
 # Created: 2026-11-23
 # Updated: 2026-12-10
 # Open Source Under MIT license
@@ -27,7 +27,7 @@ from dome_nav.launch_units import (
     start_unit,
 )
 
-ROBOT_UNITS = ("slam", "nav2", "explorer", "announcer")
+ROBOT_UNITS = ("slam", "nav2", "explorer", "announcer", "depth_cloud")
 NAV2_PARAMS = "/share/dome_nav/nav2_params_explore_real.yaml"
 
 
@@ -185,6 +185,29 @@ class TestAnnouncer:
         bl = run("announcer", unit_args(map_name=""))
         assert bl.includes == []
         assert [node[:2] for node in bl.nodes] == [("dome_nav", "event_announcer_node")]
+
+
+class TestDepthCloud:
+    def test_starts_only_the_upstream_cloud_node_without_a_map_name(self):
+        bl = run("depth_cloud", unit_args(map_name=""))
+        assert bl.includes == []
+        assert [node[:2] for node in bl.nodes] == [
+            ("depth_image_proc", "point_cloud_xyz_node")
+        ]
+
+    def test_reads_the_small_depth_image_and_publishes_under_dome_nav(self):
+        remaps = run("depth_cloud").nodes[0][2]["remaps"]
+        assert remaps["image_rect"] == "/oak/depth_small"
+        assert remaps["points"] == "/dome_nav/depth_points"
+
+    def test_camera_info_is_the_depth_images_own_not_the_previews(self):
+        """Left alone, the node takes /oak/camera_info: another image's."""
+        remaps = run("depth_cloud").nodes[0][2]["remaps"]
+        assert remaps["/oak/camera_info"] == "/oak/depth_small/camera_info"
+
+    def test_sim_time_reaches_the_node(self):
+        (node,) = run("depth_cloud", unit_args(sim_time=True)).nodes
+        assert node[2]["use_sim_time"] is True
 
 
 class TestStartUnit:

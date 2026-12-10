@@ -8,9 +8,9 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ### Status when we left off (2026-12-10) — F37 started; its depth source exists
 
-- **F37 is approved (all steps).** TF37.0, the survey, is done
-  (`TF37-results.md`). **Next: TF37.1**, a point cloud from
-  `/oak/depth_small`; then TF37.2, the costmap source.
+- **F37 is approved (all steps).** TF37.0 (survey) and TF37.1 (the
+  `depth_cloud` unit, `/dome_nav/depth_points`) are done; TF37.1 is **not
+  committed**. **Next: TF37.2**, the costmap source; it needs base running.
 - **dome_vision now publishes what F37 needs** (its F73, closed):
   `/oak/depth_small`, 320x180 at 10 Hz, with its own camera info.
   `/oak/depth` itself shrank to 640x360.
@@ -43,8 +43,8 @@ rank file decides order across repos.
 
 **Approved**
 
-- **F37:** TF37.1 next (point cloud), then TF37.2 (costmap source). TF37.5,
-  the demo, moves the robot.
+- **F37:** TF37.2 next (costmap source; needs base for TF). TF37.5, the
+  demo, moves the robot.
 - **F53** (was F52): one explore run (`up1`) on the second floor, robot +
   VM. TF53.0 done; preflight and discovery done (`TF53-results.md`). Next:
   block the stairs (TF53.1), reach check, run.

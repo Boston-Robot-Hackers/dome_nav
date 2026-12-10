@@ -75,6 +75,7 @@ voice and CLI commands live in **dome_mission** (F35).
 | `slam_manager_node` | Either | Where it runs is where maps are saved (**OPEN**) |
 | `explorer_manager_node` | Either | 1 Hz, latency-tolerant; pulls full grids while exploring |
 | `map_server`, `amcl` (`nav` mode) | Either | — |
+| `depth_cloud` (upstream `point_cloud_xyz_node`, F37) | Robot only | Feeds the local costmap; the cloud is too big to send over wifi |
 
 **Placement maps onto dome2's launch files** (decided 2026-11-23; dome2's
 files redone 2026-12-05, its F13):
@@ -247,12 +248,18 @@ by dome2's `test/test_launch_conventions.py`). What it means for dome_nav:
   explorer and slam_manager, identical to the telemetry row (F38).
 - `/announcement` (`dome_voice_msgs/Announcement`) — `event_announcer`'s spoken
   phrase for each event (`announcer` unit, robot). dome_voice speaks it.
+- `/dome_nav/depth_points` (PointCloud2, frame `camera_link`) — the
+  `depth_cloud` unit, from dome_vision's small depth image (F37). Only
+  while something subscribes.
 - `map → odom` TF — slam_toolbox (`slam`, `explore`) or amcl (`nav`).
 
 ### Subscribed
 
 - `/scan` (LaserScan), `/odom` (Odometry), TF `odom → base_link` — from the
   robot base (dome2 / linorobot2).
+- `depth_cloud` unit: `/oak/depth_small` and `/oak/depth_small/camera_info`
+  from dome_vision. Optional: without dome_vision the unit publishes
+  nothing and Nav2 runs as before.
 - Explorer, only while a session runs: `/map`, `/global_costmap/costmap`,
   `/local_costmap/costmap`, TF `map → base_link`.
 

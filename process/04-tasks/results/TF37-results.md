@@ -59,3 +59,35 @@ Floor height above where the URDF puts the floor, by distance ahead of
   made small before it crosses DDS, which only dome_vision can do.
 - **Not measured:** TF `base_link` to `camera_link` live (base was not
   running; the URDF was read instead), and CPU with Nav2 running.
+
+## TF37.1 — Depth → point cloud (2026-12-10)
+
+`bl dome_nav robot.launch.py --unit depth_cloud`, with dome_vision running
+alone (no base, so no TF and no costmap yet).
+
+| | |
+|---|---|
+| `/dome_nav/depth_points` | 320x180 organised cloud, `x y z` floats, frame `camera_link` |
+| Rate | 10.0 Hz |
+| Size | 921,600 bytes a message; invalid pixels are NaN (about 45,900 real points) |
+| Nearest point | 0.197 m |
+| CPU, percent of one core | cloud node 2.4, dome_vision 13.8, a Python subscriber 2.6 |
+
+Three things had to be right before any cloud came out:
+
+- **Topic names.** On Kilted the node subscribes to `image_rect` and
+  `camera_info`, not `depth/image_rect`.
+- **The camera info trap.** The node looks for camera info beside the
+  image, which for `/oak/depth_small` is `/oak/camera_info`: the colour
+  preview's. It subscribed to that without complaint. The unit remaps
+  `/oak/camera_info` to `/oak/depth_small/camera_info`, and a test holds it.
+- **QoS.** The node subscribes to camera info *reliably*, and dome_vision
+  published it best-effort, so the two never paired (10 images, 0 camera
+  infos). dome_vision now publishes that one topic reliably.
+
+**Not measured:** the cloud in `base_link` (needs base for TF), and CPU
+with Nav2 reading it. The cloud is eight times the size of the depth image
+it comes from; if moving it to the costmap costs too much, the options are
+a larger `depth_small_factor` in dome_vision or loading the node into
+Nav2's container.
+

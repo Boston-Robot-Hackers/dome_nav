@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # launch_units — dome_nav's separately placeable launch units (F36)
 # Author: Pito Salas and Claude Code
-# Version: 7
+# Version: 8
 # Created: 2026-11-23
 # Updated: 2026-12-10
 # Open Source Under MIT license
@@ -18,6 +18,7 @@ the functions here, so the two files can't drift apart.
 | `nav2` | upstream `navigation_launch.py`, whole, in one container | robot only, for now |
 | `explorer` | explorer_manager_node | either |
 | `announcer` | event_announcer_node (speaks `/dome_nav/events`) | robot, next to speech_output |
+| `depth_cloud` | upstream `point_cloud_xyz_node` (dome_vision's small depth image → points) | robot only |
 
 `nav2` is robot-only because upstream `navigation_launch.py` also starts the
 robot-only safety stop (`collision_monitor`); splitting it is deferred. It
@@ -88,6 +89,11 @@ EXPLORER_PARAMS = {
 NAV2_EXPLORE_CONFIG = "nav2_params_explore_real.yaml"
 NAV2_SIM_CONFIG = "nav2_params_explore_sim.yaml"
 NAV2_CONTAINER = "nav2_container"
+
+# dome_vision's small depth image and the cloud made from it (F37)
+DEPTH_IMAGE_TOPIC = "/oak/depth_small"
+DEPTH_CAMERA_INFO_TOPIC = "/oak/depth_small/camera_info"
+DEPTH_POINTS_TOPIC = "/dome_nav/depth_points"
 SLAM_CONFIG = "mapper_params_online_async.yaml"
 SLAM_SIM_CONFIG = "mapper_params_online_async_sim.yaml"
 EXPLORER_SIM_CONFIG = "explorer_sim.yaml"
@@ -190,11 +196,33 @@ def start_announcer(bl, unit_args: UnitArgs) -> None:
     )
 
 
+def start_depth_cloud(bl, unit_args: UnitArgs) -> None:
+    """Points from dome_vision's small depth image, for low obstacles (F37).
+
+    The upstream node looks for its camera info beside the image, which here
+    is `/oak/camera_info`: the colour preview's, a different image. The second
+    remap points it at the depth image's own. Without it the cloud is built,
+    silently, with the wrong intrinsics.
+    """
+    bl.node(
+        "depth_image_proc",
+        "point_cloud_xyz_node",
+        name="depth_cloud",
+        remaps={
+            "image_rect": DEPTH_IMAGE_TOPIC,
+            "/oak/camera_info": DEPTH_CAMERA_INFO_TOPIC,
+            "points": DEPTH_POINTS_TOPIC,
+        },
+        use_sim_time=unit_args.sim_time,
+    )
+
+
 UNITS = {
     "slam": start_slam,
     "nav2": start_nav2,
     "explorer": start_explorer,
     "announcer": start_announcer,
+    "depth_cloud": start_depth_cloud,
 }
 
 

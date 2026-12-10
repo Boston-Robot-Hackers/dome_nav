@@ -69,6 +69,7 @@ bl dome_nav robot_nav.launch.py                                  # nav: AMCL (un
 bl dome_nav robot.launch.py --unit nav2
 bl dome_nav robot.launch.py --unit nav2 --log_level info   # full Nav2 output (default warn, F38)
 bl dome_nav robot.launch.py --unit announcer               # speak /dome_nav/events (needs dome_voice speech_output)
+bl dome_nav robot.launch.py --unit depth_cloud             # /dome_nav/depth_points from dome_vision's /oak/depth_small (F37)
 
 # Sim: dome2's vm_sim.launch.py (dome2 F06; dome_nav's sim_* files were
 # deleted 2026-12-10). It includes the units above with --sim True, which
@@ -100,6 +101,14 @@ component in `nav2_container`:
 
 `nav_experiment`, `nav2_experiment_navigation` and `just_explorer` were deleted
 on 2026-11-19 (dome2 F05, TF05.3). Git history keeps them.
+
+**`bl` needs a terminal.** Started from a script or an assistant's shell it
+exits at once ("cannot schedule new futures after interpreter shutdown").
+Give it one with `script`:
+
+```bash
+script -qfc "bl dome_nav robot.launch.py --unit depth_cloud" /tmp/bl.log
+```
 
 ## Cross-machine and dome2 commands
 
