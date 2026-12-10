@@ -80,6 +80,7 @@ EXPLORER_PARAMS = {
     "robot_radius": 0.17,
     "clearance_margin_m": 0.20,
     "use_path_distance": True,
+    "look_pass": False,
 }
 
 NAV2_EXPLORE_CONFIG = "nav2_params_explore_real.yaml"
