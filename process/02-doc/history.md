@@ -4,6 +4,42 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## Status carried out of current.md (2026-12-10): the 2026-12-08 handoff
+
+- **Backlog cleanup.** F05, F09, F10, F26, F28, F32 and F40 were deleted
+  as obsolete (git keeps them); F43 is deferred behind `dome_telemetry`
+  F04. Feature numbers now have gaps; the next is F52.
+- **I25 and I34 are fixed and closed.** The failure dump gives the
+  `ExploreArea` command, `paused_on_failure` is gone, and a session start
+  now waits for the previous teardown (`session_lock`).
+- **`ExplorationContext` / `ExplorationAlgorithm` are now `ExploreContext`
+  / `ExploreAlgorithm`.** A misspelt optional hook raises (`OPTIONAL_HOOKS`).
+- **First real rooms files:** `.rooms.yaml` and `.rooms.png` now sit
+  beside `fri01`, `thu11`, `kitchen`, `survey1`, `survey2` and
+  `base2`–`base4`. The user found the pictures correct (`TF48-results.md`).
+- **F51 filed, not approved:** the rest of the hierarchical map. TF51.0
+  (three decisions) is done and recorded in `design-survey.md` §7.
+- **F37 and F50 are back in `notdone/`**, neither approved to start. F50's
+  TF50.0 is partly done (`TF50-results.md`); TF50.1 needs the user.
+- **F49 stays deferred;** its candidate pictures are in `scratchpad/tf49/`.
+- **I22 and I24 have findings** in their issue files; both still open.
+- **Sim config changed, not yet run in sim:** lidar 455 samples, slam
+  `minimum_travel_distance` 0.3 (`chores.md`).
+- **The VM still has a hand edit:** `"look_pass": False` in its
+  `EXPLORER_PARAMS`. Pull and rebuild there, and drop the line.
+- **Bags:** `base2`–`base4`, `f36replay_keep`, `f37replay_run6`,
+  `tf08_frontiers`. No depth recording exists.
+- **Map names taken:** `survey1`, `survey2`, `thu08`, `thu11`, `fri01`,
+  `f11`, `f112`, `f11b`–`f11f`, `f14`, `kitchen`, `test1`, `base1`–`base4`;
+  in sim `tf477on`, `tf477on2`, `tf477off2`. A reused name resumes the old
+  map. `base1` is smeared and not a baseline.
+- **Stale literate docs:** `02`, `04`, `06`–`11`, `13`, `X05`–`X08`,
+  `X10`–`X14`; `path_distance.py`, `snapshot_record.py`, `look_pass.py`,
+  `look_points.py` and the four `room_*` modules have none.
+
+**Goal:** a *hierarchical map* (rooms, doors, all obstacles), not faster
+exploration. Plan in `design-survey.md` (decisions §7); what is left is F51.
+
 ## 2026-12-08 — F48 closed; backlog cleanup; I25 and I34 fixed; F51 filed
 
 - **F48 closed:** rooms and doors from a saved map (`tools/build_rooms.py`,

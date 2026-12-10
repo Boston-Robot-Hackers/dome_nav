@@ -9,14 +9,14 @@ Each step is numbered `TFNN.N`, matching this file's own `TFNN` (e.g. `TF03.0`,
 
 For each task step, add a test when feasible. If not feasible, note why.
 
-**Deferred 2026-11-23** by the user; moved back to `notdone/` 2026-12-08. Not started, and not approved to start.
+**Deferred 2026-11-23** by the user; moved back to `notdone/` 2026-12-08. Approved to start 2026-12-10 (all steps).
 
 ## Status
 
 | Step | Title | Status |
 |---|---|---|
-| TF37.0 | Survey the depth stream on the robot | not done |
-| TF37.1 | Depth → point cloud | not done |
+| TF37.0 | Survey the depth stream on the robot | done 2026-12-10 |
+| TF37.1 | Depth → point cloud | waiting on dome_vision/F73 |
 | TF37.2 | Cloud as a local-costmap observation source | not done |
 | TF37.3 | Optional `collision_monitor` source | not done |
 | TF37.4 | Test-writing pass | not done |
@@ -38,8 +38,11 @@ Record findings in `process/02-doc/notes.md`.
 ## TF37.1 — Depth → point cloud
 
 **Description**: Start `depth_image_proc` `point_cloud_xyz` (outside package)
-from a dome_nav launch unit, remapped to the depth topic and camera info
-found in TF37.0. Downsample to keep CPU in check.
+from a dome_nav launch unit, remapped to `/oak/depth_small` and
+`/oak/depth_small/camera_info`. Those come from **dome_vision/F73** (decided
+2026-12-10, after TF37.0 found `/oak/camera_info` does not match
+`/oak/depth` and the full frame is too heavy to move). The cloud is already
+small (320x180), so no further downsampling is planned.
 
 **Test**: a launch-unit test with the fake `BetterLaunch` (as
 `test_launch_units.py`): the unit starts the converter with the expected

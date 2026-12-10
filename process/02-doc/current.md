@@ -6,46 +6,48 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Status when we left off (2026-12-08) — backlog cleaned; F51 filed
+### Status when we left off (2026-12-10) — F37 started; its depth source exists
 
-- **Backlog cleanup.** F05, F09, F10, F26, F28, F32 and F40 were deleted
-  as obsolete (git keeps them); F43 is deferred behind `dome_telemetry`
-  F04. Feature numbers now have gaps; the next is F52.
-- **I25 and I34 are fixed and closed.** The failure dump gives the
-  `ExploreArea` command, `paused_on_failure` is gone, and a session start
-  now waits for the previous teardown (`session_lock`).
-- **`ExplorationContext` / `ExplorationAlgorithm` are now `ExploreContext`
-  / `ExploreAlgorithm`.** A misspelt optional hook raises (`OPTIONAL_HOOKS`).
-- **First real rooms files:** `.rooms.yaml` and `.rooms.png` now sit
-  beside `fri01`, `thu11`, `kitchen`, `survey1`, `survey2` and
-  `base2`–`base4`. The user found the pictures correct (`TF48-results.md`).
-- **F51 filed, not approved:** the rest of the hierarchical map. TF51.0
-  (three decisions) is done and recorded in `design-survey.md` §7.
-- **F37 and F50 are back in `notdone/`**, neither approved to start. F50's
-  TF50.0 is partly done (`TF50-results.md`); TF50.1 needs the user.
-- **F49 stays deferred;** its candidate pictures are in `scratchpad/tf49/`.
-- **I22 and I24 have findings** in their issue files; both still open.
-- **Sim config changed, not yet run in sim:** lidar 455 samples, slam
-  `minimum_travel_distance` 0.3 (`chores.md`).
-- **The VM still has a hand edit:** `"look_pass": False` in its
-  `EXPLORER_PARAMS`. Pull and rebuild there, and drop the line.
-- **Bags:** `base2`–`base4`, `f36replay_keep`, `f37replay_run6`,
-  `tf08_frontiers`. No depth recording exists.
-- **Map names taken:** `survey1`, `survey2`, `thu08`, `thu11`, `fri01`,
-  `f11`, `f112`, `f11b`–`f11f`, `f14`, `kitchen`, `test1`, `base1`–`base4`;
-  in sim `tf477on`, `tf477on2`, `tf477off2`. A reused name resumes the old
-  map. `base1` is smeared and not a baseline.
-- **Stale literate docs:** `02`, `04`, `06`–`11`, `13`, `X05`–`X08`,
-  `X10`–`X14`; `path_distance.py`, `snapshot_record.py`, `look_pass.py`,
-  `look_points.py` and the four `room_*` modules have none.
+- **F37 is approved (all steps).** TF37.0, the survey, is done
+  (`TF37-results.md`). **Next: TF37.1**, a point cloud from
+  `/oak/depth_small`; then TF37.2, the costmap source.
+- **dome_vision now publishes what F37 needs** (its F73, closed):
+  `/oak/depth_small`, 320x180 at 10 Hz, with its own camera info.
+  `/oak/depth` itself shrank to 640x360.
+- **dome_vision's focal length was wrong by 1.32** (its I08, fixed). The
+  camera pitch is now 4.0 degrees down, in dome2's URDFs; restart base to
+  pick it up. Lens height taped at 145 mm.
+- **Seen on the robot:** depth marks a can at 20 cm, the floor is flat to a
+  few mm out to 1.5 m, and the nearest floor in view is 0.44 m ahead of
+  `base_link` (`notes.md`, *OAK-D depth stream*).
+- **Spec has a new section, *Floor hazards*:** low obstacles (F37), wires
+  and clutter, carpet; the last two wanted, not designed. A ToF ring
+  (VL53L8CX) is under consideration for the sides and rear.
+- **The second-floor run is now F53, was F52.** The VM pushed its own F52
+  (faster on long goals) first. Still approved; nothing done on it today.
+- **Pulled from the VM today:** sim through `robot.launch.py` units, the
+  `house` world, I35. The `sim_*` launches and sim URDFs left this repo.
+- **Carried over, unchecked today:** the VM's `"look_pass": False` hand
+  edit; sim lidar 455 samples and slam `minimum_travel_distance` 0.3 not
+  yet run in sim. Bags and taken map names: `history.md`, 2026-12-08.
+- **Stale literate docs:** as on 2026-12-08, plus whatever the VM's launch
+  changes touched; run `/literate` when wanted.
 
 **Goal:** a *hierarchical map* (rooms, doors, all obstacles), not faster
 exploration. Plan in `design-survey.md` (decisions §7); what is left is F51.
 
 ### Next
 
-**Approved to start: nothing.** Grouped by what each item waits on; the
+**Approved to start: F37 (all steps, 2026-12-10) and F53 (2026-12-09).** Grouped by what each item waits on; the
 rank file decides order across repos.
+
+**Approved**
+
+- **F37:** TF37.1 next (point cloud), then TF37.2 (costmap source). TF37.5,
+  the demo, moves the robot.
+- **F53** (was F52): one explore run (`up1`) on the second floor, robot +
+  VM. TF53.0 done; preflight and discovery done (`TF53-results.md`). Next:
+  block the stairs (TF53.1), reach check, run.
 
 **Ready, not approved**
 
@@ -73,7 +75,10 @@ rank file decides order across repos.
 - **`expbegin.bash`, `expend.bash`, `expresume.bash`** post to `/intent`,
   which dome_nav no longer reads. Delete or keep?
 - **F42:** keep or revert.
-- **Rank file:** F37, F50 and F51 are unranked; I33's `Now` line is stale.
+- **Rank file:** F37, F50, F51 and F53 are unranked; I33's `Now` line is stale.
+- **Carpet:** avoid it, drive differently on it, or only record it? (spec
+  open decision 7.)
+- **ToF ring:** buy four VL53L8CX carriers for the sides and rear, or not.
 - **Blacklist near-duplicates chore:** nothing piles up (6 entries at most
   in 15 runs). Delete the chore?
 - **Frontier markers:** draw unusable frontiers in another colour?
@@ -96,15 +101,16 @@ rank file decides order across repos.
 
 ### Cross-repo
 
-- **`dome_vision`:** `/oak/camera_info` does not describe the depth image
-  (`design-survey.md` §6). Not filed there.
 - **`dome_mission` I02:** no `/amcl_pose` in the explore stack; its fix
   needs I13.
 
 ### Open features (`process/03-features/notdone/`)
 
+- **F53 (high, was F52):** one explore run on the second floor. Approved.
+- **F52:** drive faster on long goals. From the VM; three decisions open,
+  not approved.
 - **F51 (high):** the rest of the hierarchical map. Not approved.
-- **F37:** low obstacles from OAK-D depth; its detector is shared with F51.
+- **F37:** low obstacles from OAK-D depth. Approved; TF37.0 done.
 - **F50 (low):** "no goals left" only on a fresh map (I33 item 3).
 - **F15:** T05 live verify.
 - **F36:** robot + VM run; TF36.3 blocked on I13.
@@ -131,4 +137,5 @@ rank file decides order across repos.
 - **I30 (low):** shutdown map save; fix committed, not confirmed live.
 - **I31 (medium):** the `nav2` unit started alone often hangs.
 - **I33:** config fixed; the rest is F50.
+- **I35:** a goal at the map's edge floods NavFn errors (from the VM).
 - **I15** (clean stop mid-session) still needs a live check; in `closed/`.

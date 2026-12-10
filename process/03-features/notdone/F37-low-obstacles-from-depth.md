@@ -1,3 +1,10 @@
+<style>
+p { margin-bottom: 1.2em; }
+</style>
+
+# My doc
+...
+
 # Feature description for feature F37
 
 Feature file name must be `FNN-<slug>.md` where `NN` matches the feature number.
@@ -32,8 +39,9 @@ so low obstacles get marked (and cleared) in the local costmap.
 
 ### Approach
 
-- **Source:** dome_vision already publishes `/oak/depth` (`sensor_msgs/Image`)
-  when run with `--depth true` (its default). No dome_vision change expected.
+- **Source:** `/oak/depth_small` and its own camera info, from
+  **dome_vision/F73** (decided 2026-12-10). The full `/oak/depth` is 4.1 MB a
+  message and has no matching camera info (TF37.0).
 - **Conversion:** depth image + camera info → `PointCloud2`, with
   `depth_image_proc`'s `point_cloud_xyz` (an outside package, which the stack
   launch convention allows dome_nav to start).

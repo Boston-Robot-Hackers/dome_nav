@@ -454,6 +454,38 @@ unchanged either way.
 
 ---
 
+## Floor hazards (wanted; only the first is designed)
+
+Added 2026-12-10. The 2D lidar sees one slice about 0.175 m above the
+floor, so the floor itself is unseen. Three things are wanted, in the order
+they are understood.
+
+- **Low obstacles (F37, in progress).** Anything about 3 cm or taller and
+  below the lidar plane is marked in the local costmap from the OAK-D's
+  depth, through a small depth image from dome_vision (dome_vision/F73).
+- **Wires and flat clutter (wanted, not designed).** A cable is 5 to 8 mm
+  tall, which is inside the depth noise on the floor (TF37.0), so depth
+  cannot see it. The likely route is the colour image: dome_vision detects
+  it, and dome_nav marks the costmap from the detection projected onto the
+  floor plane. The detector would come from open-ended object discovery
+  (dome2 `design-object-discovery.md`), which is planned to replace the
+  can/cup model, not from a new trained class. No feature filed.
+- **Carpet (wanted, not designed).** Carpet is not an obstacle and depth
+  does not show it. Candidate signals are the colour image (floor texture)
+  and the robot's own motion (odometry against scan match, IMU, motor
+  current), which only sees carpet once the robot is on it. No feature
+  filed.
+
+**Boundaries that hold for all three:**
+
+- dome_nav consumes topics; it does not run the camera or a detector.
+- Nav2 must still run without dome_vision: every such source is optional.
+- A ToF ring (Pololu VL53L8CX carriers) is under consideration for the near
+  field and the rear, where the camera is blind. It would feed the same
+  costmap sources. Not decided.
+
+---
+
 ## Open decisions
 
 1. **Remote host:** confirm the dev VM is the intended remote host for nav.
@@ -469,3 +501,6 @@ unchanged either way.
    saves the map, not only `EXPLORED_DONE`.
 6. **`nav` map:** make the map name a launch arg instead of hard-coded
    `basement1`?
+7. **Carpet:** is it to be avoided, driven on differently, or only
+   recorded in the map? That decides whether it must be seen ahead (camera)
+   or can be learned underfoot (motion). See *Floor hazards*.

@@ -455,6 +455,42 @@ confirmed in the URDF, not measured):
   robot. Claude sessions on the robot cannot reach the VM; copy files over
   with `scp` to the robot's `/tmp`.
 
+## OAK-D depth stream (TF37.0, measured 2026-12-10)
+
+Measured on the robot with dome_vision alone (`roboflow_oak.yaml`, depth on);
+the code facts are from `dome_vision/pipeline.py` and `dome_vision_ros/node.py`.
+Raw numbers: `process/04-tasks/results/TF37-results.md`.
+
+- **`/oak/depth` is 640x360 since dome_vision F73** (it was 1920x1080, 4.1 MB
+  a message, when measured), `16UC1` in millimetres, 10 Hz, frame
+  `camera_link`, QoS best-effort. Published only while something subscribes.
+- **Depth is aligned to the RGB camera** (`setDepthAlign(CAM_A)`), at the
+  full 1080p frame, not the 512x512 preview.
+- **`/oak/camera_info` describes the 512x512 preview, not the depth image.**
+  Use `/oak/depth_small/camera_info` with `/oak/depth_small` (dome_vision
+  F73): 320x180, `fx` 228.9. Until 2026-12-10 `/oak/camera_info` also had a
+  focal length 1.32 times too small (dome_vision I08, fixed).
+- **`camera_link` is an optical frame** (z forward, x right, y down). URDF
+  joint `base_link_to_camera_link`: xyz `0.13 0 0.075`, pitched 4.0 degrees
+  down. The TF comes from dome2's `base.launch.py`, not from dome_vision.
+- **The floor is a flat plane to within a few millimetres out to 1.5 m**, so
+  a height cut-off of about 3 cm is workable there. Past 2.5 m it is too
+  noisy.
+- **Camera pose, checked 2026-12-10:** lens 145 mm above the floor by tape;
+  floor fits give 142 mm and 3.9 to 4.15 degrees of pitch. The URDF was 5.0
+  and is now 4.0. The 0.3 degree spread between fits is 8 mm of floor height
+  at 1.5 m; allow for it in the height cut-off.
+- **The nearest floor the camera sees is 0.44 m ahead of `base_link`**
+  (0.27 m ahead of the robot's edge). Closer low obstacles are below the
+  image. Depth itself reads down to 0.2 m (an object at 20 cm read 209 mm).
+- **Corrected 2026-12-10:** an earlier version of this section said the
+  camera sat 4 cm higher than the URDF. That came from the wrong focal
+  length.
+- **Pi CPU (percent of one core; the Pi has four):** dome_vision 12 with no
+  depth subscriber, 23 with one; a Python subscriber that only receives the
+  image and strides it costs 16 more. So moving full-size depth over DDS
+  costs about 27 before any point cloud is built.
+
 ## Wanted but not on Kilted (revisit on a Lyrical move)
 
 **Decision 2026-11-23: stay on Kilted for now.** Kilted's EOL is ~Nov–Dec
