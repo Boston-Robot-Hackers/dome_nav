@@ -29,6 +29,8 @@ setup(
             "slam_manager_node = dome_nav.slam_manager_node:main",
             "explorer_manager_node = dome_nav.explorer_manager_node:main",
             "event_announcer_node = dome_nav.event_announcer_node:main",
+            "depth_cloud_node = dome_nav.depth_cloud_node:main",
+            "floor_clutter_node = dome_nav.floor_clutter_node:main",
         ],
     },
 )

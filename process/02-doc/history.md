@@ -4,6 +4,20 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## F54 built, F37's stray filter built (2026-12-11)
+
+- **F37, TF37.2:** `depth_cloud_node` replaced the upstream cloud node. It
+  marks only with readings steady in the band for 3 frames, which removes
+  most strays from an empty floor. It drops a narrow object while the robot
+  turns. Not yet checked in the costmap (`TF37-results.md`).
+- **F54, TF54.0 to TF54.2:** floor images captured, the rule settled by hand
+  and by a live drive, and the design approved: a dome_nav unit, its own
+  costmap layer, 0.7 m, steer around with no stop.
+- **F54, TF54.3 and TF54.4:** the `floor_clutter` unit and `clutter_layer`
+  built, checked with made-up images only (`TF54-results.md`).
+- **A drive stalled from 16:52 to 16:57** when the robot's WiFi stopped
+  carrying traffic. Nodes froze for up to 19 s; the Pi did not crash.
+
 ## Status carried out of current.md (2026-12-10, second checkpoint)
 
 - **F37 is approved (all steps).** TF37.0 (survey) and TF37.1 (the

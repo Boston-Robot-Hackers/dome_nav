@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # robot.launch.py — dome_nav on the physical robot: one launch unit per include
 # Author: Pito Salas and Claude Code
-# Version: 5
+# Version: 6
 # Created: 2026-11-17
-# Updated: 2026-12-10
+# Updated: 2026-12-11
 # Open Source Under MIT license
 #
 # Usage:
@@ -11,13 +11,15 @@
 #   bl dome_nav robot.launch.py --unit nav2                        # Nav2 only
 #   bl dome_nav robot.launch.py --unit explorer --map_name <name>  # explorer only
 #   bl dome_nav robot.launch.py --unit depth_cloud                 # depth points (needs dome_vision)
+#   bl dome_nav robot.launch.py --unit floor_clutter               # floor clutter (needs dome_vision)
 #   bl dome2 explore.launch.py --map_name <name>                   # slam, nav2, explorer
 """Start one of dome_nav's robot-capable launch units (F36).
 
 A unit is a group of nodes placed as one; see `dome_nav.launch_units`. This
 file offers every unit that can run on the robot: `slam`, `nav2`,
-`explorer`, `announcer` and `depth_cloud`. Modes are combinations of units chosen in dome2, e.g. its
-`explore.launch.py` includes this file once per unit, with `unit=`.
+`explorer`, `announcer`, `depth_cloud` and `floor_clutter`. Modes are
+combinations of units chosen in dome2, e.g. its `explore.launch.py` includes
+this file once per unit, with `unit=`.
 
 `nav2` is robot-only for now (it includes the safety stop) and uses the
 explore config. The `localization` unit and nav mode return after dome_nav
@@ -32,7 +34,14 @@ from better_launch import BetterLaunch, launch_this
 
 from dome_nav.launch_units import UnitArgs, start_unit
 
-ROBOT_UNITS = ("slam", "nav2", "explorer", "announcer", "depth_cloud")
+ROBOT_UNITS = (
+    "slam",
+    "nav2",
+    "explorer",
+    "announcer",
+    "depth_cloud",
+    "floor_clutter",
+)
 
 
 @launch_this(ui=True)
@@ -51,8 +60,8 @@ def robot_launch(
     Parameters
     ----------
     unit : str
-        The unit to start: "slam", "nav2", "explorer", "announcer" or
-        "depth_cloud".
+        The unit to start: "slam", "nav2", "explorer", "announcer",
+        "depth_cloud" or "floor_clutter".
     map_name : str
         Name of the map slam_manager saves and reloads, and the explorer
         records. Required by "slam" and "explorer".

@@ -149,3 +149,112 @@ Eight readings of the empty floor at `min_obstacle_height: 0.06`: 5, 7, 8, 9,
 - Stray cells still appeared at 0.32–0.82 m in four of the eight readings.
 - **Put back to 0.04.** The strays are not a height problem; they need a
   filter on point count per cell.
+
+## TF37.2 — where the strays come from (2026-12-10, evening)
+
+40 full-size depth frames (640×360) of an empty carpet, robot still, vision
+alone. Each frame was shrunk 4× by the shipped rule and cut at 4 cm to 30 cm,
+within 1.5 m, using the URDF camera pose. Counts are blocks of the 160×90
+image, not costmap cells.
+
+### Not single pixels
+
+Keeping the 2nd, 3rd or 4th nearest pixel of each 4×4 block instead of the
+nearest: median 26, 22 and 18 marking blocks per frame, against 30. Most
+stray blocks hold four or more high pixels. **A change to the shrink rule
+does not fix it.**
+
+### They flicker
+
+| Distance ahead | Marked in one frame | Two frames in a row | Three in a row |
+|---|---|---|---|
+| under 0.8 m | median 4, in 85% of frames | in 10% of frames | never |
+| 0.8 to 1.2 m | median 4, in 85% | in 38% | in 24% (2 blocks at most) |
+| 1.2 to 1.5 m | median 21 | median 8 | median 3 |
+
+- The 1.2 to 1.5 m band is mostly a real thing: a pillar base and the gap
+  under a fridge at 1.6 to 1.9 m, whose readings drift inside the 1.5 m limit.
+- A median over 3 or 5 frames does not help (26 and 22): the stray blocks
+  mostly have no reading in the other frames, so there is nothing to outvote
+  them.
+
+### Where the near ones are
+
+- The bottom 40 rows of the depth image (floor at 0.34 to 0.36 m of depth)
+  have a reading in only 45 to 76% of frames; the rows above, 90 to 100%.
+- `extended_disparity` is already on, so this is not the 0.36 m limit.
+  Cause not established.
+
+### What it points to
+
+A filter in time: mark a block only if it read above the floor in 3 frames
+in a row (0.3 s at 10 Hz). Not tried on a moving robot, where the image
+shifts between frames. Not tried with a can in view.
+
+## TF37.2 — the filter replayed by hand, then built (2026-12-11)
+
+Captures of `/oak/depth_small` (160×90), replayed with the rule "inside the
+marking band (4 to 30 cm high, within 1.5 m) in the same block for 3 frames
+in a row". Yesterday's scripts and frames were lost to a reboot and rewritten.
+
+### Strays near the robot, robot still
+
+Share of frames with any mark under 0.8 m ahead, in four poses:
+
+| Pose | No filter | Three in a row |
+|---|---|---|
+| 1 (60 frames) | 53% | 3% |
+| 2 (100 frames) | 74% | 11% |
+| 3 (103 frames) | not recorded | 12% |
+| 4 (100 frames) | 99% | 24% (7 blocks at most) |
+
+The rule removes most strays, not all. What differs between poses is not
+established.
+
+### A can, robot still
+
+A can with its front 0.66 m from the lens (tape), 0.79 m from `base_link`.
+Depth put it at 0.78 to 0.83 m, 7 cm wide, 12 cm tall.
+
+- No filter: median 164 blocks. Three in a row: median 155, never under 146.
+- In a second capture at 1.04 m: 91% of its blocks kept.
+- The first mark is delayed by two frames (0.2 s).
+
+### A can, robot turning
+
+One full circle at 17 to 22 degrees a second; the can crossed the view in 5
+frames at full rate.
+
+- The image shifts 3.6 blocks a frame at 0.3 rad/s.
+- The rule kept 0 to 18 of the can's 110 or so blocks, about 10%.
+- **The rule drops a narrow object while the robot turns.** Five frames is a
+  small sample, but it agrees with the arithmetic.
+
+### A floor-cell rule, tried and not adopted
+
+The same rule on 5 cm floor squares, followed with odometry yaw:
+
+- Kept 73% of the can's blocks over the 8 frames it crossed the view.
+- Strays, robot still: 2%, 8% and **51%** of frames in poses 1 to 3 (the
+  image rule: 3%, 11%, 12%). The 51% is not explained; a likely cause is a
+  stray that moves between neighbouring blocks inside one square.
+
+### What was built
+
+`depth_cloud_node` (dome_nav) in place of `point_cloud_xyz_node`, with two
+clouds: every reading for clearing, the filtered readings for marking. The
+idea is that the costmap keeps a mark until a ray clears it, so a can marked
+while the robot is still stays marked through a turn. **Not yet checked in
+the costmap.**
+
+- **"Above the floor" alone was not enough.** The first version required
+  only a height over 4 cm in each of the 3 frames, and passed strays in 77%
+  of frames in pose 4: a pixel that sees a far wall and reads near for one
+  frame. Requiring the whole marking band in every frame gives 24%, the same
+  as the replay.
+- The node's code run on the four captures gives the replay's numbers
+  exactly (3%, 96% with the can, 54%, 24%).
+- Live in pose 4: both clouds at 10.0 Hz; 12,150 points in the clearing
+  cloud, 201 in the marking cloud; near marks in 25% of frames, 5 points at
+  most.
+- CPU: 10% of one core for the node; dome_vision 23%.

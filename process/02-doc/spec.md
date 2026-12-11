@@ -75,7 +75,8 @@ voice and CLI commands live in **dome_mission** (F35).
 | `slam_manager_node` | Either | Where it runs is where maps are saved (**OPEN**) |
 | `explorer_manager_node` | Either | 1 Hz, latency-tolerant; pulls full grids while exploring |
 | `map_server`, `amcl` (`nav` mode) | Either | — |
-| `depth_cloud` (upstream `point_cloud_xyz_node`, F37) | Robot only | Feeds the local costmap; the cloud is too big to send over wifi |
+| `depth_cloud` (`depth_cloud_node`, F37) | Robot only | Feeds the local costmap; the cloud is too big to send over wifi |
+| `floor_clutter` (`floor_clutter_node`, F54) | Robot only | Feeds the local costmap; needs the colour image at full rate |
 
 **Placement maps onto dome2's launch files** (decided 2026-11-23; dome2's
 files redone 2026-12-05, its F13):
@@ -249,8 +250,19 @@ by dome2's `test/test_launch_conventions.py`). What it means for dome_nav:
 - `/announcement` (`dome_voice_msgs/Announcement`) — `event_announcer`'s spoken
   phrase for each event (`announcer` unit, robot). dome_voice speaks it.
 - `/dome_nav/depth_points` (PointCloud2, frame `camera_link`) — the
-  `depth_cloud` unit, from dome_vision's small depth image (F37). Only
-  while something subscribes.
+  `depth_cloud` unit, from dome_vision's small depth image (F37): every
+  reading. The local costmap clears with it.
+- `/dome_nav/depth_marks` (PointCloud2, frame `camera_link`) — the same
+  unit: only readings inside the marking band (4 to 30 cm high, within
+  1.5 m) in the same pixel for 3 frames in a row. The local costmap marks
+  with it. The filter removes most stray marks on an empty floor.
+- `/dome_nav/clutter_marks` and `/dome_nav/clutter_clear` (PointCloud2, frame
+  `camera_link`) — the `floor_clutter` unit (F54): floor points judged
+  cluttered, and judged clean with no clutter nearer. The local costmap's
+  `clutter_layer` marks and clears with them.
+- `/dome_nav/clutter_overlay/compressed` (CompressedImage) — the same unit:
+  the camera image with clutter in red, for a person. Drawn only while
+  something subscribes.
 - `map → odom` TF — slam_toolbox (`slam`, `explore`) or amcl (`nav`).
 
 ### Subscribed
@@ -260,6 +272,8 @@ by dome2's `test/test_launch_conventions.py`). What it means for dome_nav:
 - `depth_cloud` unit: `/oak/depth_small` and `/oak/depth_small/camera_info`
   from dome_vision. Optional: without dome_vision the unit publishes
   nothing and Nav2 runs as before.
+- `floor_clutter` unit: `/oak/image_compressed` and `/oak/camera_info` from
+  dome_vision. Optional in the same way.
 - Explorer, only while a session runs: `/map`, `/global_costmap/costmap`,
   `/local_costmap/costmap`, TF `map → base_link`.
 
@@ -470,10 +484,12 @@ they are understood.
 - **Low obstacles (F37, in progress).** Anything about 3 cm or taller and
   below the lidar plane is marked in the local costmap from the OAK-D's
   depth, through a small depth image from dome_vision (dome_vision/F73).
-- **Wires and flat clutter (F54, filed, method not yet tried).** A cable is
+- **Wires and flat clutter (F54, in progress).** A cable is
   5 to 8 mm tall, which is inside the depth noise on the floor (TF37.0), so
-  depth cannot see it. F54 marks floor that does not look like the floor
-  already driven over, from the colour image, without naming the object.
+  depth cannot see it. F54 judges the floor from 0.44 to 0.7 m ahead in the
+  colour image, without naming the object: a large even region, or the
+  boundary between two, is free, and anything else is marked. A busy
+  patterned rug is therefore mostly marked.
   Naming it could later come from open-ended object discovery (dome2
   `design-object-discovery.md`).
 - **Carpet (partly in F54).** Carpet is not an obstacle and depth does not
@@ -484,7 +500,13 @@ they are understood.
 
 **Boundaries that hold for all three:**
 
-- dome_nav consumes topics; it does not run the camera or a detector.
+- dome_nav consumes topics; it does not run the camera or an object
+  detector. F54 is the one exception that reads the colour image: it names no
+  object.
+- Hazards go into the **local** costmap only, so the robot steers around them
+  while the global route ignores them.
+- F54 has its own costmap layer. The lidar and the depth camera see over flat
+  clutter and would clear its marks in a shared layer.
 - Nav2 must still run without dome_vision: every such source is optional.
 - A ToF ring (Pololu VL53L8CX carriers) is under consideration for the near
   field and the rear, where the camera is blind. It would feed the same

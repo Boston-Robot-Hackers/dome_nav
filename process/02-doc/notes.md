@@ -69,7 +69,8 @@ bl dome_nav robot_nav.launch.py                                  # nav: AMCL (un
 bl dome_nav robot.launch.py --unit nav2
 bl dome_nav robot.launch.py --unit nav2 --log_level info   # full Nav2 output (default warn, F38)
 bl dome_nav robot.launch.py --unit announcer               # speak /dome_nav/events (needs dome_voice speech_output)
-bl dome_nav robot.launch.py --unit depth_cloud             # /dome_nav/depth_points from dome_vision's /oak/depth_small (F37)
+bl dome_nav robot.launch.py --unit depth_cloud             # /dome_nav/depth_points and depth_marks from dome_vision's /oak/depth_small (F37)
+bl dome_nav robot.launch.py --unit floor_clutter           # /dome_nav/clutter_marks and clutter_clear from dome_vision's colour image (F54)
 
 # Sim: dome2's vm_sim.launch.py (dome2 F06; dome_nav's sim_* files were
 # deleted 2026-12-10). It includes the units above with --sim True, which
@@ -501,6 +502,20 @@ Raw numbers: `process/04-tasks/results/TF37-results.md`.
   depth subscriber, 23 with one; a Python subscriber that only receives the
   image and strides it costs 16 more. So moving full-size depth over DDS
   costs about 27 before any point cloud is built.
+
+## Floor clutter and its costmap layer (F54, 2026-12-11)
+
+- **`clutter_layer` is separate from `voxel_layer` on purpose.** The lidar and
+  the depth camera see over flat clutter and would clear its marks. A layer
+  has its own cells; Nav2 merges layers by the highest value.
+- **`raytrace_min_range` works in whole cells.** To keep a mark in the blind
+  strip under the camera, set it about two cells (0.10 m) past the strip:
+  0.30 lost a sock's mark, 0.40 kept it.
+- **The floor in view is narrow:** 25 cm wide at 0.44 m ahead, 43 cm at 0.7 m.
+  Clutter just to the side is not seen when the robot turns.
+- **The trial and its check script** are in `~/tf54_recovered/` on the robot.
+  `costmap_trace.py` draws a sock and steps toward it; run it in its own
+  `ROS_DOMAIN_ID` with Nav2's standalone costmap node.
 
 ## Wanted but not on Kilted (revisit on a Lyrical move)
 

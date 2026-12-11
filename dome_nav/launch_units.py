@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # launch_units — dome_nav's separately placeable launch units (F36)
 # Author: Pito Salas and Claude Code
-# Version: 8
+# Version: 9
 # Created: 2026-11-23
-# Updated: 2026-12-10
+# Updated: 2026-12-11
 # Open Source Under MIT license
 """The nodes each dome_nav launch unit starts, shared by both launch files.
 
@@ -18,7 +18,8 @@ the functions here, so the two files can't drift apart.
 | `nav2` | upstream `navigation_launch.py`, whole, in one container | robot only, for now |
 | `explorer` | explorer_manager_node | either |
 | `announcer` | event_announcer_node (speaks `/dome_nav/events`) | robot, next to speech_output |
-| `depth_cloud` | upstream `point_cloud_xyz_node` (dome_vision's small depth image → points) | robot only |
+| `depth_cloud` | depth_cloud_node (dome_vision's small depth image → points) | robot only |
+| `floor_clutter` | floor_clutter_node (dome_vision's colour image → clutter points) | robot only |
 
 `nav2` is robot-only because upstream `navigation_launch.py` also starts the
 robot-only safety stop (`collision_monitor`); splitting it is deferred. It
@@ -94,6 +95,14 @@ NAV2_CONTAINER = "nav2_container"
 DEPTH_IMAGE_TOPIC = "/oak/depth_small"
 DEPTH_CAMERA_INFO_TOPIC = "/oak/depth_small/camera_info"
 DEPTH_POINTS_TOPIC = "/dome_nav/depth_points"
+DEPTH_MARKS_TOPIC = "/dome_nav/depth_marks"
+
+# dome_vision's colour image and the floor clutter found in it (F54)
+COLOUR_IMAGE_TOPIC = "/oak/image_compressed"
+COLOUR_CAMERA_INFO_TOPIC = "/oak/camera_info"
+CLUTTER_MARKS_TOPIC = "/dome_nav/clutter_marks"
+CLUTTER_CLEAR_TOPIC = "/dome_nav/clutter_clear"
+CLUTTER_OVERLAY_TOPIC = "/dome_nav/clutter_overlay/compressed"
 SLAM_CONFIG = "mapper_params_online_async.yaml"
 SLAM_SIM_CONFIG = "mapper_params_online_async_sim.yaml"
 EXPLORER_SIM_CONFIG = "explorer_sim.yaml"
@@ -199,19 +208,35 @@ def start_announcer(bl, unit_args: UnitArgs) -> None:
 def start_depth_cloud(bl, unit_args: UnitArgs) -> None:
     """Points from dome_vision's small depth image, for low obstacles (F37).
 
-    The upstream node looks for its camera info beside the image, which here
-    is `/oak/camera_info`: the colour preview's, a different image. The second
-    remap points it at the depth image's own. Without it the cloud is built,
-    silently, with the wrong intrinsics.
+    Two clouds: every reading, which the costmap clears with, and the steady
+    readings above the floor, which it marks with (`depth_cloud_node`).
     """
     bl.node(
-        "depth_image_proc",
-        "point_cloud_xyz_node",
+        "dome_nav",
+        "depth_cloud_node",
         name="depth_cloud",
         remaps={
-            "image_rect": DEPTH_IMAGE_TOPIC,
-            "/oak/camera_info": DEPTH_CAMERA_INFO_TOPIC,
+            "image": DEPTH_IMAGE_TOPIC,
+            "camera_info": DEPTH_CAMERA_INFO_TOPIC,
             "points": DEPTH_POINTS_TOPIC,
+            "marks": DEPTH_MARKS_TOPIC,
+        },
+        use_sim_time=unit_args.sim_time,
+    )
+
+
+def start_floor_clutter(bl, unit_args: UnitArgs) -> None:
+    """Clutter on the floor just ahead, from the colour image (F54)."""
+    bl.node(
+        "dome_nav",
+        "floor_clutter_node",
+        name="floor_clutter",
+        remaps={
+            "image": COLOUR_IMAGE_TOPIC,
+            "camera_info": COLOUR_CAMERA_INFO_TOPIC,
+            "marks": CLUTTER_MARKS_TOPIC,
+            "clear": CLUTTER_CLEAR_TOPIC,
+            "overlay/compressed": CLUTTER_OVERLAY_TOPIC,
         },
         use_sim_time=unit_args.sim_time,
     )
@@ -223,6 +248,7 @@ UNITS = {
     "explorer": start_explorer,
     "announcer": start_announcer,
     "depth_cloud": start_depth_cloud,
+    "floor_clutter": start_floor_clutter,
 }
 
 

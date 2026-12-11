@@ -17,7 +17,7 @@ For each task step, add a test when feasible. If not feasible, note why.
 |---|---|---|
 | TF37.0 | Survey the depth stream on the robot | done 2026-12-10 |
 | TF37.1 | Depth → point cloud | done 2026-12-10 (tests in TF37.4's pass already written) |
-| TF37.2 | Cloud as a local-costmap observation source | marks and clears live (2026-12-10); stray marks open |
+| TF37.2 | Cloud as a local-costmap observation source | marks and clears live (2026-12-10); stray-mark filter built and running (2026-12-11), not yet checked in the costmap |
 | TF37.3 | Optional `collision_monitor` source | not done |
 | TF37.4 | Test-writing pass | not done |
 | TF37.5 | Verify on the robot | not done |
@@ -56,8 +56,21 @@ remaps. Manual: `ros2 topic hz` on the cloud.
 configs as they're migrated in I13), marking and clearing, with
 `min_obstacle_height` set above the floor.
 
-**Test**: manual — a low obstacle is marked and clears when removed.
-Config-only; no Python to unit-test.
+**Added 2026-12-11, the stray-mark filter.** Depth noise marks cells on an
+empty floor. dome_nav's `depth_cloud_node` replaces `point_cloud_xyz_node`
+and publishes two clouds:
+
+- `/dome_nav/depth_points`, every reading, for the clearing source.
+- `/dome_nav/depth_marks`, only readings inside the marking band in the same
+  pixel for 3 frames in a row, for the marking source.
+
+Still to check on the robot: marks drop on an empty floor in the costmap,
+and a can marked while the robot is still stays marked through a turn.
+
+**Test**: manual — a low obstacle is marked and clears when removed. For the
+filter (written in TF37.4): a pixel in the band for 3 frames marks and one
+for 2 does not; a reading outside the band breaks the run; heights follow
+from the camera pose; the costmap's marking source reads the filtered cloud.
 
 ## TF37.3 — Optional `collision_monitor` source
 

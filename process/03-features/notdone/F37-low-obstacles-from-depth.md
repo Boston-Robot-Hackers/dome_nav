@@ -42,9 +42,10 @@ so low obstacles get marked (and cleared) in the local costmap.
 - **Source:** `/oak/depth_small` and its own camera info, from
   **dome_vision/F73** (decided 2026-12-10). The full `/oak/depth` is 4.1 MB a
   message and has no matching camera info (TF37.0).
-- **Conversion:** depth image + camera info → `PointCloud2`, with
-  `depth_image_proc`'s `point_cloud_xyz` (an outside package, which the stack
-  launch convention allows dome_nav to start).
+- **Conversion:** depth image + camera info → `PointCloud2`, in dome_nav's
+  own `depth_cloud_node` (2026-12-11; it was `depth_image_proc`'s
+  `point_cloud_xyz`). It publishes two clouds: every reading, for clearing,
+  and the readings steady in the marking band for 3 frames, for marking.
 - **Costmap:** add the cloud as a second `observation_source` on the local
   costmap's `voxel_layer`, marking and clearing, with a floor cut-off
   (`min_obstacle_height`) so the tilted camera doesn't mark the floor.

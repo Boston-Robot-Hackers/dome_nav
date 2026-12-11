@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_launch_units — each launch unit starts exactly its own nodes (F36)
 # Author: Pito Salas and Claude Code
-# Version: 8
+# Version: 9
 # Created: 2026-11-23
-# Updated: 2026-12-10
+# Updated: 2026-12-11
 # Open Source Under MIT license
 """Tests for `dome_nav.launch_units` with a fake BetterLaunch.
 
@@ -20,6 +20,7 @@ import yaml
 
 from dome_nav.frontier_params import FrontierParams
 from dome_nav.launch_units import (
+    DEPTH_MARKS_TOPIC,
     DEPTH_POINTS_TOPIC,
     EXPLORER_PARAMS,
     NAV2_EXPLORE_CONFIG,
@@ -28,7 +29,14 @@ from dome_nav.launch_units import (
     start_unit,
 )
 
-ROBOT_UNITS = ("slam", "nav2", "explorer", "announcer", "depth_cloud")
+ROBOT_UNITS = (
+    "slam",
+    "nav2",
+    "explorer",
+    "announcer",
+    "depth_cloud",
+    "floor_clutter",
+)
 NAV2_PARAMS = "/share/dome_nav/nav2_params_explore_real.yaml"
 
 
@@ -189,22 +197,20 @@ class TestAnnouncer:
 
 
 class TestDepthCloud:
-    def test_starts_only_the_upstream_cloud_node_without_a_map_name(self):
+    def test_starts_only_the_cloud_node_without_a_map_name(self):
         bl = run("depth_cloud", unit_args(map_name=""))
         assert bl.includes == []
-        assert [node[:2] for node in bl.nodes] == [
-            ("depth_image_proc", "point_cloud_xyz_node")
-        ]
+        assert [node[:2] for node in bl.nodes] == [("dome_nav", "depth_cloud_node")]
 
-    def test_reads_the_small_depth_image_and_publishes_under_dome_nav(self):
+    def test_reads_the_small_depth_image_and_its_own_camera_info(self):
         remaps = run("depth_cloud").nodes[0][2]["remaps"]
-        assert remaps["image_rect"] == "/oak/depth_small"
+        assert remaps["image"] == "/oak/depth_small"
+        assert remaps["camera_info"] == "/oak/depth_small/camera_info"
+
+    def test_publishes_a_clearing_cloud_and_a_marking_cloud(self):
+        remaps = run("depth_cloud").nodes[0][2]["remaps"]
         assert remaps["points"] == "/dome_nav/depth_points"
-
-    def test_camera_info_is_the_depth_images_own_not_the_previews(self):
-        """Left alone, the node takes /oak/camera_info: another image's."""
-        remaps = run("depth_cloud").nodes[0][2]["remaps"]
-        assert remaps["/oak/camera_info"] == "/oak/depth_small/camera_info"
+        assert remaps["marks"] == "/dome_nav/depth_marks"
 
     def test_sim_time_reaches_the_node(self):
         (node,) = run("depth_cloud", unit_args(sim_time=True)).nodes
@@ -222,11 +228,11 @@ def local_voxel_layer() -> dict:
 
 
 class TestDepthCostmapSources:
-    def test_both_depth_sources_read_the_units_cloud(self):
+    def test_marking_reads_the_filtered_cloud_and_clearing_every_reading(self):
         layer = local_voxel_layer()
         sources = layer["observation_sources"].split()
         assert {"scan", "depth_mark", "depth_clear"} <= set(sources)
-        assert layer["depth_mark"]["topic"] == DEPTH_POINTS_TOPIC
+        assert layer["depth_mark"]["topic"] == DEPTH_MARKS_TOPIC
         assert layer["depth_clear"]["topic"] == DEPTH_POINTS_TOPIC
 
     def test_marking_excludes_the_floor_and_clearing_includes_it(self):

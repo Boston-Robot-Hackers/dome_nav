@@ -74,3 +74,6 @@ applied. A bug fix still gets a test.
 - [x] Design notes brought up to date (2026-12-07): `design-pass1-scorer.md` rewritten as current state plus plan (earlier text in git at `4f9f227`), `design-survey.md` revised against F46, F47, I33 and F72; `notes.md`'s goal-timeout constant corrected.
 - [x] Sim lidar and slam brought closer to the robot (2026-12-08): `dome3_sim.urdf` 360 → 455 samples per turn (the LD19's `/scan` has 455, measured on runs `base3` and `base4`), and the sim slam config's `minimum_travel_distance` 0.1 → 0.3 to match the real one. **Not yet run in sim**: 0.1 was set so the map grows early, so watch the first goals of the next sim run. `minimum_travel_heading` still differs (sim 0.1, real 0.0).
 - [ ] `main()` in `explorer_manager_node.py` uses `rclpy.spin(node, executor)`, which never shuts the executor down, so `destroy_node()` and the telemetry close can run while a pool thread is still inside `explore_tick`; likely a traceback at exit. Unverified on the robot. Moved here from I34's *Related, lower* when I34 closed (2026-12-08).
+- [ ] Blacklist near-duplicates: nothing piles up (6 entries at most in 15 runs). Delete that chore? (from current.md, 2026-12-11)
+- [ ] Check the action-ACK timeouts are gone on the 8-vCPU dev VM. (from current.md, 2026-12-11)
+- [ ] Audit `tunable_parameters.md` against F39. (from current.md, 2026-12-11)
