@@ -35,3 +35,24 @@ succeeds, and what QoS slam_toolbox publishes `/map` with on Kilted.
 (2026-11-23) and for older runs, but not for `n2301`, `n2303`, `n2305` or
 `f38demo`. So the export fails on some runs only, which fits the timing
 theory above.
+
+## Triage (2026-12-12): do now, before F55
+
+**All 26 maps on the robot compared, picture against pose graph:**
+
+- **Missing:** `f112`, `clutter_test4`.
+- **Older than the pose graph, with no warning to whoever reads it:** `f11b`
+  (38 min), `base1` (27 min), `f11f` (12 min), `f11c` (8 min). No room files
+  have been made from these.
+- The other 20 match.
+
+**Likely cause, the timing part unproven:** slam's service starts a separate
+`map_saver_cli` for each export. It gives up after about 2 s without a map.
+*"Failed to spin map subscription"* is in the robot's logs 13 times.
+
+**Decided (user):** `slam_manager` writes the `.pgm` and `.yaml` itself from
+the `/map` it already receives. No second program, no timeout. A chore with a
+test; compare the output with a file the current tool wrote.
+
+**Before F55,** whose regular save would otherwise start that program every
+minute.

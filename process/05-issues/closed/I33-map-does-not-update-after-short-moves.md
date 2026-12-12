@@ -109,3 +109,13 @@ session lengths are from file times, so rates per minute are rough.
 
 On the VM: `~/.dome/telemetry/explore-2026-12-04-f11b-2.jsonl` and its
 `.snapshots.jsonl` and `.decisions.jsonl`.
+
+## Closed (2026-12-12)
+
+Items 1 and 2 of the proposed direction are in the slam config, tested by
+`test/test_slam_params.py`, and checked on the robot's runs. The early ending
+has not been seen since.
+
+Item 3, not ending a run on a stale map, is **F50** (low priority).
+
+Never measured: the actual scan spacing, and the Pi's CPU before the change.

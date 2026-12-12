@@ -106,7 +106,7 @@ they have no notion of a mode.
 |------|-------|------------|
 | `slam` | `slam` | `bl dome_nav robot.launch.py` (dome2 has no slam-only file) |
 | `explore` | `slam` + `nav2` + `explorer` | dome2's `explore.launch.py` (or with `--explorer False`, and `station.launch.py --explorer True` on the remote) |
-| `nav` | `localization` + `nav2` | after I13 |
+| `nav` | `localization` + `nav2` | after F36 TF36.3 |
 
 The older letters Mode A / E / B, in historical docs, mean slam / explore /
 nav.
@@ -138,7 +138,7 @@ frontier goal and sends it to Nav2 until the session ends (see *Exploration*).
 exception to the stack convention and is deleted once explore through units
 has been demonstrated (F36 TF36.5).
 
-### `nav` — navigation in a saved map (`robot_nav.launch.py`, until I13)
+### `nav` — navigation in a saved map (`robot_nav.launch.py`, until F36 TF36.3)
 
 **Launches:** `map_server` + `amcl` (`localization_launch.py`), Nav2
 (`navigation_launch.py`, no docking server).
@@ -150,9 +150,10 @@ Callers send Nav2 `NavigateToPose` goals directly (dome_mission does this for
 go-to-label). dome_nav adds no wrapper node in `nav` mode.
 
 **Known blocked:** `nav2_params_real.yaml` and
-`nav2_params_localization_real.yaml` are not yet migrated to Kilted (I13).
+`nav2_params_localization_real.yaml` were never migrated to Kilted
+and will be replaced, not repaired: nav mode will use the explore config.
 
-**Target:** units `localization` + `nav2` (F36 TF36.3, after I13).
+**Target:** units `localization` + `nav2` (F36 TF36.3).
 `robot_nav.launch.py` is a known exception until then.
 
 ### Sim (dome2's `vm_sim.launch.py`)
@@ -176,7 +177,7 @@ by dome2's `test/test_launch_conventions.py`). What it means for dome_nav:
   `remote.launch.py` for nodes on the remote host. No other file names.
 - **Variants are arguments, not files.** Each file takes `--unit`; modes are
   dome2 option sets (see *Modes*). `robot_explore.launch.py` and
-  `robot_nav.launch.py` are known exceptions until F36 TF36.5 / I13.
+  `robot_nav.launch.py` are known exceptions until F36 TF36.5 / TF36.3.
 - **Own nodes only.** A dome_nav launch file starts dome_nav's nodes plus
   outside packages (`slam_toolbox`, `nav2_bringup`). It never includes
   another DOME package. Combining packages is dome2's job: its
@@ -190,7 +191,7 @@ by dome2's `test/test_launch_conventions.py`). What it means for dome_nav:
   argument documented in the entry function's docstring. Entry function named
   after the file (`robot_launch`, `remote_launch`).
 - **Lifecycle nodes must reach `active`.** This includes `slam_toolbox`,
-  which on Kilted sometimes stays `inactive` (I13).
+  which on Kilted sometimes stays `inactive` (I36).
 - **Only demonstrated configurations** stay; anything unshown is deleted.
 
 ### What the placement rule asks of dome_nav
@@ -369,7 +370,7 @@ dome_nav does **not** subscribe to `/intent` and has no `nav_status` topic
   - **when an exploration session ends, whatever the outcome:** the explorer
     calls `/dome_nav/save_map`;
   - on shutdown (SIGINT or SIGTERM), if `slam_toolbox` is still answering.
-    **When the dome2 launch stops the whole stack it is not** (I30), so do
+    **When the dome2 launch stops the whole stack it is not** (F55), so do
     not rely on this save.
 - **`/dome_nav/save_map`** (`std_srvs/Trigger`, served by
   `slam_manager_node`) saves now. The reply says only whether a save was

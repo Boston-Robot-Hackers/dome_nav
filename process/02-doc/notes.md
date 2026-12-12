@@ -63,7 +63,7 @@ bl dome2 explore.launch.py --map_name <name>                     # explore, all 
 # explore with the explorer on the remote host (VM):
 bl dome2 explore.launch.py --map_name <name> --explorer False    # robot
 bl dome2 station.launch.py --explorer True --map_name <name>     # VM
-bl dome_nav robot_nav.launch.py                                  # nav: AMCL (until I13)
+bl dome_nav robot_nav.launch.py                                  # nav: AMCL; broken until F36 TF36.3
 
 # One unit on its own:
 bl dome_nav robot.launch.py --unit nav2
@@ -85,7 +85,7 @@ ROS_DOMAIN_ID=42 bl dome2 vm_sim.launch.py --map_name <name> --world_name multi_
 `robot.launch.py` offers the `slam`, `nav2` and `explorer` units;
 `remote.launch.py` offers `slam` and `explorer`. `nav2` is robot-only while
 it includes the safety stop. `robot_nav.launch.py` loads `nav2_params_real.yaml` and
-`nav2_params_localization_real.yaml`, both still un-migrated (I13).
+`nav2_params_localization_real.yaml`, neither migrated to Kilted; F36 TF36.3 replaces them.
 The `nav2` unit (and `robot_explore.launch.py`, until F36 TF36.5 retires it)
 uses `nav2_params_explore_real.yaml`, which already carries the Kilted fix.
 
@@ -162,8 +162,8 @@ on the VM (2026-12-08).
 **Don't run `ros2` CLI checks while the robot explores.** Ten in a row pushed
 the load to 10 and tripped a collision-monitor stop (2026-12-01).
 
-**Exploration-failure bag.** Launch dome2's `explore.launch.py --voice True`, nudge the
-robot first (I17), and record into `~/bags/<name>`:
+**Exploration-failure bag.** Launch dome2's `explore.launch.py --voice True`
+and record into `~/bags/<name>`:
 
 ```bash
 ros2 bag record -s mcap -o ~/bags/<name> /tf /tf_static /odom /scan /map /plan /local_costmap/costmap /global_costmap/costmap /cmd_vel_nav /cmd_vel_smoothed /cmd_vel /collision_monitor_state /navigate_to_pose/_action/status /explore/markers /explore/status /dome_nav/events
@@ -446,7 +446,8 @@ confirmed in the URDF, not measured):
 - Goals are always sent at yaw 0 (reported).
 - The node rejects candidates after the algorithm picks them and returns them
   only as extra blacklist points (reported).
-- The global costmap has no obstacle layer (confirmed); see I17.
+- The global costmap has no obstacle layer (confirmed), and needs none for
+  phantoms: cells under the robot count as free (F46; I17 closed).
 
 **Measured 2026-12-07 (TF47.7 sim runs, I33 check):**
 

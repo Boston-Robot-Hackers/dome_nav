@@ -44,3 +44,29 @@ queued, which would explain why the single launch has not shown this.
 
 Start Nav2 through `dome2` (`--options "d sl n e ..."`). That gives up
 `--log_level`, which `dome2` does not pass on.
+
+## Triage (2026-12-12): do now, before the next robot drive
+
+It hung again on one of two starts on 2026-12-12. The F37 and F54 drives both
+start `nav2` on its own.
+
+**Narrowed by reading the code, not yet verified:**
+
+- ROS's `LaunchService.include_launch_description` queues an include safely
+  whether or not its loop is running, so a late include is not lost there.
+- The child's `queue_watcher` was still blocked reading its pipe. So the
+  include probably never left the parent, whose `multiprocessing.Queue`
+  sends from a background thread.
+
+**Plan:**
+
+1. Find the cause, about an hour at most: start and stop the unit repeatedly
+   with the robot still, and log whether the parent sends the include. A
+   fault in better_launch is reported upstream.
+2. If no cause turns up, have `start_nav2` run `ros2 launch nav2_bringup` as
+   its own process. Check that Ctrl-C still stops everything.
+
+Check: about 10 starts in a row load the servers. Add a test where feasible.
+
+**Workaround with the unit still running:** the command in
+`process/04-tasks/results/TF54-results.md`, *Nav2 started alone (I31)*.

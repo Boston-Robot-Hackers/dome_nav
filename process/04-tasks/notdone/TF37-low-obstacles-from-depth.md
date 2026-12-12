@@ -52,8 +52,8 @@ remaps. Manual: `ros2 topic hz` on the cloud.
 ## TF37.2 — Cloud as a local-costmap observation source
 
 **Description**: Add the cloud to the local costmap's `voxel_layer`
-`observation_sources` in `nav2_params_explore_real.yaml` (and the other real
-configs as they're migrated in I13), marking and clearing, with
+`observation_sources` in `nav2_params_explore_real.yaml` (nav mode will use
+the same file, F36 TF36.3), marking and clearing, with
 `min_obstacle_height` set above the floor.
 
 **Added 2026-12-11, the stray-mark filter.** Depth noise marks cells on an

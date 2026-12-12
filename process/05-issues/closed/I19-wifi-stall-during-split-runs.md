@@ -167,3 +167,18 @@ Same stack (`d sl n e`), same launch, one 179 s exploration. Logged every
 **Reading (unverified):** the stack sits near the edge. The same discovery
 traffic starts in bursts and normally dies out; on the `f41demo2` run it did
 not. What tipped it over is still unknown.
+
+## Closed (2026-12-12, user)
+
+- **The measured overload has not come back at that scale.** It was 127,000
+  to 263,000 loopback packets/s on 2026-11-30; Nav2 has run in one process
+  since (F42). In `sar`'s 10-minute averages for 12-04 to 12-12 the worst is
+  about 7,000 packets/s, on the evening of 12-06, when I33 also recorded many
+  EKF delays and dropped scans. Shorter bursts don't show in those averages.
+- **Not proven cured,** and the Bluetooth suspect was never tested.
+- **The stall of 2026-12-11 (16:52 to 16:57) is unexplained.** Traffic was low
+  at 16:50; the reboot lost the sample covering the stall. From 17:04 to 17:53
+  `~/wifi.log` shows one lost ping in about 2,900 and a steady signal.
+
+**If the Pi or its nodes freeze again,** file a new issue, with one-second
+`sar -n DEV` and `sar -u` logs if possible.

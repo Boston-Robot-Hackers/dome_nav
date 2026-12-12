@@ -51,3 +51,20 @@ global costmap, 0.10 m from a small obstacle that **is** in the SLAM map.
 The local costmap showed the robot's cell free. This is the wedge without a
 phantom: a real mapped object. Detail:
 `process/04-tasks/results/TF45-results.md`, TF45.8.
+
+## Closed (2026-12-12): fixed by F46
+
+- **The fix, since 2026-12-02:** the global costmap treats the cells under the
+  robot as free (`footprint_clearing_enabled`). Nav2 applies it when a new
+  `/map` arrives, so the explorer waits for one after a *"Start occupied"*
+  abort (TF46.1a).
+- **It has worked:** `thu11` and `fri01` each got *"Start occupied"*,
+  recovered and reached later goals.
+- **The abort still happens:** 10 more in the robot's logs from 12-04 to
+  12-09, none twice at the same pose. The two episodes looked into were
+  things below the lidar (F37), not phantoms.
+- **Options 1 and 2 are dropped:** no obstacle layer in the global costmap,
+  no teleop nudge.
+
+**Reopen if** a run gets *"Start occupied"* repeatedly from one spot with
+nothing really there.

@@ -4,6 +4,36 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## Issue triage (2026-12-12)
+
+Every open issue was read against the code, the robot's logs and telemetry.
+The reasons are at the end of each issue file. No code changed.
+
+- **Closed:** I33 (fixed; the rest is F50), I30 (absorbed into the new F55),
+  I22 (very likely I21's collision monitor lock), I19 (the user's call, not
+  proven cured), I17 (fixed by F46), I13 (split into F36 TF36.3, I36 and a
+  chore).
+- **Deferred:** I35.
+- **Do now:** I31, I24, I16, and the new I36.
+- **Found on the way:** four of 26 saved maps have a `.pgm` older than the
+  pose graph, with no warning (I16); 3 of 34 slam starts never became active
+  (I36).
+- **Nav mode will use the explore Nav2 config** (TF36.3).
+
+## F54 and F37 first ran on the robot (2026-12-12, morning)
+
+Measurements: `TF54-results.md`, *First session on the real camera*.
+
+- **F54:** cable, paper scrap and box edge marked, bare carpet clean; the
+  cable's marks held for about 6 s out of view. A rug and a tape strip block
+  the robot. A shoe filling the view was taken for floor.
+- **F37:** an office chair's legs, which the lidar misses, were marked in the
+  costmap. Stray specks remain; each blocks a circle about 0.4 m wide.
+- **Decided:** either detector is switched by starting or stopping its unit;
+  no switch to build.
+- **Frames and a bag** are in `~/tf54_frames/`, trial scripts in
+  `~/tf54_recovered/`.
+
 ## F54 built, F37's stray filter built (2026-12-11)
 
 - **F37, TF37.2:** `depth_cloud_node` replaced the upstream cloud node. It

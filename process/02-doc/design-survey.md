@@ -162,7 +162,7 @@ map**. Nothing above says how the robot gets its pose in that map. Two ways:
   map. No new code, and the map keeps improving. **[unverified]** how well
   slam relocalises at the start, and whether the resumed map shifts enough
   to move the room outlines.
-- **Localise on the saved map (AMCL).** Blocked by I13, and by
+- **Localise on the saved map (AMCL).** Blocked by F36 TF36.3, and by
   `dome_mission` I02 (no `amcl` in the explore stack).
 
 **Recommended:** resume slam; try it by hand before pass 2 is designed.

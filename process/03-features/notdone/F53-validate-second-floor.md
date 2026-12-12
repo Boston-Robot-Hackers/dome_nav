@@ -49,7 +49,7 @@ scoring rooms and doors against a sketch were dropped (see *Not in scope*).
 - **A teleop reference map, a hand sketch of the floor, a second run, a
   resume test, and scoring rooms and doors against a sketch.** Dropped
   2026-12-09; a later feature if wanted.
-- **`nav` mode.** The real-robot Nav2 params are not migrated (I13).
+- **`nav` mode.** The real-robot Nav2 params are not migrated (F36 TF36.3).
 - **Fixes.** A fault found here becomes an issue, with its own test when it
   is fixed. Config changes during the session are recorded, not kept
   silently.

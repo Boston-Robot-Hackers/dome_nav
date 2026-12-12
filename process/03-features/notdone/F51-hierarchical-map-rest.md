@@ -74,7 +74,7 @@ only. It gets its own feature and a spec change once the design is agreed.
   written, three kinds of edge would still go unlisted: those not reached
   when the cap ends the last pass, those with no look point, and those
   under 5 cells.
-- **F50 / I33:** a survey run must end on a current map.
+- **F50:** a survey run must end on a current map.
 - **I16:** the `.pgm` export still fails on some maps (`f112` has a
   posegraph and no `.pgm`). The builder reads the `.pgm`.
 

@@ -143,3 +143,13 @@ Record which `slam_toolbox` version the file was checked against in its
 header.
 
 The same approach likely applies to the Nav2 params files above.
+
+## Closed (2026-12-12): split up
+
+- **Nav mode's params** go to **F36, TF36.3**, with a changed plan: nav mode
+  uses the explore Nav2 config, not a repaired `nav2_params_real.yaml`. The
+  two differ in 147 values, and the explore file is the tuned one.
+- **slam_toolbox staying `inactive`** is now **I36**. It still happens.
+- **"Start over from upstream" for the slam params is dropped.** The file has
+  been tuned since and has worked on many runs. Deleting the three keys Kilted
+  ignores is a chore.

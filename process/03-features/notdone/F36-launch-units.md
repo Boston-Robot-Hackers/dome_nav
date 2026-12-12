@@ -14,7 +14,7 @@ Feature file name must be `FNN-<slug>.md` where `NN` matches the feature number.
 
 **Tests Written:** yes
 
-**Test Passing:** yes (261 passed; TF36.5 robot/VM run pending, TF36.3 blocked on I13)
+**Test Passing:** yes (261 passed; TF36.5 robot/VM run pending, TF36.3 not built)
 
 **Description**: Group dome_nav's nodes into **units** that dome2 can select
 one at a time, on the robot or on the remote computer. This is what the spec's
@@ -31,7 +31,7 @@ cited throughout this repo's docs.)
 | `slam` | `slam_toolbox` (upstream include) + `slam_manager_node` | Either |
 | `nav2` | upstream `navigation_launch.py`, whole | Robot only, for now |
 | `explorer` | `explorer_manager_node` | Either |
-| `localization` | `map_server` + `amcl` | Either — **blocked on I13** |
+| `localization` | `map_server` + `amcl` | Either — TF36.3 |
 
 `nav2` is robot-only because upstream `navigation_launch.py` includes the
 robot-only safety stop. Splitting Nav2 is deferred.
@@ -52,7 +52,7 @@ robot-only safety stop. Splitting Nav2 is deferred.
 |------|---------------|
 | `slam` | `sl` |
 | `explore` | `sl nav2 explorer` |
-| `nav` | `localization nav2` (after I13) |
+| `nav` | `localization nav2` (TF36.3) |
 
 ### Constraints
 
@@ -65,15 +65,13 @@ robot-only safety stop. Splitting Nav2 is deferred.
 
 ### Open
 
-- **The `nav2` config differs by mode** — `explore` uses
-  `nav2_params_explore_real.yaml`, `nav` uses `nav2_params_real.yaml`. Either
-  `nav2` takes a config argument, or there are two units. Until I13, only the
-  explore config is used.
+- **Settled 2026-12-12: one `nav2` config for every mode,**
+  `nav2_params_explore_real.yaml`. Anything nav mode needs differently is a
+  small override (TF36.3).
 
 ### Depends on
 
 - dome2 F10 (per-entry launch arguments) to select units separately.
-- I13 for `localization` and the `nav` config.
 
 ## How to Demo
 

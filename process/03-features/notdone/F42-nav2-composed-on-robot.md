@@ -52,7 +52,7 @@ the measurement that decides whether it stays.
 
 - **One crash stops all of Nav2,** where today it stops one server.
 - **A lifecycle node may not reach `active`** in the container (compare the
-  slam_toolbox problem in I13).
+  slam_toolbox problem in I36).
 - The `isolated` container gives each component its own thread, so a busy
   controller should not starve the planner; this is checked live, not assumed.
 

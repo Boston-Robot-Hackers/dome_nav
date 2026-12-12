@@ -34,3 +34,15 @@ the unknown beyond the map.
 Fix options: the explorer rejects goals within the planner's tolerance of
 the map's edge, or the global costmap is padded past slam's map. Either
 would also stop an unreachable goal at the edge.
+
+## Deferred (2026-12-12)
+
+Only a log problem so far: one goal, in one sim run, and the goal was
+reached. The robot's own logs since 2026-12-04 hold no `worldToMap failed`
+line (in split runs Nav2's log may be on the VM instead).
+
+Rejecting goals near the map's edge could throw away useful frontiers, a
+poor trade for a quieter log.
+
+**Reopen if** a goal at the map's edge fails or times out, or the flood
+shows up in a robot run and loads the Pi.

@@ -106,7 +106,7 @@ reason.
 
 - Fill in an answer for each passing criterion in the results file.
 - File an issue for each fault. A fault that matches an open issue (I16,
-  I17, I19, I22, I24, I31, F50) is added to that issue instead.
+  I24, I31, I36, F50) is added to that issue instead.
 - Record the new map and bag names in `current.md`.
 - Propose rank-file changes to the user; do not make them.
 - **Tests:** F53 itself has no code, so it has no test suite. A fault fixed

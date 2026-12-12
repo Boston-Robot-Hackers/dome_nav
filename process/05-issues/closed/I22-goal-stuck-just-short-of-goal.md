@@ -56,3 +56,18 @@ has no snapshots file, because it predates F45.
 
 **Note:** if it recurs, the evidence needed is the Nav2 log, or a bag with
 `/cmd_vel`, `/plan` and the action status, for the minute after the arrival.
+
+## Closed (2026-12-12): very likely I21's collision monitor lock
+
+- **Two of the three goals are explained in I21:** `diag6` goal 9 and `thu10`
+  goal 7 were the collision monitor's lock at a wall. It zeroes every command
+  once enough scan points are inside its circle.
+- **`f41demo1` goal 5 fits, but is not proven:** the robot froze on arrival
+  and did not move for the next goal either. No bag was recorded.
+- **The cure has held:** the monitor's circle has been 0.14 m since
+  2026-12-03 (TF46.16). `thu11`, `fri01`, `kitchen` and `base2`–`base4` sent
+  73 goals and none ended stuck.
+- **Not this pattern:** `f14` (2026-12-05) stalled on all three goals without
+  leaving its start. Noted in F29.
+
+**Reopen if** a goal stalls within 0.5 m of its target again; record a bag.

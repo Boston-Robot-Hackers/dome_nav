@@ -63,3 +63,11 @@ Also in that output, not part of this issue: `nav2_container` exited with
 code -11 (a crash while stopping) after lifecycle errors from
 `controller_server`, `bt_navigator` and `behavior_server`.
 
+## Closed (2026-12-12): absorbed into F55
+
+- **The hang fix is confirmed live:** the robot's logs since 2026-12-04 show
+  *"slam_toolbox already stopped; no save at shutdown"* on at least 12 maps,
+  so the node reports the failure instead of being force-killed first.
+- **The save still does not land.** F55 saves regularly while the map
+  changes, which does not depend on the stop order.
+- The eight unexplained `map_saved` events were never investigated.

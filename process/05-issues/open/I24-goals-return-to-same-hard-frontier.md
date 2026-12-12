@@ -79,3 +79,15 @@ dome2 F06's `house` world reproduces it. Run `house1`, on the VM, log
   aborted the same way. The run then ended `NO_TARGETS_BLOCKED`.
 - So this is the one-time clear case, not the inset mismatch. It cost
   about 40 s of a 12-minute run.
+
+## Triage (2026-12-12): do now, after the issue triage
+
+**Decided (user):** test the blacklist against the candidate's goal point
+(`goal_world_xy`), not its raw frontier cell. Not a wider radius, which would
+also rule out good frontiers nearby. A chore with a regression test.
+
+**Check:** replay the recorded runs and list the goal choices that change,
+then close this issue.
+
+**Left alone on purpose:** failures that are not blacklisted (start occupied,
+I14), and the one-time clear, which gives a second chance on a grown map.

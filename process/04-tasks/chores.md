@@ -77,3 +77,4 @@ applied. A bug fix still gets a test.
 - [ ] Blacklist near-duplicates: nothing piles up (6 entries at most in 15 runs). Delete that chore? (from current.md, 2026-12-11)
 - [ ] Check the action-ACK timeouts are gone on the 8-vCPU dev VM. (from current.md, 2026-12-11)
 - [ ] Audit `tunable_parameters.md` against F39. (from current.md, 2026-12-11)
+- [ ] Delete the three keys Kilted's slam_toolbox ignores from `mapper_params_online_async.yaml`: `message_queue_size`, `restamp_tf`, `check_min_dist_and_heading_precisely` (from I13, closed 2026-12-12). In the same pass, point the I13 comments in `launch/robot.launch.py` and `launch_units.py` at F36 TF36.3 and I36.

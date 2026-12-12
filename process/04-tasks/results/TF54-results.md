@@ -698,3 +698,66 @@ it left the view.
   the object is under the view (from general knowledge, not tested).
 - Nothing starts the `floor_clutter` unit in dome2's `explore.launch.py`.
 - Only the explore config has the layer.
+
+## First session on the real camera (2026-12-12)
+
+The user drove; dome_vision, `slam`, `nav2` and `floor_clutter` ran on the
+robot. Images came at 10 Hz and were judged at about 3.2 Hz.
+
+| Scene (grey carpet) | Result |
+|---|---|
+| Bare carpet | no marks |
+| Black box, its lower edge in view | edge marked |
+| Cable | marked; the cut-off carpet on its near side too |
+| Paper scrap | marked |
+| Black shoe filling the view | **shoe taken for floor, carpet beside it marked** |
+| White tape right across | **marked, with the carpet beyond it; Nav2 stuck** |
+| Rug | **blocks the robot (user's report; no frame saved)** |
+
+No flat sock and no hardwood was seen.
+
+**Why the shoe fails:** it is large, even, over 40 percent of the width and
+runs out of the picture at a side, which is the rule for open floor.
+
+**Why tape is marked:** a thin line with the same floor on both sides is a
+hazard in F54's scope. Colour alone cannot tell it from a cable.
+
+### Cable drive, by pad
+
+Bag: `~/tf54_frames/drive1_cable_2026-12-12` (153 s, 98 MB).
+
+| Moment | Travel | Marks sent | Blocked cells in the path |
+|---|---|---|---|
+| cable in view | 0.46 m | about 62 | 22 |
+| cable out of view, about 6 s | 0.51 to 0.60 m | 0 | 19, then 16 |
+| backing up | 0.39 to 0.19 m | 41 to 108 | 16 to 17 |
+
+The lost cells were mostly on the near edge; Nav2 clearing under the robot is
+the likely cause, not confirmed. The distance at which the cable is first seen
+was not measured: it was already in the costmap at the start.
+
+### Depth marks (F37, TF37.2), same session
+
+- **Office chair 0.7 to 1.1 m ahead:** of 132 blocked cells, 85 were seen by
+  depth only, 20 by lidar and depth, 6 by lidar only, 21 by neither. Most
+  depth marks were 0.04 to 0.13 m high; the lidar is at 0.17 m.
+- **Strays:** elsewhere, 1 to 7 points a frame still passed the filter. Of 9
+  blocked cells ahead, 6 were seen by no sensor at that moment.
+
+### Nav2 started alone (I31)
+
+The `nav2` unit left an empty container on one of two starts. With it still
+running, this loaded the servers from a second terminal:
+
+```bash
+ros2 launch nav2_bringup navigation_launch.py use_composition:=True container_name:=nav2_container use_sim_time:=false log_level:=warn params_file:=$HOME/ros2_ws/install/dome_nav/share/dome_nav/config/nav2_params_explore_real.yaml
+```
+
+Run it only when `ros2 component list` shows `/nav2_container` with nothing
+under it. That container died between 09:40 and 09:42, cause unknown.
+
+### RViz
+
+- A cloud "blinks" with a transform error because it arrives 8 to 45 ms before
+  the odometry transform for its time. The costmap is not affected.
+- Loading the Nav2 panel crashed RViz on the user's machine; cause unknown.

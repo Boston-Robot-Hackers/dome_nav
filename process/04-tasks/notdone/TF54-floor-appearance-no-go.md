@@ -13,8 +13,8 @@ method is settled.
 | TF54.0 | Capture a set of floor images | done 2026-12-11: carpet, hardwood, rugs and objects; no tile, sun patch or plain mat. Frames lost in a reboot |
 | TF54.1 | Try the comparison by hand, show the pictures | done 2026-12-11: the user drove with it live and said it is worth proceeding |
 | TF54.2 | Decide the method and where it runs | done 2026-12-11: approved by the user |
-| TF54.3 | Build the hazard source | built 2026-12-11 (`floor_clutter` unit); not yet run on the real camera |
-| TF54.4 | Add it to the local costmap | built 2026-12-11 (`clutter_layer`); checked with made-up images, not on the robot |
+| TF54.3 | Build the hazard source | built 2026-12-11 (`floor_clutter` unit); ran on the real camera 2026-12-12, rugs and tape block the robot |
+| TF54.4 | Add it to the local costmap | built 2026-12-11 (`clutter_layer`); a cable's marks held on the robot 2026-12-12 |
 | TF54.5 | Tests | not done |
 | TF54.6 | Robot demo | not done |
 

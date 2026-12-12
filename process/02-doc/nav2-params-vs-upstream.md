@@ -89,7 +89,7 @@ is, not why ours differs.
 | Parameter | Upstream | Ours | What is unsettled |
 |---|---|---|---|
 | Inflation radius / scaling | 0.7 / 3.0 | 0.5 / 4.0 | Upstream's band reaches 0.48 m past the ring. Ours was 0.03-0.08 m until 2026-12-02 and is 0.33 m now. In this house 0.5 leaves 11-22% of the floor free of cost. The critic weights assume a wide band. |
-| Global costmap `obstacle_layer` | present | dropped | Dropped for Pi CPU. It is why a phantom cell in the map never clears (I17). The CPU cost was not measured. |
+| Global costmap `obstacle_layer` | present | dropped | Dropped for Pi CPU. A phantom cell under the robot is handled by footprint clearing instead (F46; I17 closed). The CPU cost was not measured. |
 | Planner plugin | NavFn | SmacPlanner2D | No reason recorded. Its `cost_travel_multiplier` (default 1.0) decides how far plans stay from walls. |
 | Progress checker | 0.5 m / 10 s | 0.3 m / 30 s | The explorer gives up at 20 s, so Nav2's own check, and the recoveries it triggers, never fire. |
 | `time_before_collision` | 1.2 | 0.6 | Reasoned from 0.4 m/s (0.24 m of warning); never measured. |

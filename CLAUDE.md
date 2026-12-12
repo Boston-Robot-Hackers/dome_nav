@@ -82,8 +82,8 @@ short list of what's missing instead of improvising.
   source edit, or ROS runs the stale installed copy.
 - Stale nodes / `gz sim` cause TF and clock collisions; audit with `ps` and
   `kill -9` rather than `pkill -f`.
-- Real-robot Nav2 params are not yet migrated to Kilted (I13); don't assume
-  `robot_nav.launch.py` works.
+- `robot_nav.launch.py` does not work: its Nav2 params were never migrated to
+  Kilted (F36 TF36.3 replaces them).
 
 ## Write Safety
 

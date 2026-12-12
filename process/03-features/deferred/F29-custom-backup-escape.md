@@ -101,6 +101,13 @@ instead of always reversing.
   `~/.dome/telemetry/explore-2026-12-04-f11.jsonl`.
 - This would widen the scope below, which only has a fixed `BackUp`.
 
+## Another run to look at: `f14` (2026-12-05)
+
+Three goals in a row were declared stuck and the robot never left its start,
+(0.13, 0.20), after the monitor's circle was shrunk to 0.14 m (TF46.16).
+It looks like a start-wedge; there is no proof, and no bag here. Telemetry:
+`~/.dome/telemetry/explore-2026-12-05-f14.jsonl` on the robot.
+
 ## Scope (in)
 
 - Explorer-side escape: on stuck (no-progress), command a `BackUp` before reselecting.

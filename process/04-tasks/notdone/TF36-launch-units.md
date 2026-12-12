@@ -16,7 +16,7 @@ For each task step, add a test when feasible. If not feasible, note why.
 | TF36.0 | Shared unit implementations | done (2026-11-23) |
 | TF36.1 | `robot.launch.py --unit` | done (2026-11-23) — `--unit` (default `slam`, so the old |
 | TF36.2 | New `remote.launch.py` | done (2026-11-23) — units `slam`, `explorer` (default |
-| TF36.3 | `localization` unit and `nav` mode | not done — **blocked on I13** |
+| TF36.3 | `localization` unit and `nav` mode | not done — plan rewritten 2026-12-12; needs the robot to check |
 | TF36.4 | Test-writing pass | done (2026-11-23) — suite 261 passed; the 4 known live-stack |
 | TF36.5 | Verify, then retire the old files | not done — first attempt 2026-11-23 failed |
 | TF36.6 | Docs | done (2026-11-23) — spec *Modes* (modes = dome2 option sets of units), *Launch files*, *Testability*; `notes.md` *Launch*; README (also corrected its stale map-persistence paragraph); `tunable_parameters.md`; config and `robot_nav.launch.py` comments; dome2's convention example. |
@@ -68,12 +68,24 @@ files: `test_launch_files.py` (8), with a stub better_launch.
 
 ## TF36.3 — `localization` unit and `nav` mode
 
-**Description**: Add `localization` (`map_server` + `amcl`) to both files,
-and settle how `nav2` picks `nav2_params_real.yaml` for nav mode (a config
-argument or a second unit). Make the map name a launch argument instead of
-the hard-coded `basement1`.
+**Description** (rewritten 2026-12-12, when I13 closed):
 
-**Test**: as TF36.1, plus the map path follows `--map_name`.
+- **One Nav2 config.** `nav` mode uses `nav2_params_explore_real.yaml`, the
+  tuned one. If nav mode needs a different value (a tighter goal tolerance,
+  for example), it goes in a small override, with the reason.
+- **A small localization config** with only `amcl` and `map_server`, cut down
+  from `nav2_params_localization_real.yaml` and checked against Kilted's
+  upstream file.
+- **A `localization` unit** (`map_server` + `amcl`) in both launch files. The
+  map follows `--map_name`, not the hard-coded `basement1`, which is not on
+  the robot. It needs the map's `.pgm` and `.yaml` (I16).
+- **Then delete,** after listing them for approval: `nav2_params_real.yaml`,
+  `nav2_params_explore_real_mini.yaml` and `robot_nav.launch.py`.
+
+Unblocks `dome_mission` I02 (no `/amcl_pose`), and so its F04.
+
+**Test**: as TF36.1, plus the map path follows `--map_name`. On the robot:
+Nav2 and `amcl` reach `active`, and a goal is driven on a saved map.
 
 ## TF36.4 — Test-writing pass
 
