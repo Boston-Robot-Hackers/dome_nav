@@ -119,3 +119,10 @@ blacklist, so this run neither proves nor disproves the fix.
 
 **Closed 2026-12-13** (user) on the replay of the 96 recorded decisions, the
 check set in the triage.
+
+## Seen working on the robot, run `low3`, 2026-12-13
+
+The case came up after this issue was closed. Goal #6 at (-6.97, 1.31) got
+stuck, 1.1 m short. Replayed on the decision that followed, the old test goes
+back to a goal **0.21 m** from it; the robot, with the new test, went to one
+2.11 m away. The run then ended `EXPLORED_DONE`, 9 of 10 goals.

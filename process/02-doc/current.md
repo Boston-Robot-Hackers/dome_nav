@@ -6,18 +6,19 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Status when we left off (2026-12-13) — all "do now" issues closed
+### Status when we left off (2026-12-13) — first: F37's false marks
 
+- **FIRST THING NEXT (user): F37's false marks, TF37.2.** Work the filter out on
+  the bag `~/.dome/bags/stuck1` (on the Pi) and show before-and-after pictures;
+  no robot code before that. Plan under *Next*.
+- **Until then:** no `LOW=1`, or `dm clear-costmap` when the robot balks.
 - **I16, I24, I31 and I36 are closed.** `dm explore` ran on the robot with the
   fixes (run `six1`, 11 of 12 goals). Outcomes: `history.md`.
-- **The robot hit a chair's wheel in that run,** below the lidar plane: F37.
-  Until it is done, clear low things from the floor before exploring.
+- **The robot hit a chair's wheel in `six1`,** below the lidar plane. Clear low
+  things from the floor before exploring. `low3`, with `LOW=1`, did very well
+  but got stuck once on open floor.
 - **New, unranked:** I37 (Nav2 ends badly at every stop) and F55 (regular map
   save, not approved). F36's TF36.3 has a new plan.
-- **F54 and F37 ran on the robot on 2026-12-12;** both need a fix (*Next*).
-  Measurements: `results/TF54-results.md`, *First session on the real camera*.
-- **Not committed in other repos:** dome2's soak tools and run sheet,
-  dome_viz's F10 (parked).
 
 **Goal:** a *hierarchical map* (rooms, doors, all obstacles), not faster
 exploration. Plan in `design-survey.md` (decisions §7); what is left is F51.
@@ -30,10 +31,14 @@ decides order across repos.
 
 **Approved**
 
-- **F37 (rank 1):** TF37.2, stray specks get through, some never clear.
-  *Proposed:* record a short drive with depth on; try dropping tiny groups
-  and clearing old marks better; show pictures. Then TF37.3 to TF37.5.
-- **F54:** a rug or a tape strip blocks the robot. *Proposed (new step):* mark
+- **F37 (first):** TF37.2. About 20 false marks at a time, mostly one cell;
+  some never clear, some come from 27 cm in front of the camera.
+  1. Try on the bag: drop lone cells; ignore readings that are too close.
+  2. Clear old marks: needs its own idea, and a bag with `depth_points`.
+  3. Then TF37.3 (the stopper; false marks there would stop the robot),
+     TF37.4, TF37.5, and `LOW` on by default.
+  Evidence: the end of `results/TF37-results.md`. Scripts: `scratchpad/tf37/`.
+- **F54** (`results/TF54-results.md`): a rug or a tape strip blocks the robot. *Proposed (new step):* mark
   only small or thin things surrounded by floor. Needs rug frames (none
   saved); show pictures before changing the node. Still to run: a flat sock,
   hardwood, a recorded Nav2 goal past clutter. Then TF54.5, TF54.6.
@@ -45,6 +50,9 @@ decides order across repos.
 
 **Ready, not approved**
 
+- **Nav2 loses the robot's position for seconds** (no issue file yet; not dome2
+  I02). *Theory:* depth clouds overflow the 208 KB UDP receive buffer. *Proposed:*
+  a larger `net.core.rmem_default`/`rmem_max`, with the user's sudo.
 - **F51, TF51.4 and TF51.6 (lidar half):** obstacle prototype by hand from
   a saved map. No robot needed.
 - **F36, TF36.3 (since approved, see the rank file):** nav mode on the explore config (was I13). Built offline,

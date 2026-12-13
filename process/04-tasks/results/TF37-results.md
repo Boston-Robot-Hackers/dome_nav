@@ -258,3 +258,54 @@ the costmap.**
   cloud, 201 in the marking cloud; near marks in 25% of frames, 5 points at
   most.
 - CPU: 10% of one core for the node; dome_vision 23%.
+
+## `dm explore MAP=low3 LOW=1`, 2026-12-13
+
+The first full exploration with the depth marks on, stray-mark filter included.
+
+- **A chair's wheel** was marked in the right place, and the mark cleared when
+  it was taken away (user, robot still).
+- **The exploration:** 9 of 10 goals, `EXPLORED_DONE`, 4 min 54 s from the first
+  goal to the end. The user's verdict: it did very well.
+- **Goal #6 got stuck** at (-6.35, 2.18), 1.1 m short, after 102 s. The
+  controller found no path 5 times on the way. Cause not looked into.
+- **Load just after the run,** robot idle, everything still up: Nav2's container
+  63 % of one core, `dome_vision` 23 %, `depth_cloud` 14 % (`ps` averages since
+  start). Load average 2.8 to 3.4 on 4 cores, 49 °C.
+- **Not recorded:** whether any mark appeared on empty floor.
+
+## Goals sent by hand in the same session, recorded, 2026-12-13 10:54
+
+Bag: `~/.dome/bags/stuck1` (93 s). The user sent three goals from RViz after
+`low3` had got stuck on open floor at goal #6. The goals were in `odom`, so they
+were not at goal #6's spot.
+
+**False marks, with the user's word that nothing stood there.** Blocked cells on
+floor that the slam map calls open, 17 to 22 patches at any moment, most of
+them 1 or 2 cells. Each also rules out 17 cm around it.
+
+- **Left behind:** for example odom (-7.95, 2.98), last seen by the camera at
+  10:54:45 and still blocked at 10:55:25, 0.4 m from the robot. Many others were
+  never seen again during the recording.
+- **Seen too close:** odom (-7.37, 3.33) and (-7.27, 3.33), in about 180 clouds,
+  0.40 m ahead of `base_link`, which is 0.27 m from the camera. *Unverified:*
+  that is nearer than the OAK-D's stereo can measure.
+
+**Effect on the third goal** (10:55:24): it lay in the no-go area around such
+marks, and the controller asked for only 2 to 5 cm/s.
+
+**A second fault, at the same time:** for 3.5 s from 10:55:25.8 Nav2 had no new
+`odom` transform and aborted with "Unable to transform goal pose into costmap
+frame". The EKF was fine: the recorder got every transform within 0.15 s, and
+the EKF logged no late update. So this is not dome2 I02.
+
+- Two of the Nav2 container's UDP sockets had dropped 175 packets; the whole Pi
+  41,092 since boot. The receive buffers are at Linux's default, 208 KB.
+- *Theory, unverified:* the 10 Hz depth clouds overflow the buffer, and a lost
+  transform holds up the ones after it until Fast DDS sends it again.
+- The worst earlier case, 36 late transforms, was on 2026-12-12 at 09:40, when
+  Nav2 still used shared memory. The I36 fix is not the only cause, but may add
+  to it.
+
+**What this cannot show:** whether false marks also stopped goal #6. The local
+costmap was not recorded then.

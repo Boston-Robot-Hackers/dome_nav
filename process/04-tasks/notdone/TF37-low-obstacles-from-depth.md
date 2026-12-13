@@ -21,7 +21,7 @@ For each task step, add a test when feasible. If not feasible, note why.
 | TF37.3 | `collision_monitor` source (no longer optional, user 2026-12-13) | not done |
 | TF37.4 | Test-writing pass | not done |
 | TF37.5 | Verify on the robot | not done |
-| TF37.6 | Options on `dm explore` | written 2026-12-13 (in dome2), not yet run on the robot |
+| TF37.6 | Options on `dm explore` | done 2026-12-13 (in dome2); `LOW=1` run on the robot, `CLUTTER=1` not yet |
 
 ## TF37.0 — Survey the depth stream on the robot
 
