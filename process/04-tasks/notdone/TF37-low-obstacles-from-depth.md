@@ -21,6 +21,7 @@ For each task step, add a test when feasible. If not feasible, note why.
 | TF37.3 | `collision_monitor` source (no longer optional, user 2026-12-13) | not done |
 | TF37.4 | Test-writing pass | not done |
 | TF37.5 | Verify on the robot | not done |
+| TF37.6 | Options on `dm explore` | written 2026-12-13 (in dome2), not yet run on the robot |
 
 ## TF37.0 — Survey the depth stream on the robot
 
@@ -72,11 +73,10 @@ filter (written in TF37.4): a pixel in the band for 3 frames marks and one
 for 2 does not; a reading outside the band breaks the run; heights follow
 from the camera pose; the costmap's marking source reads the filtered cloud.
 
-## TF37.3 — Optional `collision_monitor` source
+## TF37.3 — `collision_monitor` source
 
-**Description**: Decide with the user whether the cloud also feeds
-`collision_monitor`. If yes, add it as a `pointcloud` source with matching
-height limits.
+**Description**: The cloud also feeds `collision_monitor` (decided by the user,
+2026-12-13). Add it as a `pointcloud` source with matching height limits.
 
 **Test**: manual — the robot slows/stops before a low obstacle.
 
@@ -93,3 +93,13 @@ passes with `python3 -m pytest test/`.
 plans around it. Record CPU before and after.
 
 **Test**: manual only — launching moves the robot.
+
+## TF37.6 — Options on `dm explore`
+
+**Description**: `dm explore MAP=x LOW=1` also starts the camera and the
+`depth_cloud` unit, `CLUTTER=1` the camera and `floor_clutter` (F54). Both are
+off by default. `LOW` becomes the default once the stray marks are settled
+(TF37.2). The code is in dome2: `explore.launch.py` and the `Makefile`.
+
+**Test**: dome2's `test_activity_launch.py` (what is included for each option)
+and `test_makefile_forwarding.py` (what `dm` passes on).
