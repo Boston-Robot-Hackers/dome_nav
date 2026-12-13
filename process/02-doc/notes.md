@@ -97,8 +97,14 @@ component in `nav2_container`:
 - Node names, topics and `ros2 lifecycle get /<server>` are unchanged.
 - All Nav2 output comes from that one process and its one log file.
 - A crash in any server takes down all of Nav2.
-- The launch file needs a terminal: started without one, the upstream include
-  is aborted and only an empty container is left.
+- **The upstream launch files of `slam` and `nav2` run as `ros2 launch`
+  processes,** not through `bl.include`, whose fork can freeze (I31).
+- **Those two units don't use Fast DDS shared memory** (I36). Other nodes
+  still reach them over UDP on the same computer.
+- **Every new ROS program hangs, even `ros2 node list`?** A shared-memory lock
+  is stuck, probably since a crash (I37). With the robot still: `dm base-stop`,
+  `pkill -9 -f ros2-daemon`,
+  `rm -f /dev/shm/fastdds_* /dev/shm/sem.fastdds_*`, `dm base-restart`.
 
 `nav_experiment`, `nav2_experiment_navigation` and `just_explorer` were deleted
 on 2026-11-19 (dome2 F05, TF05.3). Git history keeps them.

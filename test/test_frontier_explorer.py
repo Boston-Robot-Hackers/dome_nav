@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_frontier_explorer.py — unit tests for FrontierExplorer pure logic
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-12-03
-# Updated: 2026-12-08
+# Updated: 2026-12-13
 # Open Source Under MIT license
 
 import math
@@ -394,10 +394,37 @@ def test_pick_blacklist_radius_respected():
     assert result is None
 
 
+def test_pick_skips_a_cell_whose_goal_is_near_a_failed_goal():
+    # I24: the cell is 0.6 m from the failed goal, but its own goal, 0.3 m
+    # nearer the robot, is only 0.3 m from it.
+    info = make_info(10, 1, resolution=1.0)
+    result = pick_best_frontier(
+        [[2]],  # x=2.5, goal at about x=2.2
+        info,
+        (0.0, 0.5),
+        filters(blacklist_radius=0.5, goal_inset_m=0.3),
+        blacklist={(1.9, 0.5)},
+    )
+    assert result is None
+
+
+def test_pick_keeps_a_cell_whose_goal_is_clear_of_a_failed_goal():
+    # The cell is 0.4 m beyond the failed goal's far side; its goal is not near.
+    info = make_info(10, 1, resolution=1.0)
+    result = pick_best_frontier(
+        [[2]],  # x=2.5, goal at about x=2.2
+        info,
+        (0.0, 0.5),
+        filters(blacklist_radius=0.5, goal_inset_m=0.3),
+        blacklist={(2.9, 0.5)},
+    )
+    assert result is not None
+
+
 def test_pick_blacklist_outside_radius_not_skipped():
     info = make_info(10, 1, resolution=1.0)
-    cluster = [2]  # centroid x=2.5
-    blacklist = {(1.9, 0.5)}  # 0.6m away — outside radius 0.5
+    cluster = [2]  # x=2.5, goal 0.3 nearer the robot
+    blacklist = {(1.6, 0.5)}  # 0.6m from the goal — outside radius 0.5
     result = pick_best_frontier(
         [cluster],
         info,
@@ -1107,7 +1134,7 @@ def test_a_surviving_cell_is_not_settled():
 def test_keep_off_blacklist_radius_boundary(cell_x, is_kept):
     ctx = SimpleNamespace(
         tuning=SimpleNamespace(blacklist_radius=1.0),
-        world_xy=(cell_x, 0.0),
+        goal_world_xy=(cell_x, 0.0),
         blacklist={(0.0, 0.0)},
     )
     assert keep_off_blacklist(ctx) is is_kept

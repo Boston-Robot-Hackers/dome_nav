@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # launch_units — dome_nav's separately placeable launch units (F36)
 # Author: Pito Salas and Claude Code
-# Version: 9
+# Version: 10
 # Created: 2026-11-23
-# Updated: 2026-12-11
+# Updated: 2026-12-13
 # Open Source Under MIT license
 """The nodes each dome_nav launch unit starts, shared by both launch files.
 
@@ -14,7 +14,7 @@ the functions here, so the two files can't drift apart.
 
 | Unit | Starts | Placement |
 |------|--------|-----------|
-| `slam` | slam_toolbox (upstream include) + slam_manager | either |
+| `slam` | slam_toolbox (upstream launch file) + slam_manager | either |
 | `nav2` | upstream `navigation_launch.py`, whole, in one container | robot only, for now |
 | `explorer` | explorer_manager_node | either |
 | `announcer` | event_announcer_node (speaks `/dome_nav/events`) | robot, next to speech_output |
@@ -29,8 +29,17 @@ The Nav2 servers run as components in one process (F42). As 11 processes
 each had its own DDS participant, and their discovery traffic overloaded the
 Pi (I19).
 
+Two start-up faults shape how `slam` and `nav2` start:
+
+- **Their upstream launch files run as `ros2 launch` processes** (I31).
+  `bl.include` runs them in a fork of the launcher, which can freeze when it
+  creates its first ROS node; Nav2's container then stays empty.
+- **Their nodes don't use Fast DDS shared memory** (I36). With it, slam often
+  heard no scans, and a Nav2 crash can leave it locked for every ROS program
+  on the computer.
+
 Each function takes the shared `BetterLaunch` instance (duck-typed: only
-`find`, `include` and `node` are used), so this module imports no launch
+`find`, `node` and `process` are used), so this module imports no launch
 framework and tests with a fake.
 """
 
@@ -91,6 +100,9 @@ NAV2_EXPLORE_CONFIG = "nav2_params_explore_real.yaml"
 NAV2_SIM_CONFIG = "nav2_params_explore_sim.yaml"
 NAV2_CONTAINER = "nav2_container"
 
+# Fast DDS over the network only; other nodes still reach these as before.
+NO_SHARED_MEMORY = {"FASTDDS_BUILTIN_TRANSPORTS": "UDPv4"}
+
 # dome_vision's small depth image and the cloud made from it (F37)
 DEPTH_IMAGE_TOPIC = "/oak/depth_small"
 DEPTH_CAMERA_INFO_TOPIC = "/oak/depth_small/camera_info"
@@ -98,7 +110,7 @@ DEPTH_POINTS_TOPIC = "/dome_nav/depth_points"
 DEPTH_MARKS_TOPIC = "/dome_nav/depth_marks"
 
 # dome_vision's colour image and the floor clutter found in it (F54)
-COLOUR_IMAGE_TOPIC = "/oak/image_compressed"
+COLOUR_IMAGE_TOPIC = "/oak/image/compressed"
 COLOUR_CAMERA_INFO_TOPIC = "/oak/camera_info"
 CLUTTER_MARKS_TOPIC = "/dome_nav/clutter_marks"
 CLUTTER_CLEAR_TOPIC = "/dome_nav/clutter_clear"
@@ -119,10 +131,21 @@ def map_persist_path(map_name: str) -> str:
     return os.path.join(home, "slam_maps", map_name)
 
 
+def start_ros2_launch(bl, package: str, launch_file: str, **launch_args: str) -> None:
+    """Run an upstream launch file as a `ros2 launch` process of its own."""
+    arguments = [f"{name}:={value}" for name, value in launch_args.items()]
+    bl.process(
+        ["ros2", "launch", "--noninteractive", package, launch_file, *arguments],
+        name=f"{package}_launch",
+        env=NO_SHARED_MEMORY,
+    )
+
+
 def start_slam(bl, unit_args: UnitArgs) -> None:
     """slam_toolbox plus slam_manager, which saves and resumes the named map."""
     require_map_name("slam", unit_args)
-    bl.include(
+    start_ros2_launch(
+        bl,
         "slam_toolbox",
         "online_async_launch.py",
         slam_params_file=bl.find(
@@ -135,6 +158,7 @@ def start_slam(bl, unit_args: UnitArgs) -> None:
         "slam_manager_node",
         name="slam_manager",
         params={"map_persist_path": map_persist_path(unit_args.map_name)},
+        env=NO_SHARED_MEMORY,
         use_sim_time=unit_args.sim_time,
         ros_waittime=30.0,
         lifecycle_waittime=None,
@@ -155,10 +179,12 @@ def start_nav2(bl, unit_args: UnitArgs) -> None:
         "component_container_isolated",
         name=NAV2_CONTAINER,
         param_files=params_file,
+        env=NO_SHARED_MEMORY,
         use_sim_time=unit_args.sim_time,
         log_level=unit_args.log_level,
     )
-    bl.include(
+    start_ros2_launch(
+        bl,
         "nav2_bringup",
         "navigation_launch.py",
         params_file=params_file,

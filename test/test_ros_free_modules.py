@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_ros_free_modules.py — pure modules must import with no ROS installed (F39)
 # Author: Pito Salas and Claude Code
-# Version: 4
+# Version: 5
 # Created: 2026-11-26
-# Updated: 2026-12-01
+# Updated: 2026-12-13
 # Open Source Under MIT license
 
 import subprocess
@@ -25,6 +25,7 @@ PURE_MODULES = [
     "dome_nav.decision_record",
     "dome_nav.explore_report",
     "dome_nav.decision_replay",
+    "dome_nav.map_files",
 ]
 
 # Runs in a fresh interpreter: any import of a ROS package raises ImportError,

@@ -4,6 +4,20 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## Start-up faults fixed: I16, I31, I36 (2026-12-13)
+
+30 of 30 starts of the real launch files were good on the robot; the day
+before, with shared memory on, 14 of 36 were. Runs and reasoning are in the
+issue files.
+
+- **I31, Nav2's container hangs empty:** better_launch ran upstream launch
+  files in a forked process, which could freeze. `slam` and `nav2` now start
+  them as `ros2 launch` processes.
+- **I36, slam goes deaf:** everything those two units start is kept off Fast
+  DDS shared memory, the strongly supported cause.
+- **I16, map pictures:** `slam_manager` writes the `.pgm` and `.yaml` itself.
+- **Also in the commit:** I24's blacklist fix, not driven yet. **New:** I37.
+
 ## Issue triage (2026-12-12)
 
 Every open issue was read against the code, the robot's logs and telemetry.

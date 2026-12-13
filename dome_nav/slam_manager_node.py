@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # slam_manager_node.py — lifecycle node: watches /map, persists slam_toolbox pose graph
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-11-24
-# Updated: 2026-12-02
+# Updated: 2026-12-13
 # Open Source Under MIT license
 
 import os
@@ -14,12 +14,13 @@ import rclpy
 from nav_msgs.msg import OccupancyGrid
 from rclpy.lifecycle import LifecycleNode, LifecycleState, TransitionCallbackReturn
 from rclpy.signals import SignalHandlerOptions
-from slam_toolbox.srv import DeserializePoseGraph, SaveMap, SerializePoseGraph
+from slam_toolbox.srv import DeserializePoseGraph, SerializePoseGraph
 from std_msgs.msg import String
 from std_srvs.srv import Trigger
 
 from dome_nav.explore_events import EventEmitter, EventPublisher
 from dome_nav.explore_telemetry import TelemetryWriter
+from dome_nav.map_files import MapGrid, write_map_files
 from dome_nav.utils import dome_home
 
 SAVE_MAP_SERVICE = "/dome_nav/save_map"
@@ -52,11 +53,10 @@ class SlamManagerNode(LifecycleNode):
         self.events = EventEmitter(
             self.telemetry, self.get_logger(), EventPublisher(self)
         )
-        self.map_ready = False
+        self.latest_map: OccupancyGrid | None = None
         self.map_sub = None
         self.status_pub = None
         self.serialize_client = None
-        self.save_map_client = None
         self.deserialize_client = None
         self.save_service = None
 
@@ -68,7 +68,6 @@ class SlamManagerNode(LifecycleNode):
         self.serialize_client = self.create_client(
             SerializePoseGraph, "/slam_toolbox/serialize_map"
         )
-        self.save_map_client = self.create_client(SaveMap, "/slam_toolbox/save_map")
         self.deserialize_client = self.create_client(
             DeserializePoseGraph, "/slam_toolbox/deserialize_map"
         )
@@ -132,7 +131,7 @@ class SlamManagerNode(LifecycleNode):
         # Synchronous final save: spin the service call to completion here, before the
         # node is destroyed. The old plain-Node main() fired this async after spin()
         # had already returned, so the callback never ran and the map was lost (I01).
-        if self.map_ready:
+        if self.latest_map is not None:
             self.save_map_sync()
         self.destroy_entities()
         return TransitionCallbackReturn.SUCCESS
@@ -144,9 +143,6 @@ class SlamManagerNode(LifecycleNode):
         if self.status_pub is not None:
             self.destroy_lifecycle_publisher(self.status_pub)
             self.status_pub = None
-        if self.save_map_client is not None:
-            self.destroy_client(self.save_map_client)
-            self.save_map_client = None
         if self.deserialize_client is not None:
             self.destroy_client(self.deserialize_client)
             self.deserialize_client = None
@@ -160,9 +156,9 @@ class SlamManagerNode(LifecycleNode):
             os.makedirs(parent, exist_ok=True)
 
     def on_map(self, msg: OccupancyGrid):
-        first_map = not self.map_ready
+        first_map = self.latest_map is None
+        self.latest_map = msg
         if first_map:
-            self.map_ready = True
             self.get_logger().debug("Map received — slam_toolbox is mapping.")
         status = String()
         status.data = "mapping"
@@ -178,7 +174,7 @@ class SlamManagerNode(LifecycleNode):
         The reply says only whether the save was started. How it ended is
         reported by the map_saved or map_save_failed event.
         """
-        if not self.map_ready:
+        if self.latest_map is None:
             response.success = False
             response.message = "no map yet"
             return response
@@ -241,28 +237,21 @@ class SlamManagerNode(LifecycleNode):
             map_name=self.map_name,
         )
         if self.export_legacy_map:
-            self.export_legacy_map_async()
+            self.write_latest_map()
 
-    def export_legacy_map_async(self):
-        if not self.save_map_client.wait_for_service(timeout_sec=2.0):
-            self.get_logger().warning(
-                "save_map service unavailable — legacy PNG/YAML not exported."
-            )
-            return
-        req = SaveMap.Request()
-        req.name.data = self.map_persist_path
-        future = self.save_map_client.call_async(req)
-        future.add_done_callback(self.on_legacy_save_done)
-
-    def on_legacy_save_done(self, future):
-        result = future.result()
-        if result is None or result.result != SaveMap.Response.RESULT_SUCCESS:
-            code = result.result if result else None
-            self.get_logger().warning(f"Legacy map export failed (result={code}).")
-        else:
-            self.get_logger().debug(
-                f"Exported legacy map to {self.map_persist_path}.pgm/.yaml"
-            )
+    def write_latest_map(self):
+        """Write the newest /map as `.pgm` and `.yaml` beside the pose graph."""
+        info = self.latest_map.info
+        write_map_files(
+            self.map_persist_path,
+            MapGrid(
+                cells=self.latest_map.data,
+                width=info.width,
+                height=info.height,
+                resolution_m=info.resolution,
+                origin_xy=(info.origin.position.x, info.origin.position.y),
+            ),
+        )
 
 
 def main():

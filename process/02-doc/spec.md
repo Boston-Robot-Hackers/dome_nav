@@ -209,6 +209,9 @@ by dome2's `test/test_launch_conventions.py`). What it means for dome_nav:
   starts a `nav2_container` and upstream loads its servers into it as
   components. As 11 processes, each with its own DDS participant, their
   discovery traffic overloaded the Pi (I19).
+- **`slam` and `nav2` run upstream's launch files as `ros2 launch` processes,
+  without Fast DDS shared memory** (2026-12-12; I31, I36). They start the same
+  way on every computer, the sim included.
 - **One file, several units** — fixed by dome2 F10's per-entry launch
   arguments: `("dome_nav", "robot.launch.py", {"unit": "nav2"})`.
 - **Double starts are the operator's responsibility** (decided 2026-11-23).
@@ -273,7 +276,7 @@ by dome2's `test/test_launch_conventions.py`). What it means for dome_nav:
 - `depth_cloud` unit: `/oak/depth_small` and `/oak/depth_small/camera_info`
   from dome_vision. Optional: without dome_vision the unit publishes
   nothing and Nav2 runs as before.
-- `floor_clutter` unit: `/oak/image_compressed` and `/oak/camera_info` from
+- `floor_clutter` unit: `/oak/image/compressed` and `/oak/camera_info` from
   dome_vision. Optional in the same way.
 - Explorer, only while a session runs: `/map`, `/global_costmap/costmap`,
   `/local_costmap/costmap`, TF `map → base_link`.

@@ -6,17 +6,17 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Status when we left off (2026-12-12) — issue triage done, no code changed
+### Status when we left off (2026-12-13) — start-up faults fixed
 
-- **All nine open issues were decided on.** Four are open now, all "do now":
-  **I31, I36, I16, I24** (*Next*). Outcomes: `history.md`.
-- **The user said "not yet" to starting I31 and I36.** Ask before starting.
-- **New, unranked:** F55 (regular map save, not approved) and I36 (slam
-  sometimes never starts). F36's TF36.3 has a new plan.
-- **F54 and F37 ran on the robot this morning;** both need a fix (*Next*).
+- **I16, I31 and I36 are closed:** 30 of 30 good starts on the robot.
+  `dm explore` itself has not been run since. Outcomes: `history.md`.
+- **I24's fix is built but not driven yet** (run sheet in dome2, part 4).
+- **New, unranked:** I37 (Nav2 ends badly at every stop) and F55 (regular map
+  save, not approved). F36's TF36.3 has a new plan.
+- **F54 and F37 ran on the robot on 2026-12-12;** both need a fix (*Next*).
   Measurements: `results/TF54-results.md`, *First session on the real camera*.
-- **Not committed in other repos:** dome2's rank file (I33's block deleted),
-  dome_vision's I09.
+- **Not committed in other repos:** dome2's soak tools and run sheet,
+  dome_vision's I06 and I09, dome_viz's topic rename and F09 notes.
 
 **Goal:** a *hierarchical map* (rooms, doors, all obstacles), not faster
 exploration. Plan in `design-survey.md` (decisions §7); what is left is F51.
@@ -44,16 +44,13 @@ decides order across repos.
 
 **Do now, agreed in the issue triage of 2026-12-12** (plans in the issue files)
 
-- **I31 and I36,** start-up faults of `nav2` and `slam`: before the next
-  robot drive.
-- **I16:** `slam_manager` writes the `.pgm` and `.yaml` itself. Before F55.
-- **I24:** test the blacklist against the goal point.
+- **I24:** the blacklist is tested against the goal point. Left: a drive.
 
 **Ready, not approved**
 
 - **F51, TF51.4 and TF51.6 (lidar half):** obstacle prototype by hand from
   a saved map. No robot needed.
-- **F36, TF36.3:** nav mode on the explore config (was I13). Built offline,
+- **F36, TF36.3 (since approved, see the rank file):** nav mode on the explore config (was I13). Built offline,
   checked on the robot. `dome_mission` I02 and F04 wait on it.
 - **F55:** save the map about once a minute while it changes (was I30).
 - **B2, the metre cost:** to be filed, now that the replay kept it.
@@ -76,7 +73,7 @@ decides order across repos.
 - **`expbegin.bash`, `expend.bash`, `expresume.bash`** post to `/intent`,
   which dome_nav no longer reads. Delete or keep?
 - **Rank file:** F37 is first, F54 second, the voice items last (user,
-  2026-12-11). F36, F50, F51, F53, F55 and I36 are unranked.
+  2026-12-11). F50, F51, F53, F55 and I37 are unranked.
 - **Carpet:** avoid it, drive differently on it, or only record it? (spec
   open decision 7.) F54 only lets the robot cross its edge.
 - **ToF ring:** buy four VL53L8CX carriers for the sides and rear, or not.
@@ -116,7 +113,6 @@ decides order across repos.
 
 ### Open issues
 
-- **I16 (do now):** the `.pgm`/`.yaml` export fails, or is left out of date.
 - **I24 (medium, do now):** goals return to the same hard frontier.
-- **I31 (medium, do now):** the `nav2` unit started alone often hangs.
-- **I36 (medium, do now):** slam sometimes never becomes active at startup.
+- **I37 (priority not set):** Nav2's container crashes or is killed at every
+  stop.

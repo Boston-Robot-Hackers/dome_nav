@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 # test_launch_units — each launch unit starts exactly its own nodes (F36)
 # Author: Pito Salas and Claude Code
-# Version: 9
+# Version: 10
 # Created: 2026-11-23
-# Updated: 2026-12-11
+# Updated: 2026-12-13
 # Open Source Under MIT license
 """Tests for `dome_nav.launch_units` with a fake BetterLaunch.
 
-The fake records `include` and `node` calls and resolves `find` to a fake
-share path, so no launch framework or ROS graph is needed. DOME_HOME points
-at a temp dir so saved-map paths are checkable and nothing touches ~/.dome.
+The fake records `node` and `process` calls and resolves `find` to a fake
+share path, so no launch framework or ROS graph is needed. It has no
+`include`: an upstream launch file must not run in better_launch's fork (I31).
+DOME_HOME points at a temp dir so saved-map paths are checkable and nothing
+touches ~/.dome.
 """
 
 import dataclasses
@@ -42,14 +44,14 @@ NAV2_PARAMS = "/share/dome_nav/nav2_params_explore_real.yaml"
 
 class FakeBetterLaunch:
     def __init__(self):
-        self.includes = []
+        self.processes = []
         self.nodes = []
 
     def find(self, package, file_name):
         return f"/share/{package}/{file_name}"
 
-    def include(self, package, launch_file, **kwargs):
-        self.includes.append((package, launch_file, kwargs))
+    def process(self, command, **kwargs):
+        self.processes.append((command, kwargs))
 
     def node(self, package, executable, **kwargs):
         self.nodes.append((package, executable, kwargs))
@@ -76,10 +78,27 @@ def run(unit, args=None):
     return bl
 
 
+def ros2_launch(bl) -> tuple[str, str, dict[str, str]]:
+    """The one `ros2 launch` process: its package, launch file and arguments."""
+    ((command, _),) = bl.processes
+    assert command[:2] == ["ros2", "launch"]
+    package, launch_file, *arguments = command[3:]
+    return package, launch_file, dict(item.split(":=") for item in arguments)
+
+
+class TestStartUpFaults:
+    @pytest.mark.parametrize("unit", ["slam", "nav2"])
+    def test_nothing_the_unit_starts_uses_shared_memory(self, unit):
+        bl = run(unit)
+        started = [kwargs for *_, kwargs in (*bl.processes, *bl.nodes)]
+        assert len(started) == 2
+        for kwargs in started:
+            assert kwargs["env"]["FASTDDS_BUILTIN_TRANSPORTS"] == "UDPv4"
+
+
 class TestSlam:
-    def test_includes_slam_toolbox_with_our_config(self):
-        (include,) = run("slam").includes
-        assert include == (
+    def test_launches_slam_toolbox_with_our_config(self):
+        assert ros2_launch(run("slam")) == (
             "slam_toolbox",
             "online_async_launch.py",
             {
@@ -97,55 +116,46 @@ class TestSlam:
 
     def test_sim_time_reaches_both(self):
         bl = run("slam", unit_args(sim_time=True))
-        assert bl.includes[0][2]["use_sim_time"] == "true"
+        assert ros2_launch(bl)[2]["use_sim_time"] == "true"
         assert bl.nodes[0][2]["use_sim_time"] is True
 
 
 class TestNav2:
-    def test_includes_navigation_launch_composed_with_explore_config(self):
+    def test_launches_navigation_composed_with_explore_config(self):
         bl = run("nav2")
-        assert bl.includes == [
-            (
-                "nav2_bringup",
-                "navigation_launch.py",
-                {
-                    "params_file": NAV2_PARAMS,
-                    "use_sim_time": "false",
-                    "log_level": "warn",
-                    "use_composition": "True",
-                    "container_name": "nav2_container",
-                },
-            )
-        ]
+        assert ros2_launch(bl) == (
+            "nav2_bringup",
+            "navigation_launch.py",
+            {
+                "params_file": NAV2_PARAMS,
+                "use_sim_time": "false",
+                "log_level": "warn",
+                "use_composition": "True",
+                "container_name": "nav2_container",
+            },
+        )
 
     def test_starts_one_container_with_explore_config(self):
-        bl = run("nav2")
-        assert bl.nodes == [
-            (
-                "rclcpp_components",
-                "component_container_isolated",
-                {
-                    "name": "nav2_container",
-                    "param_files": NAV2_PARAMS,
-                    "use_sim_time": False,
-                    "log_level": "warn",
-                },
-            )
-        ]
+        (node,) = run("nav2").nodes
+        assert node[:2] == ("rclcpp_components", "component_container_isolated")
+        assert node[2]["name"] == "nav2_container"
+        assert node[2]["param_files"] == NAV2_PARAMS
+        assert node[2]["use_sim_time"] is False
+        assert node[2]["log_level"] == "warn"
 
-    def test_container_name_matches_the_include(self):
+    def test_container_name_matches_the_launch(self):
         bl = run("nav2")
-        assert bl.nodes[0][2]["name"] == bl.includes[0][2]["container_name"]
+        assert bl.nodes[0][2]["name"] == ros2_launch(bl)[2]["container_name"]
 
     def test_nav2_log_level_passes_through(self):
         args = UnitArgs("lab", False, 4.0, 0.7, log_level="debug")
         bl = run("nav2", args)
-        assert bl.includes[0][2]["log_level"] == "debug"
+        assert ros2_launch(bl)[2]["log_level"] == "debug"
         assert bl.nodes[0][2]["log_level"] == "debug"
 
     def test_sim_time_reaches_both(self):
         bl = run("nav2", unit_args(sim_time=True))
-        assert bl.includes[0][2]["use_sim_time"] == "true"
+        assert ros2_launch(bl)[2]["use_sim_time"] == "true"
         assert bl.nodes[0][2]["use_sim_time"] is True
 
     def test_bad_log_level_raises(self):
@@ -153,13 +163,13 @@ class TestNav2:
             UnitArgs("lab", False, 4.0, 0.7, log_level="loud")
 
     def test_needs_no_map_name(self):
-        assert run("nav2", unit_args(map_name="")).includes
+        assert run("nav2", unit_args(map_name="")).processes
 
 
 class TestExplorer:
     def test_starts_only_the_explorer_node(self):
         bl = run("explorer")
-        assert bl.includes == []
+        assert bl.processes == []
         assert [node[:2] for node in bl.nodes] == [
             ("dome_nav", "explorer_manager_node")
         ]
@@ -192,14 +202,14 @@ class TestExplorer:
 class TestAnnouncer:
     def test_starts_only_the_announcer_without_a_map_name(self):
         bl = run("announcer", unit_args(map_name=""))
-        assert bl.includes == []
+        assert bl.processes == []
         assert [node[:2] for node in bl.nodes] == [("dome_nav", "event_announcer_node")]
 
 
 class TestDepthCloud:
     def test_starts_only_the_cloud_node_without_a_map_name(self):
         bl = run("depth_cloud", unit_args(map_name=""))
-        assert bl.includes == []
+        assert bl.processes == []
         assert [node[:2] for node in bl.nodes] == [("dome_nav", "depth_cloud_node")]
 
     def test_reads_the_small_depth_image_and_its_own_camera_info(self):
@@ -272,17 +282,17 @@ class TestSim:
 
     def test_sim_time_alone_keeps_real_params(self):
         bl = run("nav2", unit_args(sim_time=True))
-        assert bl.includes[0][2]["params_file"] == NAV2_PARAMS
+        assert ros2_launch(bl)[2]["params_file"] == NAV2_PARAMS
 
     def test_sim_selects_sim_slam_params(self):
         bl = run("slam", dataclasses.replace(unit_args(), sim=True))
-        assert bl.includes[0][2]["slam_params_file"] == (
+        assert ros2_launch(bl)[2]["slam_params_file"] == (
             "/share/dome_nav/mapper_params_online_async_sim.yaml"
         )
 
     def test_sim_selects_sim_nav2_params(self):
         bl = run("nav2", dataclasses.replace(unit_args(), sim=True))
-        assert bl.includes[0][2]["params_file"] == (
+        assert ros2_launch(bl)[2]["params_file"] == (
             "/share/dome_nav/nav2_params_explore_sim.yaml"
         )
 

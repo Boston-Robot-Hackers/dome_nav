@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 # explore_diagnostics.py — pure formatters for frontier exhaustion/cluster dumps
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-26
-# Updated: 2026-11-30
+# Updated: 2026-12-13
 # Open Source Under MIT license
 
 import math
 
 from dome_nav.explore_context import MapInfo
+from dome_nav.frontier_explorer import cell_to_world, nudge_toward_robot
 from dome_nav.frontier_params import FrontierTuning
-from dome_nav.frontier_explorer import cell_to_world
 
 XY = tuple[float, float]
 SEP = "=" * 60
@@ -65,7 +65,16 @@ def exhaustion_cluster_line(
     cell_dists = [
         math.dist(cell_to_world(idx, info), robot_xy)
         for idx in cl
-        if not any(math.dist(cell_to_world(idx, info), bl) < br for bl in blacklist)
+        if not any(
+            math.dist(
+                nudge_toward_robot(
+                    cell_to_world(idx, info), robot_xy, params.goal_inset_m
+                ),
+                bl,
+            )
+            < br
+            for bl in blacklist
+        )
     ]
     min_cell_dist = min(cell_dists, default=float("inf"))
     min_str = "inf" if min_cell_dist == float("inf") else f"{min_cell_dist:.2f}m"

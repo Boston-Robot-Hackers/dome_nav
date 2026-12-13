@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # frontier_params.py — frontier-algorithm-owned tuning params and ROS declaration
 # Author: Pito Salas and Claude Code
-# Version: 6
+# Version: 7
 # Created: 2026-11-26
-# Updated: 2026-12-08
+# Updated: 2026-12-13
 # Open Source Under MIT license
 
 from dataclasses import dataclass, fields
@@ -149,15 +149,15 @@ class FrontierTuning(FrontierParams):
 def merge_tuning(shared: ExploreParams, frontier: FrontierParams) -> FrontierTuning:
     """Merge shared and frontier params into one per-tick FrontierTuning.
 
-    Enforces blacklist_radius > goal_inset_m at this boundary: exclusion coords are
-    stored post-nudge but filtered against raw cells goal_inset_m apart, so a radius
-    at or below the inset would let an excluded cell reselect every tick.
+    Enforces blacklist_radius > goal_inset_m at this boundary. A cell's goal lies
+    goal_inset_m from it toward the robot, so the goal shifts as the robot moves;
+    a radius at or below the inset would let a failed cell back in too easily.
     """
     if shared.blacklist_radius <= frontier.goal_inset_m:
         raise ValueError(
             f"blacklist_radius ({shared.blacklist_radius}) must exceed "
-            f"goal_inset_m ({frontier.goal_inset_m}); exclusion is stored "
-            "post-nudge but filtered against raw cells."
+            f"goal_inset_m ({frontier.goal_inset_m}): a cell's goal shifts by "
+            "about the inset as the robot moves."
         )
     return FrontierTuning(
         **{

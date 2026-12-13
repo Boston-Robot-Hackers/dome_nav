@@ -56,3 +56,22 @@ test; compare the output with a file the current tool wrote.
 
 **Before F55,** whose regular save would otherwise start that program every
 minute.
+
+## Fix written 2026-12-12, not committed
+
+`slam_manager` writes both files itself (`dome_nav/map_files.py`), straight
+after each pose-graph save.
+
+- **A test grid matches `map_saver_cli` byte for byte,** both files. The grid
+  holds every value from -1 to 100.
+- **The stale pictures had a second cause, read from the code:** at shutdown
+  the export was a request that nobody waited for.
+
+Left: check on the robot (run sheet in dome2).
+
+## Checked on the robot, 2026-12-12
+
+The picture was there and no older than the pose graph in all **22 cycles
+where slam worked** (runs listed in I36). Left: commit and close.
+
+**Closed 2026-12-13.** Fixed and checked on the robot.

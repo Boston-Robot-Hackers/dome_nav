@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # frontier_explorer.py — pure Python frontier detection from OccupancyGrid data
 # Author: Pito Salas and Claude Code
-# Version: 9
+# Version: 10
 # Created: 2026-11-23
-# Updated: 2026-12-08
+# Updated: 2026-12-13
 # Open Source Under MIT license
 
 import math
@@ -358,10 +358,12 @@ def select_cell(
 
 
 def keep_off_blacklist(ctx: CellCtx) -> bool:
+    """Keep cells whose goal is clear of every failed goal."""
+    # The blacklist holds sent goals, so compare the goal, not the raw cell.
     radius_sq = ctx.tuning.blacklist_radius**2
-    wx, wy = ctx.world_xy
+    goal_x, goal_y = ctx.goal_world_xy
     return not any(
-        (wx - bx) ** 2 + (wy - by) ** 2 < radius_sq for bx, by in ctx.blacklist
+        (goal_x - bx) ** 2 + (goal_y - by) ** 2 < radius_sq for bx, by in ctx.blacklist
     )
 
 

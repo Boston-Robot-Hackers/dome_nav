@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_slam_manager.py — unit tests for SlamManagerNode lifecycle (mock ROS2)
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-11-24
-# Updated: 2026-12-02
+# Updated: 2026-12-13
 # Open Source Under MIT license
 
 import os
@@ -43,7 +43,6 @@ def test_configure_creates_entities(node):
     assert node.map_sub is not None
     assert node.status_pub is not None
     assert node.serialize_client is not None
-    assert node.save_map_client is not None
     assert node.deserialize_client is not None
 
 
@@ -92,10 +91,18 @@ def test_activate_creates_no_timer(node):
 # --- on_map ---
 
 
-def test_on_map_sets_map_ready(node):
-    assert not node.map_ready
+def test_on_map_keeps_the_newest_map(node):
+    newest = OccupancyGrid()
     node.on_map(OccupancyGrid())
-    assert node.map_ready
+    node.on_map(newest)
+    assert node.latest_map is newest
+
+
+def test_only_the_first_map_starts_a_save(node):
+    node.save_map_async = MagicMock()
+    node.on_map(OccupancyGrid())
+    node.on_map(OccupancyGrid())
+    node.save_map_async.assert_called_once()
 
 
 def test_on_map_publishes_mapping_status(node):
@@ -172,63 +179,52 @@ def test_map_name_is_persist_path_basename(node):
     assert node.map_name == node.map_persist_path.rsplit("/", 1)[-1]
 
 
-def test_on_save_done_triggers_legacy_export(node):
-    node.export_legacy_map = True
+def small_map() -> OccupancyGrid:
+    grid = OccupancyGrid(data=[0, 100])
+    grid.info.width, grid.info.height, grid.info.resolution = 2, 1, 0.05
+    return grid
+
+
+@pytest.mark.parametrize(
+    ("is_export_on", "is_pose_graph_saved", "is_written"),
+    [(True, True, True), (False, True, False), (True, False, False)],
+)
+def test_map_files_follow_a_saved_pose_graph(
+    node, tmp_path, is_export_on, is_pose_graph_saved, is_written
+):
+    node.map_persist_path = str(tmp_path / "kitchen")
+    node.export_legacy_map = is_export_on
+    node.latest_map = small_map()
     future = MagicMock()
-    future.result.return_value = MagicMock()
-    node.export_legacy_map_async = MagicMock()
+    future.result.return_value = MagicMock() if is_pose_graph_saved else None
     node.on_save_done(future)
-    node.export_legacy_map_async.assert_called_once()
+    assert (tmp_path / "kitchen.pgm").exists() is is_written
+    assert (tmp_path / "kitchen.yaml").exists() is is_written
 
 
-def test_on_save_done_skips_legacy_when_disabled(node):
-    node.export_legacy_map = False
-    future = MagicMock()
-    future.result.return_value = MagicMock()
-    node.export_legacy_map_async = MagicMock()
-    node.on_save_done(future)
-    node.export_legacy_map_async.assert_not_called()
-
-
-def test_on_save_done_skips_legacy_on_posegraph_failure(node):
-    node.export_legacy_map = True
-    future = MagicMock()
-    future.result.return_value = None
-    node.export_legacy_map_async = MagicMock()
-    node.on_save_done(future)
-    node.export_legacy_map_async.assert_not_called()
-
-
-def test_legacy_save_service_unavailable_logs_warning(node):
-    node.save_map_client.wait_for_service = MagicMock(return_value=False)
-    with patch.object(node, "get_logger") as mock_logger:
-        node.export_legacy_map_async()
-        mock_logger().warning.assert_called_once()
-    node.save_map_client.call_async = MagicMock()
-    node.save_map_client.call_async.assert_not_called()
-
-
-def test_legacy_save_uses_correct_path(node):
-
-    node.save_map_client.wait_for_service = MagicMock(return_value=True)
-    node.save_map_client.call_async = MagicMock(return_value=MagicMock())
-    node.export_legacy_map_async()
-    req = node.save_map_client.call_async.call_args[0][0]
-    assert req.name.data == node.map_persist_path
+def test_shutdown_save_has_written_the_map_files_when_it_returns(node, tmp_path):
+    # I16: the export used to be a second request that nobody waited for.
+    node.map_persist_path = str(tmp_path / "kitchen")
+    node.latest_map = small_map()
+    node.serialize_client.service_is_ready = MagicMock(return_value=True)
+    node.serialize_client.call_async = MagicMock()
+    with patch("dome_nav.slam_manager_node.rclpy.spin_until_future_complete"):
+        node.save_map_sync()
+    assert (tmp_path / "kitchen.pgm").exists()
 
 
 # --- shutdown persistence: regression for I01 (map must be saved on shutdown) ---
 
 
 def test_shutdown_saves_when_map_ready(node):
-    node.map_ready = True
+    node.latest_map = OccupancyGrid()
     node.save_map_sync = MagicMock()
     node.trigger_shutdown()
     node.save_map_sync.assert_called_once()
 
 
 def test_shutdown_skips_save_when_no_map(node):
-    node.map_ready = False
+    node.latest_map = None
     node.save_map_sync = MagicMock()
     node.trigger_shutdown()
     node.save_map_sync.assert_not_called()
@@ -277,7 +273,7 @@ def test_configure_creates_save_service(node):
 
 
 def test_save_request_refused_before_first_map(node):
-    node.map_ready = False
+    node.latest_map = None
     node.save_map_async = MagicMock()
     response = node.on_save_request(Trigger.Request(), Trigger.Response())
     assert response.success is False
@@ -286,7 +282,7 @@ def test_save_request_refused_before_first_map(node):
 
 
 def test_save_request_starts_a_save(node):
-    node.map_ready = True
+    node.latest_map = OccupancyGrid()
     node.serialize_client.wait_for_service = MagicMock(return_value=True)
     node.serialize_client.call_async = MagicMock()
     response = node.on_save_request(Trigger.Request(), Trigger.Response())
@@ -295,7 +291,7 @@ def test_save_request_starts_a_save(node):
 
 
 def test_save_request_reports_missing_serialize_service(node):
-    node.map_ready = True
+    node.latest_map = OccupancyGrid()
     node.serialize_client.wait_for_service = MagicMock(return_value=False)
     response = node.on_save_request(Trigger.Request(), Trigger.Response())
     assert response.success is False
@@ -326,4 +322,3 @@ def test_shutdown_save_waits_less_than_the_launcher_does(node):
         node.save_map_sync()
     assert spin.call_args.kwargs["timeout_sec"] <= 2.0
     node.on_save_done.assert_called_once()
-

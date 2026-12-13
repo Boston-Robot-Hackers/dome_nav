@@ -91,3 +91,21 @@ then close this issue.
 
 **Left alone on purpose:** failures that are not blacklisted (start occupied,
 I14), and the one-time clear, which gives a second chance on a grown map.
+
+## Fix written 2026-12-12, not committed
+
+`keep_off_blacklist` now tests the goal point (`goal_world_xy`).
+
+Replayed over the 96 recorded decisions that had a blacklist, old test against
+new:
+
+- **Goals within the radius of an earlier failure: 9 before, 0 after.**
+- 14 choices change. One of them has no goal left (`wed03` goal 33).
+- **5 of the 14 are goals the old test ruled out,** now 0.50 to 0.54 m from a
+  failure. A cell's goal shifts as the robot moves, so a cell can come back.
+
+The old test reproduces the recorded goal in only 59 of the 96, because the
+explorer has changed since those runs. The counts compare old with new code on
+the same maps, not with what the robot did.
+
+Left: confirm in the short exploration (`dome2/process/02-doc/run-sheet-six-issues.md`).

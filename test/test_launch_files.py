@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_launch_files — robot.launch.py and remote.launch.py offer the right units
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-11-23
-# Updated: 2026-12-10
+# Updated: 2026-12-13
 # Open Source Under MIT license
 """Tests for dome_nav's two launch files (F36).
 
@@ -29,15 +29,15 @@ CREATED: list = []
 
 class RecordingBetterLaunch:
     def __init__(self):
-        self.includes = []
+        self.ros2_launches = []
         self.nodes = []
         CREATED.append(self)
 
     def find(self, package, file_name):
         return f"/share/{package}/{file_name}"
 
-    def include(self, package, launch_file, **kwargs):
-        self.includes.append((package, launch_file))
+    def process(self, command, **kwargs):
+        self.ros2_launches.append(tuple(command[3:5]))
 
     def node(self, package, executable, **kwargs):
         self.nodes.append(executable)
@@ -63,21 +63,21 @@ def load(file_name):
 
 
 def started(entry, **kwargs):
-    """Call a launch entry function; return what it included and ran."""
+    """Call a launch entry function; return its `ros2 launch` files and nodes."""
     entry(**kwargs)
     (bl,) = CREATED
-    return bl.includes, bl.nodes
+    return bl.ros2_launches, bl.nodes
 
 
 class TestRobotLaunch:
     def test_default_unit_is_slam(self):
-        includes, nodes = started(load("robot.launch.py").robot_launch, map_name="m")
-        assert includes == [("slam_toolbox", "online_async_launch.py")]
+        launches, nodes = started(load("robot.launch.py").robot_launch, map_name="m")
+        assert launches == [("slam_toolbox", "online_async_launch.py")]
         assert nodes == ["slam_manager_node"]
 
     def test_nav2_unit(self):
-        includes, nodes = started(load("robot.launch.py").robot_launch, unit="nav2")
-        assert includes == [("nav2_bringup", "navigation_launch.py")]
+        launches, nodes = started(load("robot.launch.py").robot_launch, unit="nav2")
+        assert launches == [("nav2_bringup", "navigation_launch.py")]
         assert nodes == ["component_container_isolated"]
 
     def test_explorer_unit(self):

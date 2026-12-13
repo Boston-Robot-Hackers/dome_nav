@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_frontier_algorithm.py — unit tests for FrontierAlgorithm (pure Python, no ROS2)
 # Author: Pito Salas and Claude Code
-# Version: 7
+# Version: 8
 # Created: 2026-11-26
-# Updated: 2026-12-08
+# Updated: 2026-12-13
 # Open Source Under MIT license
 
 import json
@@ -339,8 +339,8 @@ def test_novelty_off_omits_telemetry_score():
 
 
 def test_merge_tuning_rejects_radius_at_or_below_inset():
-    # Exclusion coords are post-nudge, cluster cells raw (goal_inset_m apart);
-    # radius <= inset would let a rejected cell reselect every tick.
+    # A cell's goal shifts with the robot, so a radius at or below the inset
+    # would let a rejected cell back in.
     shared = ExploreParams(blacklist_radius=0.3)
     frontier = make_frontier_params(goal_inset_m=0.3)
     with pytest.raises(ValueError, match="blacklist_radius"):
