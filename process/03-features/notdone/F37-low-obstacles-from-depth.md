@@ -62,6 +62,17 @@ so low obstacles get marked (and cleared) in the local costmap.
 - **Forward only.** The camera covers what's ahead; backing up and turning
   stay blind below the lidar plane.
 
+### Hit again, 2026-12-13 (run `six1`)
+
+While exploring, the robot hit the wheel of a chair's pedestal, about 4 to 5
+inches (10 to 13 cm) tall by the user's estimate: below the lidar plane, at
+about 17.5 cm. Neither the camera nor the `depth_cloud` unit was running;
+`dm explore` starts neither. `collision_monitor` was running, on the lidar only.
+
+**Agreed (user):** the emergency stopper must see low things too, so TF37.3 is
+part of the feature, not optional. Still to settle: whether `dm explore` starts
+the camera and `depth_cloud` by itself.
+
 ### Open questions (settle in TF37.0)
 
 - Does `/oak/camera_info` describe the depth stream, or only RGB? Is depth

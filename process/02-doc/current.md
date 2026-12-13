@@ -6,17 +6,18 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Status when we left off (2026-12-13) — start-up faults fixed
+### Status when we left off (2026-12-13) — all "do now" issues closed
 
-- **I16, I31 and I36 are closed:** 30 of 30 good starts on the robot.
-  `dm explore` itself has not been run since. Outcomes: `history.md`.
-- **I24's fix is built but not driven yet** (run sheet in dome2, part 4).
+- **I16, I24, I31 and I36 are closed.** `dm explore` ran on the robot with the
+  fixes (run `six1`, 11 of 12 goals). Outcomes: `history.md`.
+- **The robot hit a chair's wheel in that run,** below the lidar plane: F37.
+  Until it is done, clear low things from the floor before exploring.
 - **New, unranked:** I37 (Nav2 ends badly at every stop) and F55 (regular map
   save, not approved). F36's TF36.3 has a new plan.
 - **F54 and F37 ran on the robot on 2026-12-12;** both need a fix (*Next*).
   Measurements: `results/TF54-results.md`, *First session on the real camera*.
 - **Not committed in other repos:** dome2's soak tools and run sheet,
-  dome_vision's I06 and I09, dome_viz's topic rename and F09 notes.
+  dome_viz's F10 (parked).
 
 **Goal:** a *hierarchical map* (rooms, doors, all obstacles), not faster
 exploration. Plan in `design-survey.md` (decisions §7); what is left is F51.
@@ -41,10 +42,6 @@ decides order across repos.
 - **F53** (was F52): one explore run (`up1`) on the second floor, robot +
   VM. TF53.0 done; preflight and discovery done (`TF53-results.md`). Next:
   block the stairs (TF53.1), reach check, run.
-
-**Do now, agreed in the issue triage of 2026-12-12** (plans in the issue files)
-
-- **I24:** the blacklist is tested against the goal point. Left: a drive.
 
 **Ready, not approved**
 
@@ -113,6 +110,5 @@ decides order across repos.
 
 ### Open issues
 
-- **I24 (medium, do now):** goals return to the same hard frontier.
 - **I37 (priority not set):** Nav2's container crashes or is killed at every
   stop.

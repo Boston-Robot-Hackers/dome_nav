@@ -109,3 +109,13 @@ explorer has changed since those runs. The counts compare old with new code on
 the same maps, not with what the robot did.
 
 Left: confirm in the short exploration (`dome2/process/02-doc/run-sheet-six-issues.md`).
+
+## Robot run `six1`, 2026-12-13: the case did not come up
+
+12 goals, 11 reached, `EXPLORED_DONE`, map saved. Goal #7 was the only failure,
+and only because the user pressed *Stop*. Later goals stayed at least 1.38 m
+from it. Old and new test pick the same goals in all five decisions that had a
+blacklist, so this run neither proves nor disproves the fix.
+
+**Closed 2026-12-13** (user) on the replay of the 96 recorded decisions, the
+check set in the triage.
