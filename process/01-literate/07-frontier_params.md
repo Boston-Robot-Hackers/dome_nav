@@ -1,6 +1,6 @@
 ---
-version: "1.2"
-generated: "2026-11-26"
+version: "1.3"
+generated: "2026-12-13"
 ---
 
 # Frontier Params — one dataclass as the single source of truth
@@ -93,11 +93,26 @@ class FrontierParams:
     min_frontier_size: int = tuning_field(
         15, "Minimum cells in a frontier cluster to be a candidate",
         important=True, dynamic=False)
-    # ... ten more ...
+    # ... fifteen more ...
     w_clearance: float = tuning_field(
         1.0, "Clearance scorer weight; 0 disables F31 clearance",
         important=True, dynamic=True, min_value=0.0)
 ```
+
+Five fields arrived after the first version of this chapter, each one line in
+the dataclass and nothing else:
+
+- **`min_goal_dist_m`** (default 0, off): the least distance from the robot to
+  the inset goal. The description says to set it above Nav2's
+  `xy_goal_tolerance`, because Nav2 counts a goal inside that tolerance as
+  reached without moving.
+- **`use_path_distance`** (default `False`, dynamic): path length replaces
+  straight-line distance (F30; chapter 6).
+- **`look_pass`** (default `False`) and its limits **`look_max_count`** (15),
+  **`look_max_s`** (300 s) and **`look_on_the_way_m`** (0, off): the F47 pass
+  that, before ending, stops near each *settled* edge so the lidar can look in.
+  A comment on the field records why it is off: on the robot 11 looks cost 300 s
+  for about 2 m² of map.
 
 Two deprecated fields (`prefer_farthest`, `novelty_top_n`) lingered here for
 backward compatibility until 2026-07-30; their removal proved the design —
@@ -136,8 +151,8 @@ def merge_tuning(shared: ExploreParams, frontier: FrontierParams) -> FrontierTun
     if shared.blacklist_radius <= frontier.goal_inset_m:
         raise ValueError(
             f"blacklist_radius ({shared.blacklist_radius}) must exceed "
-            f"goal_inset_m ({frontier.goal_inset_m}); exclusion is stored "
-            "post-nudge but filtered against raw cells."
+            f"goal_inset_m ({frontier.goal_inset_m}): a cell's goal shifts by "
+            "about the inset as the robot moves."
         )
     return FrontierTuning(
         **{
@@ -149,13 +164,15 @@ def merge_tuning(shared: ExploreParams, frontier: FrontierParams) -> FrontierTun
     )
 ```
 
-The invariant is real, not ceremonial. Excluded goals are stored at
-their post-nudge coordinates but later filtered against raw frontier cells
-`goal_inset_m` apart. If `blacklist_radius <= goal_inset_m`, an excluded
-cell's neighborhood fails to cover the raw cell, and the explorer reselects
-the same rejected goal every tick forever. The merge is the one place both
-parameters meet, so it is the boundary where this is enforced — loudly, per
-the project's report-don't-guess rule.
+The invariant is real, not ceremonial. The blacklist holds goals that were
+actually sent, and `keep_off_blacklist` compares a candidate cell's *goal* against
+them. A cell's goal lies `goal_inset_m` from the cell toward the robot, so it
+shifts by about that much as the robot moves. If `blacklist_radius <= goal_inset_m`,
+a failed cell's neighbourhood can stop covering the goal it would get next tick,
+and the explorer lets the failed cell back in too easily. The merge is the one
+place both parameters meet, so it is the boundary where this is enforced — loudly,
+per the project's report-don't-guess rule. (The reasoning changed with F46: it
+used to be that goals were stored post-nudge but filtered against raw cells.)
 
 ## Declaration: fields in, parameters out
 

@@ -6,19 +6,20 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Status when we left off (2026-12-13) — first: F37's false marks
+### Status when we left off (2026-12-13, evening)
 
-- **FIRST THING NEXT (user): F37's false marks, TF37.2.** Work the filter out on
-  the bag `~/.dome/bags/stuck1` (on the Pi) and show before-and-after pictures;
-  no robot code before that. Plan under *Next*.
-- **Until then:** no `LOW=1`, or `dm clear-costmap` when the robot balks.
-- **I16, I24, I31 and I36 are closed.** `dm explore` ran on the robot with the
-  fixes (run `six1`, 11 of 12 goals). Outcomes: `history.md`.
-- **The robot hit a chair's wheel in `six1`,** below the lidar plane. Clear low
-  things from the floor before exploring. `low3`, with `LOW=1`, did very well
-  but got stuck once on open floor.
-- **New, unranked:** I37 (Nav2 ends badly at every stop) and F55 (regular map
-  save, not approved). F36's TF36.3 has a new plan.
+- **FIRST NEXT: the robot run `low6` for F37** (TF37.2). Steps and commands are
+  at the end of `results/TF37-results.md`.
+- **The depth filter was rebuilt and installed on the Pi.** A reading marks if it
+  was at the same place in the room for 5 frames (3 cm) and is part of a patch of
+  10 cm²; clearing reaches 2.0 m. In replays a can on its side is now marked, and
+  far fewer false marks are left. Not yet run on the robot.
+- **Still open in it:** a rug's edge is still marked; real things get fewer marks,
+  and about 20 lost cells a moment were not looked into; no tests yet (TF37.4).
+- **`low5`** (old filter): 12 of 13 goals once it could move. It passed the can
+  without marking it, and kept a goal behind a door the user had shut: **I38**,
+  High (user), not in the rank file yet.
+- **Committed, not pushed** (2026-12-13).
 
 **Goal:** a *hierarchical map* (rooms, doors, all obstacles), not faster
 exploration. Plan in `design-survey.md` (decisions §7); what is left is F51.
@@ -31,13 +32,10 @@ decides order across repos.
 
 **Approved**
 
-- **F37 (first):** TF37.2. About 20 false marks at a time, mostly one cell;
-  some never clear, some come from 27 cm in front of the camera.
-  1. Try on the bag: drop lone cells; ignore readings that are too close.
-  2. Clear old marks: needs its own idea, and a bag with `depth_points`.
-  3. Then TF37.3 (the stopper; false marks there would stop the robot),
-     TF37.4, TF37.5, and `LOW` on by default.
-  Evidence: the end of `results/TF37-results.md`. Scripts: `scratchpad/tf37/`.
+- **F37 (first):** run `low6`, then the rug edge (no fix chosen; it tops out near
+  5 cm, like a can on its side), TF37.3 (the stopper; false marks there would stop
+  the robot), TF37.4 (tests), TF37.5, and `LOW` on by default. Scripts and
+  pictures: `scratchpad/tf37/patch_filter/`.
 - **F54** (`results/TF54-results.md`): a rug or a tape strip blocks the robot. *Proposed (new step):* mark
   only small or thin things surrounded by floor. Needs rug frames (none
   saved); show pictures before changing the node. Still to run: a flat sock,
@@ -78,7 +76,7 @@ decides order across repos.
 - **`expbegin.bash`, `expend.bash`, `expresume.bash`** post to `/intent`,
   which dome_nav no longer reads. Delete or keep?
 - **Rank file:** F37 is first, F54 second, the voice items last (user,
-  2026-12-11). F50, F51, F53, F55 and I37 are unranked.
+  2026-12-11). F50, F51, F53, F55, I37 and I38 are unranked.
 - **Carpet:** avoid it, drive differently on it, or only record it? (spec
   open decision 7.) F54 only lets the robot cross its edge.
 - **ToF ring:** buy four VL53L8CX carriers for the sides and rear, or not.
@@ -118,5 +116,7 @@ decides order across repos.
 
 ### Open issues
 
+- **I38 (High, user):** the explorer keeps a goal it can no longer reach, then says
+  only "done" with frontiers left. Three fixes proposed, not planned.
 - **I37 (priority not set):** Nav2's container crashes or is killed at every
   stop.

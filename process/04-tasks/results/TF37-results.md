@@ -309,3 +309,202 @@ the EKF logged no late update. So this is not dome2 I02.
 
 **What this cannot show:** whether false marks also stopped goal #6. The local
 costmap was not recorded then.
+
+
+**`scratchpad/tf37/patch_filter/`, named below, is only on the Pi** (gitignored: it
+holds camera pictures from inside the house).
+
+## TF37.2 — the patch-size rule, 2026-12-13
+
+Tried on the bag `stuck1`, then built into `depth_cloud_node`. Scripts and
+pictures: `scratchpad/tf37/patch_filter/`.
+
+**The rule:** group the steady readings on 5 cm floor squares, and drop a group
+that shows the camera less than 25 cm² of surface.
+
+"False" here means blocked floor that the slam map calls open, with no lidar
+hit within 15 cm. Clearing is taken as it was recorded.
+
+| Filter | False costmap cells removed, of those the bag explains | Depth sightings at lidar hits kept |
+|---|---|---|
+| Ignore readings under 30 cm | 5% | 100% |
+| That, and drop lone cells | 21% | 99.6% |
+| Drop patches under 25 cm² | 78% | 98.4% |
+
+- **Adding the 30 cm limit to the patch rule changed nothing,** so it was not built.
+- **The built code on the same marks:** 98.1% of sightings at lidar hits kept,
+  and 77% of the false costmap cells removed (`built_costmap.py`). Median 0.6 ms
+  a cloud.
+- **69% of the false cells were there when recording began.** The bag can't
+  show what made them. Marks that never clear are the larger problem, and need
+  a bag with `depth_points`.
+
+**Not settled:**
+
+- **Spot B,** odom (-6.55, 3.17), from 10:55:06: seen in nearly every cloud, and
+  only partly removed. The user does not remember whether anything stood there.
+- **Small real things.** The can of 2026-12-11 works out to about 76 cm². A bare
+  chair wheel may be near the limit. The bag has no known low object.
+- **Turning.** The three-frame rule already leaves few of a can's readings in a
+  turn, and this rule can drop those.
+
+## TF37.2 — bag `truth1`, known objects, 2026-12-13 17:48
+
+A can and a desk chair in front of the robot, two turns in place, then the can
+taken away (between 17:52:22 and 17:52:36). The colour pictures in the bag show
+what was there. The node ran with the 25 cm² rule; replaying the node's
+functions on the recorded depth gives the published marks in all 2,620 clouds. Scripts
+and pictures: `scratchpad/tf37/patch_filter/truth1/`.
+
+### 25 cm² is too strict
+
+Share of frames in which a patch at the object passes, by limit:
+
+| | 5 cm² | 10 cm² | 15 cm² | 25 cm² |
+|---|---|---|---|---|
+| Can 73 cm from the lens, robot still (59 cm²) | 100% | 100% | 100% | 100% |
+| Can, first turn (37 frames) | 92% | 92% | 46% | **0%** |
+| Can, second turn (33 frames) | 97% | 85% | 64% | 61% |
+| Something 4 to 11 cm high at the picture's right edge, probably the can half in view | 100% | 100% | 24% | **0%** |
+
+On `stuck1` the smaller limits remove less: 47%, 50% and 64% of the false cells
+the bag explains, against 78% (the prototype's figure) at 25 cm².
+
+### Why old marks never clear
+
+The clearing source drops every reading higher than 30 cm (`depth_clear`,
+`max_obstacle_height: 0.3`). A ray that rises past a mark 20 to 30 cm up usually
+ends above that, so it never clears the mark.
+
+- **Voxels not being marked, robot still, with the camera seeing through them to
+  something above 30 cm:** 96% of 342 sightings were still marked a second
+  later. 319 of the 342 are in the 25 to 30 cm layer. Marks that stay are counted
+  many times, so this is not the share of all marks that stay.
+- **The can's own marks cleared when it was taken away. The marks 20 to 30 cm
+  above it,** probably from the hand, stayed, most of them until the recording ended.
+
+### Both changes, replayed through Nav2's costmap
+
+`truth1` played through `depth_cloud_node` and `nav2_costmap_2d`, cut off from
+the robot (`truth1/run.sh`). Patch limit, then how high a reading may be and still clear:
+
+| | none, 0.3 m | 25 cm², 0.3 m | 10 cm², 0.3 m (2 runs) | **10 cm², 2.0 m** (2 runs) |
+|---|---|---|---|---|
+| Can in the costmap after the first turn | yes | **no** | no, yes | yes, yes |
+| Cells with marks 20 to 30 cm up at the can's place, about 30 s after it went | 5 | 3 | 2, 4 | 0, 0 |
+| Blocked cells over 12 cm from any lidar hit, mean | 24 | 14 | 16, 17 | 16, 16 |
+| `nav2_costmap_2d`, share of one core | 6% | 6% | 7%, not noted | 6%, not noted |
+
+- **Settled on 10 cm² and 2.0 m.** `min_patch_area_cm2` and `depth_clear`'s
+  `max_obstacle_height`. Picture: `truth1/replay-compare.png`.
+- **The 2.0 m limit leaves about 31 fewer blocked cells** (376 to 345), in both
+  pairs of runs. Most were 20 to 30 cm up, beside cells that stay blocked. Only
+  the can's old place opened floor in both runs (one other cell did in one run).
+- **Old marks out of the camera's view stay,** and are most of what is left. No
+  clearing setting can remove them.
+- **Replays differ.** One 10 cm², 0.3 m run lost the can during the turn and its
+  repeat did not, so two runs are little evidence for the can surviving a turn.
+- **Not tried on the robot.**
+
+## `dm explore MAP=low5 LOW=1`, 10 cm² and 2.0 m, 2026-12-13 18:33
+
+Bag `~/.dome/bags/low5`; scripts and pictures in `patch_filter/low5/`. Outcome
+`EXPLORED_DONE`. The master stop was left on for the first minute (user), so
+goals 1 and 2 don't count, and goal 3 aborted on a late transform as it came off.
+After that: 12 of 13 goals reached.
+
+- **The can, lying on its side, was not marked when it mattered.** At 18:38:45 it
+  was about 0.7 m from the camera while the robot turned, and neither the
+  published marks nor the costmap had it. Only its top
+  2 cm or so is above the 4 cm limit. The three-frame rule dropped most of its
+  readings and the 10 cm² rule the rest (`can3.png`).
+- **A rug's edge made a false mark:** a line 4 to 5 cm high, about 16 cm², at
+  18:39:32 and after, on the planned path (`patch.png`). The floor beyond the
+  near rug also read up to 2 cm high.
+- **Goal 16 was not lost to depth marks at first.** A door that was open at 18:35:41
+  was shut by 18:39:10 (`zoom.png`). Slam closed the opening, and the planner then
+  went through unmapped space outside the room (`glob.png`). The robot slowed at
+  18:39:24, before the rug mark appeared.
+
+## TF37.2 — a steadiness rule that follows the robot, offline, 2026-12-13
+
+Prototype only; the node is unchanged. Instead of "the same pixel 3 frames in a
+row", a reading counts when each of the previous 4 frames had a reading within
+3 cm of the same place in `odom`. The 10 cm² patch rule still follows. Run on the raw
+depth in `truth1` and `low5` (`stuck1` has no raw depth). Scripts and pictures:
+`scratchpad/tf37/patch_filter/follow/`.
+
+| | Now (pixel, 3 frames) | Follow, 5 frames, 3 cm | Follow, 5 frames, 5 cm |
+|---|---|---|---|
+| `low5`: can on its side, robot turning (17 frames) | **0** | **12** | 12 |
+| `truth1`: can, first turn (37 frames) | 34 | 32 | 32 |
+| `truth1`: can, second turn (35 frames) | 28 | 31 | 31 |
+| `low5`: floor cells marked falsely, whole run | 309 | **70** | 124 |
+| `truth1`: the same | 40 | 15 | 24 |
+| `low5`: rug edge marked (190 frames) | 99 | 54 | 117 |
+| `low5`: cells with a lidar hit that were also marked by depth | 71% | 44% | 57% |
+
+- **"False"** means free on the final slam map and over 15 cm from any wall, lidar
+  hit or known can. A real low object that the lidar misses would be counted too.
+- **The cost is fewer depth marks on real things.** These are cells the lidar marks
+  anyway; the loss on low objects other than the can was not measured.
+- A tolerance growing with distance, and 4 frames of 5, kept more real cells
+  and let more false ones through.
+- **The first mark comes 0.4 s after a thing is seen,** against 0.2 s now.
+- **Time for the matching on the Pi:** 7.5 ms a frame median, 23 ms at the 95th
+  percentile; frames come every 100 ms.
+- The settings were chosen on the same two bags they are scored on.
+
+### Built into `depth_cloud_node` and replayed through Nav2's costmap
+
+5 frames, 3 cm, 10 cm². The node's functions match the prototype on all 7,043
+images. `low5` is compared with the costmap recorded live on the old rule, `truth1`
+with the earlier replays.
+
+| | Old | New |
+|---|---|---|
+| `low5`: can on its side, second pass | never blocked | blocked from 18:38:46 on |
+| `low5`: can on its side, first pass | blocked from 18:36:40 | from 18:36:35 |
+| `low5`: false blocked cells, mean | 1.8 | 0.2 |
+| `low5`: moments with any false cell | 35% | 5% |
+| `truth1`: can kept through the first turn, cleared when taken away | yes | yes |
+| `low5`: rug edge, 12 moments from 18:39:30 | blocked in 6 | in 5 |
+| Depth node, share of one core | 11 to 13% | 28 to 31% |
+
+- **Fewer marks on real things:** 440 blocked cells on average became 347. Most
+  of the missing ones are beside cells still blocked. About 20 a moment are over
+  7.5 cm (other places) or 15 cm (places the lidar hit at some time) from any. What
+  those are was not looked into; map (6.0, -1.5) and (-0.75, -3.25) have the most.
+- **A blocking pose lookup with a second thread took 69% of a core.** The node now
+  holds the newest image and checks for its pose every 20 ms.
+- **Images that got no marks for want of a pose:** a few, 2 warnings in `truth1`
+  and 1 in `low5` (warnings are at most one every 5 s).
+- One replay each. Not yet run on the robot.
+
+### Next robot run, `low6` (written 2026-12-13, not run)
+
+A can on its side in the open and one or two other things over 5 cm high, places
+noted. Leave the doors as they are. The robot can still run into something low.
+
+```bash
+# pi, terminal 1
+cd ~/ros2_ws/src/dome2
+dm explore MAP=low6 LOW=1
+```
+
+```bash
+# pi, terminal 2
+source ~/ros2_ws/install/setup.bash
+ros2 bag record -s mcap -o ~/.dome/bags/low6 --topics /oak/depth_small /oak/depth_small/camera_info /oak/image/compressed /dome_nav/depth_marks /local_costmap/costmap /local_costmap/voxel_grid /global_costmap/costmap /scan /map /odom /tf /tf_static /plan /cmd_vel_nav /cmd_vel_nav2 /cmd_vel /collision_monitor_state /behavior_tree_log /explore/status /explore/markers /dome_nav/events /rosout
+```
+
+Release the master stop, then (the robot moves):
+
+```bash
+# pi, terminal 3
+cd ~/ros2_ws/src/dome2
+dm explore-start
+```
+
+When it is done: Ctrl-C in terminal 2, then in terminal 1. To find out: did it go
+round each object, where did it get stuck, did it touch anything.

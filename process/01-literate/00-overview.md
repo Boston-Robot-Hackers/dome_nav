@@ -1,6 +1,6 @@
 ---
-version: "1.1"
-generated: "2026-11-23"
+version: "1.2"
+generated: "2026-12-13"
 ---
 
 # dome_nav — Technical and Architectural Overview
@@ -10,7 +10,8 @@ reimplement SLAM or path planning — it *wraps* two mature stacks, **slam_toolb
 (mapping and localization) and **Nav2** (planning, control, recovery), and adds
 the DOME-specific glue on top: autonomous frontier exploration, intent-driven
 "go to that object" navigation, map persistence, and the launch machinery to
-bring it all up in simulation or on the real robot. This document is the map of
+bring it all up in simulation or on the real robot. (Since F36 the launch files
+are placed by dome2, which combines dome_nav's launch *units*; see chapter 11.) This document is the map of
 the territory the per-module chapters explore in detail.
 
 ## Theory of operation
@@ -25,13 +26,15 @@ world (mapping), and decide where to go and how to get there (navigation).
   occupancy grid) plus the `map→odom` TF transform. It is pose-graph SLAM: the
   world is a graph of robot poses connected by scan-match constraints, optimized
   as loops close.
-- **Nav2** consumes `/map` and a goal pose, and drives `/cmd_vel`. It maintains
+- **Nav2** consumes `/map` and a goal pose, and drives `/cmd_vel_nav2`, which
+  dome2's `twist_mux` gates onto `/cmd_vel`. It maintains
   costmaps (inflating obstacles by the robot's radius), plans a path
   (SmacPlanner2D here), and follows it with a controller, invoking behavior-tree
   recoveries when it gets stuck.
 - **dome_nav** sits above both. It decides *which goals to send* — either
   autonomously, by detecting the frontier between known and unknown space, or on
-  demand, by translating a spoken/typed intent into the pose of a known object.
+  demand, by translating a spoken/typed intent into the pose of a known object
+  (that second path has since moved out; see below).
 
 The exploration cycle is the package's signature loop: detect the frontier →
 score candidate goals → send the best to Nav2 → drive there, revealing new space
@@ -53,7 +56,7 @@ The package has two mostly-independent feature paths that share only the
 utilities and the ROS conventions:
 
 **Exploration** (autonomous mapping). Entry point `explorer_manager_node`; the
-decision logic is a *pluggable algorithm* behind the `ExplorationAlgorithm`
+decision logic is a *pluggable algorithm* behind the `ExploreAlgorithm`
 protocol; the default `FrontierAlgorithm` wraps the pure detection/scoring
 functions in `frontier_explorer`. This is the larger and more algorithmically
 interesting half.
@@ -65,9 +68,23 @@ exposes exploration as a cancellable `ExploreArea` action (`dome_nav_msgs`) that
 dome_mission drives. The former `nav_manager` / `nav_manager_node` are deleted;
 their go-to-label logic is dome_mission's `label_resolver` + `mission_node`.
 
-Plus two supporting concerns: **map persistence** (`slam_manager_node`, a
-lifecycle node that saves the pose graph at the right moment) and **launch**
-(`utils` + the `sim_*` / `robot_*` launch files).
+Plus supporting concerns:
+
+- **Map persistence.** `slam_manager_node`, a lifecycle node, saves the pose
+  graph at the right moment, and `map_files` writes the `.pgm` and `.yaml`.
+- **Launch units.** `launch_units` groups the nodes into placeable units, which
+  `robot.launch.py` and `remote.launch.py` offer and dome2 combines. The old
+  `sim_*` files are gone (appendix X07).
+- **Seeing what the lidar misses.** `depth_cloud_node` (from the camera's depth
+  image) and `floor_clutter_node` (from the colour image) publish points that
+  Nav2's local costmap marks, so the robot steers round low and flat things.
+  They have no chapters yet.
+- **Path distance and looks.** `path_distance` lets the frontier scorer measure
+  the way round a wall, and `look_pass` and `look_points` stop near settled edges
+  so the lidar can look in (F47, off by default). No chapters yet.
+- **Rooms and doors.** `room_map`, `room_doors`, `room_builder` and
+  `room_picture` build a rooms-and-doors file from a saved map (F48). No
+  chapters yet.
 
 ## The one architectural idea worth internalizing
 
@@ -86,9 +103,9 @@ It shows up three times, in three forms:
    `dome_mission`.)
 
 2. **Contract / implementations.** `explore_context` defines the data types and
-   the `ExplorationAlgorithm` protocol; `frontier_algorithm` and
+   the `ExploreAlgorithm` protocol; `frontier_algorithm` and
    `hello_world_algorithm` implement it. The node speaks only the contract's
-   vocabulary (`ExplorationContext` in, `GoalDecision` out) and never names
+   vocabulary (`ExploreContext` in, `GoalDecision` out) and never names
    "frontier." Swapping strategies is a one-line registry change.
 
 3. **Merged-per-tick tuning.** Shared params (`ExploreParams`, node-owned) and
@@ -99,7 +116,7 @@ It shows up three times, in three forms:
 ```mermaid
 flowchart TD
     subgraph Contract["contract (explore_context.py)"]
-        P["ExplorationAlgorithm protocol<br/>ExplorationContext / GoalDecision"]
+        P["ExploreAlgorithm protocol<br/>ExploreContext / GoalDecision"]
     end
     subgraph Impl["implementations"]
         FA["FrontierAlgorithm"] --> FE["frontier_explorer<br/>(pure functions)"]
@@ -117,8 +134,9 @@ flowchart TD
 
 The exploration tick ties the layers together and is the best single example of
 the flow. At 1 Hz, when no goal is active, the node fetches the latest `/map` and
-global costmap on demand (a CPU-frugality choice — standing subscriptions burned
-10–20% CPU idle on the Pi), builds an `ExplorationContext`, and asks the algorithm
+global costmap, which it has cached from session-scoped subscriptions (a
+CPU-frugality choice: they exist only while a session runs, because standing
+ones burned 10–20% CPU idle on the Pi), builds an `ExploreContext`, and asks the algorithm
 for a `GoalDecision`. It validates the candidate against the costmap (bounds +
 lethal cells), sends the survivor to Nav2, and hands the rest to two watchdogs
 (no-progress and hard-timeout) plus a persistent blacklist. Three independent
@@ -129,7 +147,7 @@ and wedge detection.
 
 Everything persistent hangs off `DOME_HOME` (default `~/.dome`): serialized SLAM
 maps, exported legacy PGM/YAML, a content-addressed launch-config cache, and
-per-session JSONL telemetry. `utils.py` centralizes that path so a single
+per-session JSONL telemetry, with its decision and snapshot files beside it. `utils.py` centralizes that path so a single
 `DOME_HOME` redirect relocates all of it (useful for tests).
 
 ## Reading order
@@ -145,8 +163,9 @@ The chapters are numbered by dependency — foundations first, orchestration las
 7. **10-algo_demo** — an interactive way to watch the algorithm think.
 8. **11-launch_units** — how nodes are grouped into units placed on the robot
    or the remote host, and how dome2 combines units into modes (F36).
-9. **X05–X08** — appendices: telemetry, markers, sim launch files, the minimal
-   reference algorithm.
+9. **12–13, X05–X14** — the event announcer, decision replay, and appendices:
+   telemetry, markers, the simulation, the minimal reference algorithm, events,
+   parameter declaration, diagnostics, decision records and the session report.
 
 (Intent-navigation chapters 03/05 were removed when go-to-label moved to
 `dome_mission`; its literate lives in that package.)

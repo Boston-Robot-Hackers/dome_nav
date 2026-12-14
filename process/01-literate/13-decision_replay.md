@@ -1,6 +1,6 @@
 ---
-version: "1.0"
-generated: "2026-11-30"
+version: "1.1"
+generated: "2026-12-13"
 ---
 
 # decision_replay.py — trying a different scorer without the robot
@@ -19,37 +19,43 @@ trading rule on past prices.
 
 ```mermaid
 flowchart TD
-    R[decision record] --> C[decode_context<br/>ExplorationContext]
+    R[decision record] --> C[decode_context<br/>ExploreContext]
     R --> T[recorded tuning<br/>FrontierParams]
     C --> S{scorer}
     T --> S
     S --> L[live]
     S --> N[no_clearance]
+    S --> NB[no_clearance_bonus]
     S --> M[metre_cost]
+    S --> P[path_distance]
     L --> X[replayed goal]
     N --> X
+    NB --> X
     M --> X
+    P --> X
     X --> D[compare with recorded goal<br/>changed? nearer or farther?]
 ```
 
 A scorer is any function from a context and tuning to a goal:
 
 ```python
-GoalScorer = Callable[[ExplorationContext, FrontierParams], XY | None]
+GoalScorer = Callable[[ExploreContext, FrontierParams], XY | None]
 
 SCORERS: dict[str, GoalScorer] = {
     "live": live_goal,
     "no_clearance": no_clearance_goal,
+    "no_clearance_bonus": no_clearance_bonus_goal,
     "metre_cost": metre_cost_goal,
+    "path_distance": path_distance_goal,
 }
 ```
 
-## The three scorers
+## The five scorers
 
 ### `live`: the control
 
 ```python
-def live_goal(ctx: ExplorationContext, frontier: FrontierParams) -> XY | None:
+def live_goal(ctx: ExploreContext, frontier: FrontierParams) -> XY | None:
     return FrontierAlgorithm(frontier).next_goal(ctx).xy
 ```
 
@@ -69,6 +75,28 @@ An *ablation*: switch one term off and see what moves. Setting the weight to
 zero also drops the clearance floor filter, which is only active with a
 clearance weight, so this measures the whole clearance mechanism, not the
 scorer alone.
+
+### `no_clearance_bonus`: keep the floor, drop the bonus
+
+`no_clearance` switches off two things at once (the bonus scorer and the floor
+filter). This one removes **only the bonus**: it builds the live registry, filters
+out `score_clearance_bonus` from its scorers, and scores the cells again, so the
+floor still keeps the robot off cells too near a wall. Comparing it with
+`no_clearance` separates what the floor does from what the bonus does. It builds
+its cells with `clearance_field` and no path field, so its distances are
+straight-line.
+
+### `path_distance`: the same algorithm, path lengths
+
+```python
+def path_distance_goal(ctx, frontier):
+    return live_goal(ctx, replace(frontier, use_path_distance=True))
+```
+
+It asks what the live algorithm would have picked had `use_path_distance` been on
+(F30). Its summary also carries a `no_path` count: `has_no_path` rebuilds the
+path field and counts the recorded picks whose frontier cell no drivable path
+reaches. The report gets a `no_path` column, `-` for the other scorers.
 
 ### `metre_cost`: a cost in real units
 
@@ -94,8 +122,9 @@ def metre_cost(cell: CellCtx, cluster_length_m: float) -> float:
   opening is worth at most 1 m of extra travel.
 
 Each constant now reads as a trade: *how many metres further would I drive for
-this?* The distance is straight-line, since there is no path distance yet
-(F30). This scorer uses the live filters and is **never wired into the
+this?* The distance is straight-line, because this scorer builds its cells without a
+path field. It returns the cell's own goal (`goal_world_xy`), so the inset is the
+same as the live one. This scorer uses the live filters and is **never wired into the
 explorer**; it exists only to be measured here.
 
 ## Judging a replayed pick

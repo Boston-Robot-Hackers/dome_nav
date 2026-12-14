@@ -1,6 +1,6 @@
 ---
-version: "2.0"
-generated: "2026-11-24"
+version: "2.1"
+generated: "2026-12-13"
 ---
 
 # Session Telemetry — `explore_telemetry.py`
@@ -91,12 +91,23 @@ Notable choices:
 class TelemetryWriter:
     def __init__(self, source, map_name=""):
         ...
-        self.file = open(self.path, "w")
+        self.file = None            # opened on the first row (F45)
 
     def write_row(self, row):
+        if self.file is None:
+            self.file = open(self.path, "w")
         self.file.write(json.dumps(row) + "\n")
         self.file.flush()
+
+    def close(self):
+        if self.file is not None:
+            self.file.close()
 ```
+
+**The file is opened on the first row, not in the constructor.** A launch that is
+stopped before any event leaves no empty file behind. `close()` copes with a file
+that was never opened. The *name*, though, is still chosen in the constructor, by
+`build_telemetry_filename`, so the `-N` probing sees only files that exist.
 
 The `flush()` after each row trades a little throughput for losing at most
 the in-flight line on a kill. At a few events per goal, that cost doesn't
@@ -108,11 +119,12 @@ matter. `path` is public so the explorer can name the file in its
 - **`flush()` without `fsync`.** The data survives a process kill but not a
   power loss, because it may still sit in the page cache. A periodic
   `os.fsync` would harden it if the Pi loses power abruptly.
-- **No context manager.** The file is opened in the constructor and closed
+- **No context manager.** The file is opened on the first row and closed
   from each node's `finally`. A context manager, or `weakref.finalize`, would
   make a leaked handle harder to cause.
 - **The other two writers aren't on the convention yet.** `dome_control`'s
   CSV writer and `dome_telemetry`'s battery log have chores in their own
   repos. Until then, `~/.dome/telemetry/` holds three formats.
-- **The file is opened at node start, not session start.** A long-lived
-  explorer serving several sessions writes them all to one file.
+- **The file belongs to the node, not the session.** It opens at the first
+  event, but a long-lived explorer serving several sessions still writes them all
+  to one file.

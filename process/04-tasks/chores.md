@@ -78,3 +78,7 @@ applied. A bug fix still gets a test.
 - [ ] Check the action-ACK timeouts are gone on the 8-vCPU dev VM. (from current.md, 2026-12-11)
 - [ ] Audit `tunable_parameters.md` against F39. (from current.md, 2026-12-11)
 - [ ] Delete the three keys Kilted's slam_toolbox ignores from `mapper_params_online_async.yaml`: `message_queue_size`, `restamp_tf`, `check_min_dist_and_heading_precisely` (from I13, closed 2026-12-12). In the same pass, point the I13 comments in `launch/robot.launch.py` and `launch_units.py` at F36 TF36.3 and I36.
+- [ ] Sim and robot pick goals differently: `use_path_distance` is off in `config/explorer_sim.yaml` and on in `launch_units.py`'s `EXPLORER_PARAMS`. Decide whether that is deliberate; say why in the yaml, or turn it on. (2026-12-13)
+- [ ] `decision_replay.py`: `no_clearance_bonus_goal` and `metre_cost_cells` call `cell_contexts` without the path field, so they score a record made with `use_path_distance` on by straight-line distance. (2026-12-13)
+- [ ] `slam_manager_node.py`: `destroy_entities` destroys every client and service but `serialize_client`. (2026-12-13)
+- [ ] `explore_diagnostics.py:70`: the blacklist check nudges goals in a straight line (`nudge_toward_robot`), even with `use_path_distance` on, so it may disagree with the explorer. Confirm first; not checked. (2026-12-13)

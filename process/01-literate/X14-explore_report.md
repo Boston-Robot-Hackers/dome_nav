@@ -1,6 +1,6 @@
 ---
-version: "1.0"
-generated: "2026-11-30"
+version: "1.1"
+generated: "2026-12-13"
 ---
 
 # explore_report.py — one row per goal from a session's telemetry
@@ -30,6 +30,13 @@ def goal_rows(rows: list[dict]) -> list[GoalRow]:
 This is a small *hash join*: index one side by key, then walk the other. A
 goal with no result, because the session was cut short, keeps status
 `"none"` and is still listed.
+
+## Path length
+
+A goal picked by path length (F30) carries `path_m` on its `goal_sent` row. The
+report copies it into `GoalRow.path_m` (`None` for a goal without one) and prints
+it as a `path_m` column beside `dist_m`, so the straight-line and drivable
+distances to a goal can be read side by side.
 
 ## Speed
 

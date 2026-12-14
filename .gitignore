@@ -1,3 +1,6 @@
 # repo-specific ignores
 __pycache__/
 *.pyc
+
+# Camera pictures from inside the house: on the Pi only, never in this public repo
+scratchpad/tf37/patch_filter/

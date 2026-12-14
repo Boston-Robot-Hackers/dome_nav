@@ -1,6 +1,6 @@
 ---
-version: "2.5"
-generated: "2026-11-30"
+version: "2.6"
+generated: "2026-12-13"
 ---
 
 # The Exploration Session Manager — `explorer_manager_node.py`
@@ -8,7 +8,7 @@ generated: "2026-11-30"
 This is the orchestrator: the ROS node that runs an autonomous exploration
 session from "start" to "done." It does not detect frontiers or score goals —
 that is the pluggable algorithm's job (`frontier_algorithm.py`, via the
-`ExplorationAlgorithm` protocol). What this node owns is *everything around* the
+`ExploreAlgorithm` protocol). What this node owns is *everything around* the
 decision: the tick loop, sending goals to Nav2, watching for stuck or timed-out
 goals, blacklisting bad goals, knowing when to give up, writing telemetry, and —
 a recurring theme — being frugal with the Raspberry Pi's CPU.
@@ -145,7 +145,7 @@ grid.
 ## Choosing an algorithm at runtime
 
 The node is algorithm-agnostic. A registry maps a param string to a class, and
-tests can inject any `ExplorationAlgorithm` directly through the constructor:
+tests can inject any `ExploreAlgorithm` directly through the constructor:
 
 ```python
 ALGORITHM_REGISTRY = {"frontier": FrontierAlgorithm, "hello": HelloWorldAlgorithm}
@@ -179,9 +179,15 @@ abandoned).
 def explore_tick(self):
     self.publish_status(self.state)
     self.publish_markers()
+    if not self.tick_lock.acquire(blocking=False):
+        return                                   # the previous tick is still running
+    try:
+        self.advance_session()
+    finally:
+        self.tick_lock.release()
+
+def advance_session(self):
     if self.state != "EXPL":
-        return
-    if self.paused_on_failure:                   # manual-pause hook; never set today
         return
     if self.start_xy is None:
         self.start_xy = self.robot_xy_in_map()   # deferred capture, see below
@@ -190,10 +196,28 @@ def explore_tick(self):
         if self.has_active_goal:
             self.check_goal_timeout()
         return
+    if self.waiting_for_fresh_map():
+        return
     # No active goal → refresh the explored-area figure and pick one.
     self.explored_area_m2 = self.known_area_m2(self.latest_map)
     self.find_and_send_goal()
 ```
+
+Status and markers are still published on every tick, but the work is wrapped in
+a **non-blocking lock**. A tick slower than the 1 Hz timer used to overlap
+itself in the reentrant callback group and end a session several times (I29);
+now a tick that finds the previous one still running simply returns. The old
+`paused_on_failure` flag, never set, is gone.
+
+### Holding a goal back for a fresh map
+
+After Nav2 aborts with `START_OCCUPIED`, the costmap frees the robot's own cells
+only when a new `/map` arrives. `begin_fresh_map_wait` notes the map count at the
+abort and emits a `start_occupied_wait` warning; `waiting_for_fresh_map` then
+holds the next goal until a *newer* map has arrived and has had
+`FRESH_MAP_SETTLE_S` (3 s) to be taken in, or `FRESH_MAP_WAIT_MAX_S` (15 s) have
+passed, whichever is first. `on_map` counts maps (`map_seq`) and stamps their
+arrival to make this possible.
 
 Two details reward a second look. `start_xy` is captured on the first tick where
 TF resolves, *not* when the session starts — at start time the freshly created TF
@@ -212,7 +236,7 @@ candidate can land on a lethal/inscribed costmap cell. So the node loops up to
 
 ```python
 for _ in range(self.MAX_GOAL_ATTEMPTS):
-    ctx = ExplorationContext(map_data=map_data, map_info=info, robot_xy=robot_xy,
+    ctx = ExploreContext(map_data=map_data, map_info=info, robot_xy=robot_xy,
         blacklist=self.blacklist | rejected, start_xy=self.start_xy, params=self.params)
     decision = self.algorithm.next_goal(ctx)
     if decision.outcome is not GoalOutcome.NEW_GOAL:
@@ -230,7 +254,13 @@ The `rejected` set is per-tick on purpose: a costmap that grows or clears betwee
 ticks should re-evaluate those candidates fresh rather than permanently condemn
 them (that is what the persistent `blacklist` is for). If the loop yields a goal,
 send it. Otherwise the outcome decides: `EXPLORED_DONE` ends the session;
-anything else debounces through `handle_no_target`.
+anything else debounces through `handle_no_target`, which is also told whether
+the blocked decision was *settled*.
+
+Each candidate the node drops is recorded by `note_rejected` (its position, why
+— `outside_costmap` or `lethal` — and its costmap cost) in `last_rejected`. That
+list rides on the `goal_sent` and `no_frontier` rows, so a run can be read
+afterwards for why nothing was chosen.
 
 ## Knowing when to stop
 
@@ -238,23 +268,32 @@ Three independent mechanisms decide the session is over, each guarding a
 different failure mode:
 
 **Patience (blocked, not done).** If the algorithm keeps returning "blocked" for
-`NO_TARGET_PATIENCE` (14) consecutive ticks, the node gives up — but first it
-clears the blacklist *once*, in case the growing map reopened stale entries, and
-retries:
+`NO_TARGET_PATIENCE` (14) consecutive ticks, the node gives up. What it does
+first depends on whether the decision was *settled*:
 
 ```python
 if self.no_target_count >= self.NO_TARGET_PATIENCE:
+    if is_settled:
+        self.end_session(robot_xy, ExploreArea.Result.EXPLORED_DONE)
+        return
     if not self.blacklist_cleared_once:
         self.blacklist.clear()
         self.blacklist_cleared_once = True
         self.no_target_count = 0
         return
-    self.session_outcome = ExploreArea.Result.NO_TARGETS_BLOCKED
-    self.stop_exploring("DONE")
+    self.end_session(robot_xy, ExploreArea.Result.NO_TARGETS_BLOCKED)
 ```
 
-The state is `DONE`, but the reported outcome is `NO_TARGETS_BLOCKED`, not
-`EXPLORED_DONE` — the map was not exhausted, only filtered out.
+- **Settled:** every frontier left is one the explorer will never send, so the
+  map is as explored as it will get and the outcome is `EXPLORED_DONE`.
+- **Not settled:** the blacklist is cleared *once*, in case the growing map
+  reopened stale entries, and the node retries. If it still has nothing, the
+  state is `DONE` but the outcome is `NO_TARGETS_BLOCKED`, not `EXPLORED_DONE`:
+  the map was not exhausted, only filtered out.
+
+`end_session` is the shared tail: dump the exhaustion report, set
+`session_outcome`, `stop_exploring("DONE")`. The first tick of a streak and the
+tick its patience runs out on each write a costmap snapshot (below).
 
 **Wedge detection.** If the robot suffers `WEDGED_STUCK_LIMIT` (3) consecutive
 failures *from the same pose*, no amount of goal reselection will help — the
@@ -274,6 +313,9 @@ def note_stuck(self, robot_xy):
     self.session_outcome = ExploreArea.Result.NO_TARGETS_BLOCKED
     self.stop_exploring("IDLE")
 ```
+
+Not every wedge stops the session at once: a `START_OCCUPIED` failure that has
+not yet reached the limit goes on to the fresh-map wait above.
 
 Setting `session_outcome` matters: until I14 a wedge left the default
 `EXPLORED_DONE`, so a robot that couldn't move told dome_mission the space was
@@ -356,9 +398,28 @@ is_start_occupied = self.report_goal_failure(result, xy, robot_xy, status_name, 
 self.write_goal_result(xy, robot_xy, status_name, elapsed)
 if not is_start_occupied:
     self.blacklist.add(xy)
-elif robot_xy is not None:
-    self.note_stuck(robot_xy)
+else:
+    if robot_xy is not None:
+        self.note_stuck(robot_xy)
+    if self.state == "EXPL":          # not already ended as wedged
+        self.begin_fresh_map_wait()
 ```
+
+### Ending a session once, and saving the map
+
+The tick and the action's cancel path run on different threads and can both
+reach `stop_exploring`. It therefore takes a `session_lock`, checks that the
+state is still `EXPL` (a second caller returns), and does its whole teardown
+inside the lock, so a session started meanwhile waits for it (I29, I34).
+`start_session` takes the same lock, and calls the algorithm's `start_session`
+hook (chapter 8) after `reset_session`.
+
+The last step of `stop_exploring` is `request_map_save`: it calls slam_manager's
+`/dome_nav/save_map` service. The comment gives the reason: the save at
+shutdown races slam_toolbox's own exit, so the node asks for the save *while the
+stack is still up*. If the service is not ready it logs a warning and carries
+on. How the save ended is reported by slam_manager's `map_saved` or
+`map_save_failed` event (chapter 2).
 
 ```mermaid
 sequenceDiagram
@@ -411,7 +472,14 @@ A few consequences worth knowing:
   `session_outcome` to its name via `OUTCOME_NAMES`. Cancel now sets `STOPPED`
   *before* stopping; it used to record the default `EXPLORED_DONE`.
 
-**Decision records.** After a goal is accepted for sending, `write_decision`
+**Decision records.** **Costmap snapshots.** A parameter, `costmap_snapshots`, sets how much of the
+map and global costmap are recorded beside the telemetry (`snapshot_record.py`,
+which has no chapter of its own yet). The node writes one on a failed or rejected
+goal result, at the first and last tick of a no-target streak, and, in mode
+`all`, when each goal is sent. `off` writes none. A failed write logs a warning
+and the run goes on.
+
+After a goal is accepted for sending, `write_decision`
 appends one record to a second file beside the telemetry file: the grid, the
 robot position, the blacklist and the algorithm's `decision_record()` result
 (`X13-decision_record.md`). A failed write logs a warning and the run goes on;
@@ -426,9 +494,22 @@ optional algorithm hook:
 
 ```python
 def call_hook(self, hook, *args, default=None):
+    if hook not in OPTIONAL_HOOKS:
+        raise ValueError(f"unknown algorithm hook {hook!r}")
     fn = getattr(self.algorithm, hook, None)
     return fn(*args) if fn is not None else default
 ```
+
+The name check against `OPTIONAL_HOOKS` (chapter 4) means a misspelt hook name
+in the node itself raises at once instead of quietly returning the default.
+
+### The timeout follows the path
+
+A goal's timeout is `GOAL_TIMEOUT_BASE_S` plus travel distance over
+`GOAL_TIMEOUT_SPEED_MPS`. Travel distance used to be the straight line to the
+goal. `send_nav_goal` now asks the `goal_path_m` hook first, so a goal round a
+corner gets time for the whole drive; with no hook, or no path, it falls back to
+the straight line. The path length also rides on the `goal_sent` row as `path_m`.
 
 ## Observations and possible improvements
 
@@ -439,6 +520,9 @@ def call_hook(self, hook, *args, default=None):
 - **No `WEDGED` outcome on the wire.** `NO_TARGETS_BLOCKED` covers both "every
   frontier is unreachable" and "the robot can't move". dome_mission can't tell
   them apart; a dedicated outcome would change the `dome_nav_msgs` interface.
+- **Looks are not part of this chapter's loop.** A look goal (chapter 8) goes
+  through the same send, watchdog and blacklist path as any other, so a failed
+  look is blacklisted and not retried.
 - **Stale grids are possible.** The standing subscriptions cache whatever
   arrived last. If SLAM or the costmap stops publishing mid-session, the node
   keeps selecting goals from an old map with no staleness check.

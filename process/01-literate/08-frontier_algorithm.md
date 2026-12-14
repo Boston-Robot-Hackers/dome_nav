@@ -1,14 +1,14 @@
 ---
-version: "1.4"
-generated: "2026-11-30"
+version: "1.5"
+generated: "2026-12-13"
 ---
 
 # The Frontier Algorithm — wrapping the pure core in a protocol
 
 `frontier_algorithm.py` is the adapter that makes the pure functions of
 `frontier_explorer.py` usable by the exploration node. It satisfies the
-`ExplorationAlgorithm` protocol from `explore_context.py`: given an
-`ExplorationContext`, return a `GoalDecision`. Everything the node knows about
+`ExploreAlgorithm` protocol from `explore_context.py`: given an
+`ExploreContext`, return a `GoalDecision`. Everything the node knows about
 "frontier exploration" it knows *only* through this one small class — the node
 itself never mentions frontiers, clusters, or novelty.
 
@@ -19,7 +19,9 @@ so we cover both here: the algorithm, and the parameter plumbing that feeds it.
 
 The class holds a `FrontierParams` (its tuning) and some *latest-tick* state used
 only by the optional viz/diagnostic hooks — `latest_clusters`, `latest_diag`,
-`latest_novelty`. None of that state is protocol surface; the node never touches
+`latest_novelty`, `latest_scored`, `latest_path_m` and `latest_look`. It also owns
+a `LookPass` (F47, `look_pass.py`), the object that remembers which settled
+edges have been looked at. None of that state is protocol surface; the node never touches
 it directly. It exists so that `marker_spec` and `telemetry_extra` can report
 on the decision `next_goal` just made.
 
@@ -29,48 +31,59 @@ class FrontierAlgorithm:
         self.latest_clusters: list[list[int]] = []
         self.latest_diag: dict | None = None
         self.latest_novelty: int | None = None
+        self.latest_scored: ScoredCells | None = None
+        self.latest_path_m: float | None = None
+        self.latest_look: LookPoint | None = None
+        self.look_pass = LookPass()
         self.frontier_params = frontier_params or FrontierParams()
 ```
+
+`start_session` is the protocol's new optional hook: the node calls it when a
+session begins, and the algorithm forgets its looks (`look_pass.reset()`).
 
 ## The one required method
 
 `next_goal` is the whole contract. It merges the node's shared params with the
-frontier tuning, detects clusters, picks a target, and translates the result into
-the node's vocabulary of `GoalDecision`s:
+frontier tuning, detects clusters, picks a target, optionally swaps in a *look*,
+and translates the result into the node's vocabulary of `GoalDecision`s:
 
 ```python
-def next_goal(self, ctx: ExplorationContext) -> GoalDecision:
+def next_goal(self, ctx: ExploreContext) -> GoalDecision:
     tuning = merge_tuning(ctx.params, self.frontier_params)
     clusters = find_frontier_clusters(
         ctx.map_data, ctx.map_info, tuning.frontier_buffer_cells
     )
     self.latest_clusters = clusters
     target = self.select_target(clusters, ctx, tuning)
+    self.latest_look = self.select_look(clusters, ctx, tuning, target is None)
+    if self.latest_look is not None:
+        self.latest_diag = None
+        self.latest_path_m = self.look_pass.latest_path_m
+        return GoalDecision.new_goal(self.latest_look.world_xy)
     if target is None:
         self.latest_diag = frontier_diag(
-            clusters,
-            ctx.map_info,
-            ctx.robot_xy,
-            tuning.min_frontier_size,
-            tuning.min_frontier_dist,
-            tuning.max_frontier_dist,
+            clusters, ctx.map_info, ctx.robot_xy,
+            tuning.min_frontier_size, tuning.min_frontier_dist,
+            tuning.max_frontier_dist, self.latest_scored.path_field,
         )
+        self.latest_diag["dropped"] = self.latest_scored.dropped
         # No clusters -> done; clusters but all filtered -> blocked, not done.
         if not clusters:
             return GoalDecision.done()
-        return GoalDecision.blocked()
+        return GoalDecision.blocked(self.latest_scored.is_settled())
     self.latest_diag = None
-    goal = nudge_toward_robot(target, ctx.robot_xy, tuning.goal_inset_m)
-    return GoalDecision.new_goal(goal)
+    return GoalDecision.new_goal(self.inset_goal(ctx))
 ```
 
 The most important line is the distinction the node depends on:
 
 - **No clusters at all** → `GoalDecision.done()`. The map genuinely has no
   frontiers left; the session is complete.
-- **Clusters exist but none survived filtering** → `GoalDecision.blocked()`. This
-  is transient — the map is still growing, the blacklist may clear — so the node
-  debounces rather than declaring victory.
+- **Clusters exist but none survived filtering** → `GoalDecision.blocked(is_settled)`.
+  Usually this is transient — the map is still growing, the blacklist may clear —
+  so the node debounces rather than declaring victory. `is_settled` is
+  `latest_scored.is_settled()` (chapter 6): when every refusal was one no later
+  tick could undo, the node ends the session `EXPLORED_DONE` instead of retrying.
 
 Collapsing these two into one "no goal" would rob the node of the ability to tell
 "finished" from "temporarily stuck." This is exactly why `GoalOutcome` is an enum
@@ -80,22 +93,58 @@ and not a nullable coordinate.
 flowchart TD
     A["next_goal(ctx)"] --> B["find_frontier_clusters"]
     B --> C["select_target<br/>(F31 pipeline)"]
-    C --> D{"target?"}
-    D -->|yes| E["nudge_toward_robot"]
+    C --> L{"select_look:<br/>a look due?"}
+    L -->|yes| M["GoalDecision.new_goal<br/>(the look point)"]
+    L -->|no| D{"target?"}
+    D -->|yes| E["inset_goal<br/>(the cell's own goal)"]
     E --> F["GoalDecision.new_goal"]
     D -->|no| G{"any clusters<br/>at all?"}
     G -->|no| H["GoalDecision.done"]
-    G -->|yes| I["GoalDecision.blocked"]
+    G -->|yes| I["GoalDecision.blocked<br/>(is_settled)"]
 ```
+
+### Looks: F47
+
+Before F47 a run could end with settled edges it had only seen from afar: an
+opening too narrow to drive through, or one no path reaches. `select_look` runs
+after the normal pick, every tick, and replaces its result in two cases (the
+module docstring says the same):
+
+- **The last pass.** The pick is empty *and* `is_settled()` is true. Any look
+  point may be chosen, however far.
+- **On the way.** A normal goal exists, but `look_on_the_way_m` is above 0 and a
+  look point is within that path length.
+
+```python
+if is_pick_empty and not self.latest_scored.is_settled():
+    return None
+if not is_pick_empty and tuning.look_on_the_way_m <= 0.0:
+    return None
+max_path_m = None if is_pick_empty else tuning.look_on_the_way_m
+return self.look_pass.next_look(
+    LookRequest(ctx, tuning, clusters, self.latest_scored, max_path_m)
+)
+```
+
+The effect is that a session cannot end `EXPLORED_DONE` while a look is still
+owed. The whole pass is **off by default** (`look_pass=False`), so with it off
+`next_look` gives nothing. `look_pass.py` and `look_points.py`, which choose and
+place the looks, have no chapter of their own yet.
 
 `select_target` is a thin call into `score_frontiers`, plus two side effects.
 It keeps the whole scored table in `latest_scored`, so the pick can be
 explained later, and it stashes the winning goal's raw novelty count for
 telemetry.
 
+`inset_goal` then turns the winner into the goal that is sent. It no longer
+calls `nudge_toward_robot` itself: each survivor already carries `goal_world_xy`
+(chapter 6), so it reads that, and when a path field exists it also records the
+path length to the goal as `latest_path_m` (exposed by the new `goal_path_m`
+hook).
+
 ```python
 def select_target(
-    self, clusters: list[list[int]], ctx: ExplorationContext,
+    self, clusters: list[list[int]], ctx: ExploreContext,
     tuning: "FrontierTuning",
 ) -> tuple[float, float] | None:
     self.latest_scored = score_frontiers(
@@ -148,9 +197,17 @@ def session_params(self) -> dict:                                  # logged at s
         "min_frontier_dist": fp.min_frontier_dist,
         "max_frontier_dist": fp.max_frontier_dist,
         "goal_inset": fp.goal_inset_m,
+        "min_goal_dist_m": fp.min_goal_dist_m,
+        "robot_radius": fp.robot_radius,
+        "clearance_margin_m": fp.clearance_margin_m,
         "min_frontier_size": fp.min_frontier_size,
         "use_novelty_scoring": fp.use_novelty_scoring,
+        "use_path_distance": fp.use_path_distance,
         "preferred_goal_distance": fp.preferred_goal_distance,
+        "look_pass": fp.look_pass,
+        "look_max_count": fp.look_max_count,
+        "look_max_s": fp.look_max_s,
+        "look_on_the_way_m": fp.look_on_the_way_m,
     }
 ```
 
@@ -165,15 +222,26 @@ right after a goal is sent and stores the result in the decision record
 
 ```python
 def decision_record(self) -> dict:
+    if self.latest_look is not None:
+        return {"look": look_row(self.latest_look, self.latest_path_m)}
     scored = self.latest_scored
-    return {
+    record = {
         "tuning": asdict(self.frontier_params),
         "candidates": top_candidates(scored, CANDIDATE_COUNT, CANDIDATE_SPACING_M),
         "nearest_candidate_m": round(
             min(cell.dist_to_robot_m for cell in scored.survivors), 3
         ),
+        "dropped": scored.dropped,
     }
+    if self.latest_path_m is not None:
+        record["path_m"] = round(self.latest_path_m, 3)
+    return record
 ```
+
+- **A look goal records the look alone** (`xy`, `path_m`, `dist_to_edge_m`,
+  `seen_cells`). With no `tuning` in it, the replay tool skips it.
+- **`dropped`** is the per-filter refusal tally from chapter 6, and **`path_m`**
+  is the path length to the goal, present only when path distance was on.
 
 - **`tuning`** is what the replay tool needs to re-run the pick.
 - **`nearest_candidate_m`** feeds the report's *jump* flag: a far goal chosen
@@ -186,8 +254,10 @@ almost the same cost, so the plain top five would be five cells of the winner.
 least 0.5 m from every cell already kept, a greedy pass much like non-maximum
 suppression in object detection. The first entry is always the pick.
 
-Positions are frontier cells *before* the nudge toward the robot, so the first
-candidate is close to, but not exactly, the goal that was sent.
+Positions are frontier cells *before* the inset, so the first candidate is close
+to, but not exactly, the goal that was sent. In `candidate_row`, `dist_m` is the
+straight-line distance to the cell, and `path_m` is added, when path distance is
+on, because the cell's `dist_to_robot_m` is then the path length.
 
 ## The parameter plumbing (`frontier_params.py`)
 
@@ -208,19 +278,18 @@ Frontier tuning is split into three pieces, and the split is deliberate:
   invariant at the boundary.
 
 That invariant is subtle and worth understanding. Blacklist coordinates are
-stored *post-nudge* (the goal after `nudge_toward_robot` pulled it `goal_inset_m`
-inward), but the blacklist filter runs against *raw* frontier cells that are
-`goal_inset_m` farther out. If the blacklist radius were smaller than the inset,
-an excluded cell's raw counterpart would sit outside the exclusion radius and get
-reselected every single tick — an infinite loop. So:
+goals that were sent, and the blacklist filter compares a candidate cell's *goal*
+against them. A cell's goal lies `goal_inset_m` from the cell toward the robot, so
+it shifts by about the inset as the robot moves. If the blacklist radius were no
+larger than the inset, a failed cell could slip back in. So:
 
 ```python
 def merge_tuning(shared: ExploreParams, frontier: FrontierParams) -> FrontierTuning:
     if shared.blacklist_radius <= frontier.goal_inset_m:
         raise ValueError(
             f"blacklist_radius ({shared.blacklist_radius}) must exceed "
-            f"goal_inset_m ({frontier.goal_inset_m}); exclusion is stored "
-            "post-nudge but filtered against raw cells.")
+            f"goal_inset_m ({frontier.goal_inset_m}): a cell's goal shifts by "
+            "about the inset as the robot moves.")
     return FrontierTuning(...)
 ```
 

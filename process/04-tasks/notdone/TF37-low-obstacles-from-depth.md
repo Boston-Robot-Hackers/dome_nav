@@ -17,7 +17,7 @@ For each task step, add a test when feasible. If not feasible, note why.
 |---|---|---|
 | TF37.0 | Survey the depth stream on the robot | done 2026-12-10 |
 | TF37.1 | Depth → point cloud | done 2026-12-10 (tests in TF37.4's pass already written) |
-| TF37.2 | Cloud as a local-costmap observation source | marks and clears live (2026-12-10); stray-mark filter built and running (2026-12-11), not yet checked in the costmap |
+| TF37.2 | Cloud as a local-costmap observation source | marks and clears live (2026-12-10); stray-mark filter built (2026-12-11); patch-size rule (10 cm²), higher clearing limit (2.0 m) and motion-following steadiness rule built (2026-12-13); a drive on the robot with the last one is left |
 | TF37.3 | `collision_monitor` source (no longer optional, user 2026-12-13) | not done |
 | TF37.4 | Test-writing pass | not done |
 | TF37.5 | Verify on the robot | not done |
@@ -65,12 +65,26 @@ and publishes two clouds:
 - `/dome_nav/depth_marks`, only readings inside the marking band in the same
   pixel for 3 frames in a row, for the marking source.
 
+**Added 2026-12-13, the patch-size rule.** Steady readings mark only if they
+form a patch showing at least 10 cm² of surface (`min_patch_area_cm2`). 25 cm²
+dropped a can while the robot turned. `depth_clear` takes readings up to 2.0 m
+high, so that marks 20 to 30 cm up clear.
+
+**Changed 2026-12-13, the steadiness rule follows the robot.** The same-pixel
+rule never marked a can on its side that the turning robot passed (`low5`). Now a
+reading marks if each of the previous 4 frames had a reading within 3 cm of the
+same place in `odom` (`frames_in_a_row` 5, `steady_tolerance_m`). The node holds
+the newest image until the robot's pose at its time has arrived.
+
 Still to check on the robot: marks drop on an empty floor in the costmap,
 and a can marked while the robot is still stays marked through a turn.
 
 **Test**: manual — a low obstacle is marked and clears when removed. For the
-filter (written in TF37.4): a pixel in the band for 3 frames marks and one
-for 2 does not; a reading outside the band breaks the run; heights follow
+filter (written in TF37.4): a place seen in 5 frames marks and one seen in 4
+does not; a frame without it breaks the run; a place 2 cm off counts as the same
+and one 4 cm off does not; an object keeps its marks while the camera turns; an
+image whose pose never arrives marks nothing; a patch under the
+area limit is dropped and one over it kept, at two distances; heights follow
 from the camera pose; the costmap's marking source reads the filtered cloud.
 
 ## TF37.3 — `collision_monitor` source

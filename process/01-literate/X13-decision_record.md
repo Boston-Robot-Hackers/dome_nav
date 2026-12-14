@@ -1,6 +1,6 @@
 ---
-version: "1.0"
-generated: "2026-11-30"
+version: "1.1"
+generated: "2026-12-13"
 ---
 
 # decision_record.py — a replayable record of every goal pick
@@ -31,7 +31,7 @@ slow to `tail` and awkward to read.
 
 ```python
 def encode_decision(
-    ctx: ExplorationContext, goal_num: int, goal_xy: XY, algorithm: dict
+    ctx: ExploreContext, goal_num: int, goal_xy: XY, algorithm: dict
 ) -> dict:
     grid_bytes = array("b", ctx.map_data).tobytes()
     return {
@@ -47,7 +47,7 @@ def encode_decision(
     }
 ```
 
-The fields are exactly an `ExplorationContext`, plus two things:
+The fields are exactly an `ExploreContext`, plus two things:
 
 - **`goal_num` and `goal_xy`** tie the record to its telemetry rows and give
   the replay something to compare against.
@@ -78,7 +78,7 @@ flowchart LR
   of plain JSON.
 
 `decode_context` runs the three steps backwards and rebuilds the
-`ExplorationContext`, restoring the tuples and the set that JSON flattened to
+`ExploreContext`, restoring the tuples and the set that JSON flattened to
 lists.
 
 ## The writer

@@ -1,24 +1,22 @@
 ---
-version: "1.0"
-generated: "2026-07-24"
+version: "1.2"
+generated: "2026-12-13"
 ---
 
 # Launch Utilities — `utils.py`
 
-Every launch file in `dome_nav` needs to answer the same handful of small
-questions before it can bring a robot up: *where does my persistent data live?
-which Gazebo worlds are actually installed? where should the robot spawn in this
-world? and how do I hand a big merged parameter blob to a node without leaking
-temp files?* `utils.py` is the shared answer to those questions. It is pure
-filesystem-and-config plumbing — no ROS, no nodes — which is exactly why it
-sorts first in the reading order: everything else leans on it.
+`utils.py` holds four small helpers for launch code, in `dome_nav` and in dome2:
+
+- where DOME keeps its files (`dome_home`)
+- which Gazebo worlds are installed (`available_worlds`, `require_world_name`)
+- where the robot should spawn in a world (`world_spawn_xy`)
+- how to turn a Python dict into a YAML file on disk (`write_config`)
+
+It uses only `os`, `hashlib` and `yaml`. It does not import ROS.
 
 ## Where DOME keeps its state
 
-The package writes maps, telemetry, and cached configs under a single home
-directory. Rather than hard-code a path, we honor a `DOME_HOME` environment
-variable and fall back to `~/.dome`, expanding `~` in either case so downstream
-`open()` calls never choke on an unexpanded tilde.
+DOME stores its files under one home folder: `$DOME_HOME` if that is set, else `~/.dome`. Maps and the launch cache live there. `os.path.expanduser` turns a leading `~` into the real home path.
 
 ```python
 def dome_home() -> str:
@@ -26,17 +24,11 @@ def dome_home() -> str:
     return os.path.expanduser(os.environ.get("DOME_HOME", "~/.dome"))
 ```
 
-The single point of truth matters: if this string were duplicated across launch
-files, a redirection for a test run (`DOME_HOME=/tmp/test`) would silently miss
-half of them.
+A test can set `DOME_HOME=/tmp/test` and redirect every caller of this function at once.
 
 ## Failing early on an unknown world
 
-Gazebo's failure mode for a missing `.world` file is opaque — you get a "file
-not found" deep in the simulator's startup, long after the launch has committed
-to spinning up processes. We prefer to fail *before* that, with a message that
-tells the operator what they could have typed instead. So we list what is
-actually on disk and validate against it.
+If a launch file names a world that is not installed, Gazebo reports an unhelpful "file not found" after the launch has already started other processes. `require_world_name` checks the name first. If the name is wrong, it raises `ValueError` listing the worlds that do exist.
 
 ```python
 def available_worlds(worlds_dir: str) -> list[str]:
@@ -47,6 +39,11 @@ def available_worlds(worlds_dir: str) -> list[str]:
 
 
 def require_world_name(world_name: str, worlds_dir: str, usage: str) -> str:
+    """Validate world_name against the worlds actually installed in worlds_dir.
+
+    Raises ValueError naming the available choices when missing or unknown,
+    rather than letting Gazebo fail later with an opaque "file not found".
+    """
     choices = available_worlds(worlds_dir)
     if world_name not in choices:
         raise ValueError(
@@ -56,44 +53,75 @@ def require_world_name(world_name: str, worlds_dir: str, usage: str) -> str:
     return world_name
 ```
 
-The `usage` string is passed in by the caller so the error can name the exact
-command form (`bl dome_nav sim_robot.launch.py --world_name <name>`) rather than
-a generic complaint. This is the "guardrail at the boundary" pattern that recurs
-throughout the package: validate once, where the bad value enters, and phrase
-the error in the operator's own vocabulary.
+The caller passes `usage`, a string showing the correct command, and it is appended to the error message.
+
+No launch file calls `require_world_name` today. Its unit tests (`test/test_utils_pure.py`) still cover it.
 
 ## Per-world spawn points
 
-A world and its natural robot-start location belong together — picking
-`multi_room` should not also mean remembering that its origin is `(1.0, 1.0)`.
-So the mapping lives here as data, with a sane `(0.0, 0.0)` default for worlds
-we have not annotated.
+Each world has a known good spot to put the robot. `WORLD_SPAWN_XY` stores those spots, so a launch file only needs the world name. A world that is not in the table gets `(0.0, 0.0)`.
 
 ```python
+# Designed spawn per world, so picking a world need not also mean recalling its origin.
 WORLD_SPAWN_XY: dict[str, tuple[float, float]] = {
     "simple_room": (-1.0, -1.0),
     "multi_room": (1.0, 1.0),
+    "narrow_door": (1.0, 1.0),
+    "house": (7.5, 9.4),  # the hallway (dome2 F06, TF06.11)
 }
 
 
 def world_spawn_xy(world_name: str) -> tuple[float, float]:
+    """Return the designed robot spawn (x, y) for a known world name."""
     return WORLD_SPAWN_XY.get(world_name, (0.0, 0.0))
 ```
 
-## Content-addressed config caching
+`dome2/launch/vm_sim.launch.py` calls this to get its spawn x and y.
 
-This is the most interesting function in the file, and the one that fixes a real
-bug. Launch files often need to hand a node a merged parameter set as a YAML
-file on disk (see `sim_robot.launch.py`, which cannot pass a 300-line URDF as a
-command-line argument). The naive approach — `NamedTemporaryFile` — leaks one
-file into `/tmp` per launch, forever.
+## Handing a node a config file
 
-Instead we render the config to YAML, hash the rendered bytes, and name the file
-after the hash. Identical configs collapse onto one file; repeated launches with
-the same params reuse it instead of accumulating.
+### The problem
+
+`robot_state_publisher` needs the robot's URDF, a long XML text. dome2's `vm_sim.launch.py` has a comment saying that passing it as one command-line argument hangs the process spawn. So the launch file puts the URDF in a YAML *parameters file* and gives the node the file's path.
+
+That needs a file on disk. Python's `NamedTemporaryFile` would create a new file in `/tmp` on every launch, and nothing would delete them. `write_config` avoids that by giving the file a name that depends only on its content.
+
+### What goes in and what comes out
+
+`write_config(data)` takes a dict and returns the path of a YAML file holding it. Here is a small example, run with `DOME_HOME` pointing at a temporary folder:
+
+```python
+write_config({"robot_description": "<robot/>", "use_sim_time": True})
+# -> "<DOME_HOME>/launch_cache/1d1c6c54422d7902.yaml"
+```
+
+The file contains:
+
+```yaml
+robot_description: <robot/>
+use_sim_time: true
+```
+
+The name `1d1c6c54422d7902` is the first 16 hex digits of the SHA-1 hash of that YAML text. Calling the function again with the same keys in the same order gives the same text, the same hash, and the same path. Any change to the data gives a different path. So does a change of key order, because the YAML text is then different.
+
+### How it works
+
+The function does five things:
+
+1. Find (and create if needed) the folder `launch_cache` under `dome_home()`.
+2. Turn `data` into YAML text. `sort_keys=False` keeps the keys in the order the caller wrote them.
+3. Hash that text with SHA-1 and keep the first 16 hex digits (64 bits).
+4. Build the path `launch_cache/<digest>.yaml`.
+5. Open the path for writing, write the text, and return the path.
 
 ```python
 def write_config(data: dict) -> str:
+    """Write merged config to a content-addressed file under the DOME_HOME launch cache.
+
+    Keyed by a hash of the rendered YAML so identical configs reuse one file and
+    repeated launches do not accumulate temp files (the old NamedTemporaryFile
+    approach leaked one file per launch into /tmp).
+    """
     cache_dir = os.path.join(dome_home(), "launch_cache")
     os.makedirs(cache_dir, exist_ok=True)
     blob = yaml.dump(data, default_flow_style=False, sort_keys=False)
@@ -104,41 +132,27 @@ def write_config(data: dict) -> str:
     return path
 ```
 
-The design is *content-addressed storage* in miniature, the same idea Git uses
-for blobs. Two subtle choices are worth calling out:
-
-- **`sort_keys=False`** keeps the YAML in insertion order, so a human reading the
-  cached file sees the params in the order the launch author wrote them.
-- **Hashing the rendered string, not the dict**, means the cache key is exactly
-  the file content. Two dicts that render identically *are* the same cache entry,
-  which is the property we want.
-
 ```mermaid
 flowchart LR
-    A["params dict"] --> B["yaml.dump<br/>(ordered)"]
-    B --> C["sha1[:16]"]
-    C --> D{"cache_dir/<br/>digest.yaml<br/>exists?"}
-    D -->|yes| E["reuse file"]
-    D -->|no| F["write file"]
-    E --> G["return path"]
-    F --> G
+    A["data dict"] --> B["yaml.dump<br/>(keeps key order)"]
+    B --> C["sha1, first 16 hex digits"]
+    C --> D["path = launch_cache/digest.yaml"]
+    D --> E["open(path, 'w') and write"]
+    E --> F["return path"]
 ```
+
+There is no "does the file exist?" check. The function writes every time. If the file is already there, it is overwritten with the same bytes, so the result is the same either way. This is why ten identical launches leave one file instead of ten, which `test_repeated_identical_writes_do_not_accumulate` checks.
+
+### The name of the technique
+
+Naming a file after a hash of its content is called *content-addressed storage*. Git stores its objects the same way. The name is a function of the content, so the same content always lands on the same file.
+
+The hash is of the YAML text, not of the dict. So the file name always matches what is inside the file.
 
 ## Observations and possible improvements
 
-- **Collision handling is implicit.** A 16-hex-char SHA-1 prefix (64 bits) makes
-  accidental collisions astronomically unlikely, but a *deliberate* collision
-  would silently reuse the wrong config. For a launch cache this is a non-issue;
-  worth a one-line comment noting the truncation is a deliberate space/safety
-  trade.
-- **The cache never garbage-collects.** It grows one file per *distinct* config
-  rather than per launch, which is the whole point — but a long-lived robot that
-  sweeps many parameter combinations will still accumulate files. A small
-  "delete entries older than N days" sweep on startup would bound it.
-- **`available_worlds` does no caching.** It hits the filesystem on every call.
-  That is fine for launch-time use (called once), but if it ever moved into a hot
-  path it would want memoization.
-- **`require_world_name` returns the validated name** but most callers ignore the
-  return value and re-use their own variable. Returning it enables a
-  `world = require_world_name(world, ...)` idiom that some callers could adopt for
-  clarity.
+- **Different configs could in theory share a name.** If two different configs had the same 16-digit prefix, the second `write_config` would overwrite the first file, and both callers would get the same path holding the second config. With 64 bits and non-adversarial input this is very unlikely. A comment saying the short hash is a deliberate choice would help.
+- **Overwriting is not atomic.** `open(path, "w")` empties the file before writing. A node reading the file at that moment could see it empty or partly written. Writing to a temporary name and then calling `os.replace`, or skipping the write when the file already exists, would avoid it.
+- **The cache is never cleaned.** It gets one file per distinct config, not one per launch, but it still grows if configs keep changing. A sweep that deletes old entries on startup would limit it.
+- **`dome_home` is copied elsewhere.** `dome_telemetry/nodes/battery_telemetry_node.py` defines its own `dome_home()`. A change to the default folder must be made in both places.
+- **`world_spawn_xy` and `available_worlds` can disagree.** A new `.world` file with no entry in `WORLD_SPAWN_XY` spawns at the origin. A test already checks the installed worlds against the table.

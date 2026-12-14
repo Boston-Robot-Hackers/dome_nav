@@ -1,6 +1,6 @@
 ---
-version: "1.1"
-generated: "2026-11-26"
+version: "1.2"
+generated: "2026-12-13"
 ---
 
 # Appendix — `hello_world_algorithm.py`
@@ -8,7 +8,7 @@ generated: "2026-11-26"
 The smallest possible exploration algorithm, and the template for writing a new
 one. It exists to answer a single question for anyone extending the package:
 *what is the absolute minimum I must implement to be a valid
-`ExplorationAlgorithm`?* The answer, demonstrated here, is: **one method.**
+`ExploreAlgorithm`?* The answer, demonstrated here, is: **one method.**
 
 ## The whole thing
 
@@ -33,7 +33,7 @@ class HelloWorldAlgorithm:
     def apply_params(self, params: HelloParams):
         self.step_distance_m = params.preferred_goal_distance
 
-    def next_goal(self, ctx: ExplorationContext) -> GoalDecision:
+    def next_goal(self, ctx: ExploreContext) -> GoalDecision:
         if self.emitted:
             return GoalDecision.done()
         self.emitted = True
@@ -59,7 +59,7 @@ concrete:
   distinction only matters when a strategy can be *temporarily* out of targets.
 
 It is also a structural (not inherited) match: the class subclasses nothing. It
-*is* an `ExplorationAlgorithm` purely because it has a `next_goal` with the right
+*is* an `ExploreAlgorithm` purely because it has a `next_goal` with the right
 signature — the payoff of using a `typing.Protocol` for the contract.
 
 ```mermaid

@@ -1,6 +1,6 @@
 ---
-version: "1.0"
-generated: "2026-11-26"
+version: "1.1"
+generated: "2026-12-13"
 ---
 
 # Appendix — `explore_diagnostics.py`
@@ -26,6 +26,11 @@ return "SKIP:" + ",".join(reasons) if reasons else "OK"
 
 This turns "no usable frontier" into something you can act on: too small, too
 near, too far or blacklisted.
+
+The blacklist test compares the blacklist with each cell's *nudged* goal
+(`nudge_toward_robot`, `goal_inset_m` from the cell), as `keep_off_blacklist`
+does, and not with the raw cell. It always nudges in a straight line, so with
+path distance on, the goal it tests can differ from the one the algorithm built.
 
 ## The bounded summary
 

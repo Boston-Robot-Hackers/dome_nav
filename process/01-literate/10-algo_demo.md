@@ -1,6 +1,6 @@
 ---
-version: "1.1"
-generated: "2026-07-24"
+version: "1.2"
+generated: "2026-12-13"
 ---
 
 # `algo_demo.py` — watching the frontier algorithm think
@@ -164,6 +164,14 @@ cheaply before committing it to the real pipeline.
   F31 API change (it kept the pre-F31 keyword signature and raised `TypeError`
   until repaired). Driving `algo.next_goal(ctx)` for the standard path and keeping
   the raw calls only for `--nudge-mode unknown` would shrink the drift surface.
+- **The drift has grown since.** The real algorithm no longer nudges the picked
+  cell itself: each candidate carries its own goal (`goal_world_xy`, inset along
+  the path when path distance is on), the pick can be a look (F47), and a settled
+  block ends the session. The demo still picks a cell with `pick_best_frontier`
+  and nudges it in a straight line, so it shows none of those. The demo's source
+  did not change in substance since this chapter was written (its recent edits
+  are formatting, and the import of the renamed `ExploreContext` was dropped), so
+  the rest of this chapter still describes it correctly.
 - **No scoring introspection.** It shows the *winning* cell but not the
   per-scorer normalized costs. Printing the weighted breakdown for the winner (and
   runners-up) would make the F31 weighting visible, which is the whole point of
