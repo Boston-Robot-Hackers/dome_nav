@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_nav2_params.py — checks on the explore Nav2 parameter files
 # Author: Pito Salas and Claude Code
-# Version: 5
+# Version: 6
 # Created: 2026-12-01
-# Updated: 2026-12-04
+# Updated: 2026-12-14
 # Open Source Under MIT license
 """Every Nav2 server that publishes velocity must use the same message type.
 
@@ -61,6 +61,17 @@ def test_real_explore_planner_prefers_open_floor():
     planner = params["planner_server"]["ros__parameters"]["GridBased"]
     assert planner["plugin"] == "nav2_smac_planner::SmacPlanner2D"
     assert planner["cost_travel_multiplier"] == 5.0
+
+
+@pytest.mark.parametrize(
+    "param_file", ["nav2_params_explore_real.yaml", "nav2_params_explore_sim.yaml"]
+)
+def test_explore_goal_is_reached_at_any_heading(param_file: str):
+    # I39: the explorer's goals carry no meaningful heading, and turning to one
+    # at the goal made the robot graze a post.
+    params = yaml.safe_load((CONFIG_DIR / param_file).read_text())
+    controller = params["controller_server"]["ros__parameters"]
+    assert controller["general_goal_checker"]["yaw_goal_tolerance"] > math.pi
 
 
 INFLATION_BAND_MIN_M = 0.2

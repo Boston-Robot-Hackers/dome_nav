@@ -59,7 +59,7 @@ or the choice has a cost we have not measured).
 
 | Parameter | Upstream | Ours | Why it holds |
 |---|---|---|---|
-| `xy_goal_tolerance` / `yaw_goal_tolerance` | 0.25 / 0.25 | 0.5 / 1.0 | A frontier goal is approximate; arriving exactly buys nothing. |
+| `xy_goal_tolerance` / `yaw_goal_tolerance` | 0.25 / 0.25 | 0.5 / 3.15 | A frontier goal is approximate; arriving exactly buys nothing. Any heading will do: turning to one grazed a post (I39). |
 | Planner `tolerance` | 0.5 | 0.1 | Recorded: 0.5 let an unreachable goal count as reached without moving. |
 | `GoalCritic` and `PathFollowCritic` `threshold_to_consider` | 1.4 | 0.5 | Recorded: 1.4 made the robot crawl near the goal. The two must be equal; tested 2026-12-02 (`TF46-results.md`). |
 | `CostCritic.near_goal_distance` | 1.0 | 0.5 | Follows the two thresholds. The C++ default is 0.5. |
@@ -156,7 +156,7 @@ FollowPath.vx_min                                              up=-0.35         
 FollowPath.wz_max                                              up=1.9            | 1.0          | =            | =            | 1.4          | 1.4
 enable_stamped_cmd_vel                                         up=·              | false        | ·            | false        | ·            | ·
 general_goal_checker.xy_goal_tolerance                         up=0.25           | 0.5          | =            | 0.5          | =            | =
-general_goal_checker.yaw_goal_tolerance                        up=0.25           | 1.0          | =            | 3.15         | =            | =
+general_goal_checker.yaw_goal_tolerance                        up=0.25           | 3.15         | =            | 3.15         | =            | =
 goal_checker.xy_goal_tolerance                                 up=·              | ·            | ·            | ·            | 0.25         | ·
 goal_checker.yaw_goal_tolerance                                up=·              | ·            | ·            | ·            | 0.25         | ·
 progress_checker.movement_time_allowance                       up=10.0           | 30.0         | =            | 30.0         | =            | =

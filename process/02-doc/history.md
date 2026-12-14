@@ -4,6 +4,17 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## F37: two robot runs, the post fix, the filter's tests (2026-12-14)
+
+- **`low6` and `low7`** (`results/TF37-results.md`): depth marks for a can and a
+  6 cm block, both passed. Depth agrees with the lidar to about 2 % up to 2 m.
+- **I39:** goals carry a fixed heading of 0, so the robot turned on the spot
+  beside a post to reach a heading nobody needs. Explore now accepts any.
+- **TF37.4:** `test_depth_filter.py` and `test_depth_cloud_node.py`, checked by
+  breaking the code in 15 ways.
+- **Moved out of F37:** the rug edge to F54, the stopper to F56 (low). Replays
+  showed the stopper acting on one frame without a memory of old marks.
+
 ## Start-up faults fixed: I16, I31, I36; blacklist fixed: I24 (2026-12-13)
 
 30 of 30 starts of the real launch files were good on the robot; the day

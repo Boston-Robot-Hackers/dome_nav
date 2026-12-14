@@ -50,7 +50,7 @@ the starting point, not the dataclass defaults.
 
 | Parameter | Section | Sim | Real | Effect |
 |---|---|---|---|---|
-| goal_checker `xy_goal_tolerance` / `yaw_goal_tolerance` | [5](#5-yaml-configs) | `0.5` / `3.15` | (default) / `1.0` | How precisely nav2 must hit the goal. Loose = fewer "can't reach goal" hangs during exploration. Sim yaw wide-open (3.15 ≈ any heading). |
+| goal_checker `xy_goal_tolerance` / `yaw_goal_tolerance` | [5](#5-yaml-configs) | `0.5` / `3.15` | `0.5` / `3.15` | How precisely nav2 must hit the goal. Loose = fewer "can't reach goal" hangs during exploration. Yaw is wide open (3.15 = any heading; I39). |
 | MPPI `vx_max` / `wz_max` | [5](#5-yaml-configs) | `±0.45` / `az 3.2` | `±0.6` / `1.4` | Top speeds. Lower for tight/cluttered spaces, higher for open runs. |
 | `GOAL_TIMEOUT_S` / `STUCK_T_S` | [6](#6-hard-coded-constants) | `25.0` / `20.0` | `25.0` / `20.0` | Watchdog timeouts that break nav2 recovery loops (code-edit only, same both). See [[project_nav2_stuck_investigation]]. |
 
@@ -159,7 +159,7 @@ slam_toolbox defaults. All runtime-configurable via launch-file selection.
 | File | Key tuned values |
 |---|---|
 | `nav2_params_explore_sim.yaml` | goal_checker `xy_goal_tolerance 0.5`, `yaw_goal_tolerance 3.15`; progress_checker `required_movement_radius 0.3`, `movement_time_allowance 30.0`; MPPI `batch_size 1000`, `vx_max/min ±0.45`, `az_max 3.2`; costmaps `robot_radius 0.15`, local 5×5 m `cost_scaling_factor 30.0`, global `lethal_cost_threshold 65`, `unknown_cost_value -1`, obstacle_layer dropped, `inflation_radius 0.7`; velocity_smoother max `[0.6, 0, 1.9]`; collision_monitor `time_before_collision 1.2` (FootprintApproach disabled) |
-| `nav2_params_explore_real.yaml` (real explore) | `yaw_goal_tolerance 1.0`; MPPI `vx_max 0.4`, `vx_min -0.28`, `wz_max 1.0`, `batch_size 1000`; planner = **SmacPlanner2D** with `cost_travel_multiplier 3.0`; costmaps `robot_radius 0.15`, local and global `inflation_radius 0.5` with `cost_scaling_factor 4.0`, `lethal_cost_threshold 65`, `unknown_cost_value -1`, obstacle_layer dropped; rotation_shim `max_rotational_vel 1.4` / `min_rotational_vel 0.3`; velocity_smoother max `[0.6, 0, 1.4]` |
+| `nav2_params_explore_real.yaml` (real explore) | `yaw_goal_tolerance 3.15`; MPPI `vx_max 0.4`, `vx_min -0.28`, `wz_max 1.0`, `batch_size 1000`; planner = **SmacPlanner2D** with `cost_travel_multiplier 3.0`; costmaps `robot_radius 0.15`, local and global `inflation_radius 0.5` with `cost_scaling_factor 4.0`, `lethal_cost_threshold 65`, `unknown_cost_value -1`, obstacle_layer dropped; rotation_shim `max_rotational_vel 1.4` / `min_rotational_vel 0.3`; velocity_smoother max `[0.6, 0, 1.4]` |
 | `nav2_params_explore_real_mini.yaml` | Upstream-verbatim annotated variant: MPPI `time_steps 36`, `vx_max/min ±0.25`; costmap `robot_radius 0.17`, local `inflation_radius 0.4`, global `cost_scaling_factor 2.5`; velocity_smoother `±0.25` linear; collision_monitor `time_before_collision 1.0` |
 | `nav2_params_real.yaml` (nav mode; was also slam before robot.launch.py) | critic `threshold_to_consider 0.5`; `lethal_cost_threshold 65`, `unknown_cost_value -1` |
 | `nav2_params_localization_real.yaml` (nav mode) | costmap `robot_radius 0.15`; local `cost_scaling_factor 30.0` / `inflation_radius 0.17`, global 15.0 / 0.3; `lethal_cost_threshold 65` |

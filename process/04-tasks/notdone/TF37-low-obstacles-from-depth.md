@@ -17,9 +17,9 @@ For each task step, add a test when feasible. If not feasible, note why.
 |---|---|---|
 | TF37.0 | Survey the depth stream on the robot | done 2026-12-10 |
 | TF37.1 | Depth → point cloud | done 2026-12-10 (tests in TF37.4's pass already written) |
-| TF37.2 | Cloud as a local-costmap observation source | marks and clears live (2026-12-10); stray-mark filter built (2026-12-11); patch-size rule (10 cm²), higher clearing limit (2.0 m) and motion-following steadiness rule built (2026-12-13); a drive on the robot with the last one is left |
-| TF37.3 | `collision_monitor` source (no longer optional, user 2026-12-13) | not done |
-| TF37.4 | Test-writing pass | not done |
+| TF37.2 | Cloud as a local-costmap observation source | marks and clears live (2026-12-10); stray-mark filter built (2026-12-11); patch-size rule (10 cm²), higher clearing limit (2.0 m) and motion-following steadiness rule built (2026-12-13); run `low7` (2026-12-14) marked a can and a 6 cm block and went round both; a can on its side is left. The rug edge moved to F54 (user, 2026-12-14) |
+| TF37.3 | `collision_monitor` source | moved to F56 (user, 2026-12-14) |
+| TF37.4 | Test-writing pass | done 2026-12-14 |
 | TF37.5 | Verify on the robot | not done |
 | TF37.6 | Options on `dm explore` | done 2026-12-13 (in dome2); `LOW=1` run on the robot, `CLUTTER=1` not yet |
 
@@ -89,10 +89,8 @@ from the camera pose; the costmap's marking source reads the filtered cloud.
 
 ## TF37.3 — `collision_monitor` source
 
-**Description**: The cloud also feeds `collision_monitor` (decided by the user,
-2026-12-13). Add it as a `pointcloud` source with matching height limits.
-
-**Test**: manual — the robot slows/stops before a low obstacle.
+**Moved to F56** (user, 2026-12-14): a feature of its own, low priority. F37 closes
+without it. The number stays so that later steps keep theirs.
 
 ## TF37.4 — Test-writing pass
 
@@ -100,6 +98,13 @@ from the camera pose; the costmap's marking source reads the filtered cloud.
 passes with `python3 -m pytest test/`.
 
 **Test**: the suite itself.
+
+**Written 2026-12-14:** `test_depth_filter.py` (the rules one by one) and
+`test_depth_cloud_node.py` (the node on made-up floors: a can upright and on its
+side, an empty floor, things too low or too small, a turning robot, images whose
+pose is late). `depth_scene.py` draws the depth images; they carry no noise, so
+they say nothing about false marks. Checked by breaking a copy of the code in 15
+ways: each one fails a test.
 
 ## TF37.5 — Verify on the robot
 

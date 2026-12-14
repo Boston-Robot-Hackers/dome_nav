@@ -49,7 +49,7 @@ so low obstacles get marked (and cleared) in the local costmap.
 - **Costmap:** add the cloud as a second `observation_source` on the local
   costmap's `voxel_layer`, marking and clearing, with a floor cut-off
   (`min_obstacle_height`) so the tilted camera doesn't mark the floor.
-- **Safety (optional):** the same cloud as a `collision_monitor` source.
+- **Safety:** the same cloud as a `collision_monitor` source moved to F56 (2026-12-14).
 - **Placement:** robot only (Nav2 is robot-only while it includes the safety
   stop; spec → *Node placement*). Likely a new unit, or part of `nav2`.
 
@@ -69,9 +69,10 @@ inches (10 to 13 cm) tall by the user's estimate: below the lidar plane, at
 about 17.5 cm. Neither the camera nor the `depth_cloud` unit was running;
 `dm explore` starts neither. `collision_monitor` was running, on the lidar only.
 
-**Agreed (user):** the emergency stopper must see low things too, so TF37.3 is
-part of the feature, not optional. Still to settle: whether `dm explore` starts
-the camera and `depth_cloud` by itself.
+**Agreed (user, 2026-12-13):** the emergency stopper must see low things too.
+**Changed (user, 2026-12-14):** that is F56, a feature of its own with low priority;
+F37 closes without it. Still to settle: whether `dm explore` starts the camera and
+`depth_cloud` by itself.
 
 ### Open questions (settle in TF37.0)
 

@@ -62,6 +62,13 @@ strip (spec, *Floor hazards*).
    belongs in dome2. Decide after TF54.1, when the method is known.
 2. **Behaviour at a hazard:** steer around (costmap only), or also stop.
 
+## Taken over from F37 (user, 2026-12-14)
+
+**The rug edge as the depth camera sees it.** F37's depth marks (`LOW=1`) still mark
+a rug's edge, in the `low5` replay. It tops out near 5 cm, like a can on its side,
+so no height limit separates the two. F37 closes without solving it. Any answer
+here has to cover both sources: the colour image and the depth marks.
+
 ## How to Demo
 
 **Setup**: base, dome_vision, and Nav2 running on the robot; a sock and a

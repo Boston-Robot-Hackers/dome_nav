@@ -508,3 +508,48 @@ dm explore-start
 
 When it is done: Ctrl-C in terminal 2, then in terminal 1. To find out: did it go
 round each object, where did it get stuck, did it touch anything.
+
+### Runs `low6` and `low7` (2026-12-14, on the robot)
+
+Both with the rebuilt depth filter and `LOW=1`. `low6` had no low test objects, so
+it says nothing about avoiding them. It grazed a post the lidar could see (I39).
+
+**`low7`: both low objects were marked, and the robot touched neither** (user). It
+reached 8 of 9 goals in 198 s.
+
+| Object | Map position | Height measured | Gap to the robot's side |
+|---|---|---|---|
+| Can, upright | (-2.0, 1.0) | 12 cm | about 15 cm |
+| Blue block | (-1.0, 1.0) | 6 cm | about 3 cm at 13:04:38; "came close" (user) |
+
+- **Position:** the two are 1.0 m apart on the floor (user), 1.04 and 0.99 m by the
+  marks on two passes. Each object came out in the same place to within 9 cm.
+- **Depth against lidar** at the lidar's height: within about 2% from 0.5 to 2 m,
+  4% short from 2 to 3 m.
+- **One probable false mark** at (-0.6, -0.2), beside a column's base, on bare carpet.
+  It had cleared when the robot passed.
+- **Not tested:** a can on its side, the rug edge.
+- The gap at the block is tight because `robot_radius` (0.17 m) leaves 1 cm round
+  the body. Same margin as in I39.
+
+Bags: `~/.dome/bags/low6`, `~/.dome/bags/low7`.
+
+### Stopper replay, now for F56 (2026-12-14)
+
+`scratchpad/tf37/stopper/stopsim.py` replays `/dome_nav/depth_marks` against the
+speed commands the robot was given, as Nav2's `approach` action would. 6 points
+needed. "Memory" keeps marks for 3 s in the `odom` frame. Frames are camera frames,
+10 a second; `low7` has 1840 and `low6` 1529.
+
+| Marks | Look-ahead | Circle | `low7` frames acting | `low6` frames acting |
+|---|---|---|---|---|
+| live | 0.6 or 1.0 s | 0.14 or 0.17 m | 0 | 0 |
+| live | 1.5 s | 0.14 or 0.17 m | 0 | 1 |
+| memory | 0.6 s | 0.17 m | 0 | 29, in 2 places |
+| memory | 1.0 s | 0.17 m | 0 | 35, in 2 places |
+| memory | 1.5 s | 0.17 m | 2, in 1 place | 42, in 2 places |
+
+- The two places in `low6`: the post (I39) from 12:40:02.1, and a false one from
+  12:37:39.2 for 17 frames, where the robot then drove over the marked spot.
+- Nearest mark ahead of the robot's centre: 0.36 m in `low7`, 0.30 m in `low6`.
+- The replay cannot show the robot slowing: it follows the path that was driven.

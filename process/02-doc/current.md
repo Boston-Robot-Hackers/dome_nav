@@ -6,36 +6,34 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Status when we left off (2026-12-13, evening)
+### Status when we left off (2026-12-14)
 
-- **FIRST NEXT: the robot run `low6` for F37** (TF37.2). Steps and commands are
-  at the end of `results/TF37-results.md`.
-- **The depth filter was rebuilt and installed on the Pi.** A reading marks if it
-  was at the same place in the room for 5 frames (3 cm) and is part of a patch of
-  10 cm²; clearing reaches 2.0 m. In replays a can on its side is now marked, and
-  far fewer false marks are left. Not yet run on the robot.
-- **Still open in it:** a rug's edge is still marked; real things get fewer marks,
-  and about 20 lost cells a moment were not looked into; no tests yet (TF37.4).
-- **`low5`** (old filter): 12 of 13 goals once it could move. It passed the can
-  without marking it, and kept a goal behind a door the user had shut: **I38**,
-  High (user), not in the rank file yet.
-- **Committed, not pushed** (2026-12-13).
+- **FIRST NEXT, on the robot: finish F37.** One run with a can on its side in
+  the way (TF37.2), then the load with and without `LOW=1` (TF37.5). Steps:
+  `results/TF37-results.md`. Pass the `low6` post again in that run (I39).
+- **Runs `low6` and `low7` are done:** 9 of 10 and 8 of 9 goals. A can and a
+  6 cm block were marked and passed. `low6` grazed a post; the fix
+  (`yaw_goal_tolerance` 3.15, explore only) held in `low7`.
+- **TF37.4 is done:** the depth filter and its node have tests.
+- **In progress: `dm nav2` and `dm slam`** (dome2 F21, approved 2026-12-14).
+  dome_nav's part is TF21.1: a `slam_localize` unit, and a `goals` choice
+  with 0.25 m and 0.25 rad for a person's goal.
+- **New:** I39, I40, F56 (low).
 
 **Goal:** a *hierarchical map* (rooms, doors, all obstacles), not faster
 exploration. Plan in `design-survey.md` (decisions §7); what is left is F51.
 
 ### Next
 
-**Approved to start: F54 (2026-12-11, ahead of finishing F37), F37 (2026-12-10)
-and F53 (2026-12-09).** Grouped by what each item waits on; the rank file
+**Approved to start: dome2 F21's TF21.1 (2026-12-14), F54 (2026-12-11), F37
+(2026-12-10) and F53 (2026-12-09).** Grouped by what each item waits on; the rank file
 decides order across repos.
 
 **Approved**
 
-- **F37 (first):** run `low6`, then the rug edge (no fix chosen; it tops out near
-  5 cm, like a can on its side), TF37.3 (the stopper; false marks there would stop
-  the robot), TF37.4 (tests), TF37.5, and `LOW` on by default. Scripts and
-  pictures: `scratchpad/tf37/patch_filter/`.
+- **F37 (first):** left: a can on its side, TF37.5, and `LOW` on by default in
+  `dm explore`. The rug edge went to F54, the stopper to F56.
+- **dome2 F21, TF21.1:** see the status above.
 - **F54** (`results/TF54-results.md`): a rug or a tape strip blocks the robot. *Proposed (new step):* mark
   only small or thin things surrounded by floor. Needs rug frames (none
   saved); show pictures before changing the node. Still to run: a flat sock,
@@ -54,8 +52,9 @@ decides order across repos.
 - **F51, TF51.4 and TF51.6 (lidar half):** obstacle prototype by hand from
   a saved map. No robot needed.
 - **F36, TF36.3 (since approved, see the rank file):** nav mode on the explore config (was I13). Built offline,
-  checked on the robot. `dome_mission` I02 and F04 wait on it.
+  checked on the robot. `dome_mission` I02 and F04 wait on it; `dm nav2` does not.
 - **F55:** save the map about once a minute while it changes (was I30).
+- **F56 (low):** stop for low obstacles the costmap missed (was TF37.3).
 - **B2, the metre cost:** to be filed, now that the replay kept it.
 
 **Waiting on something**
@@ -76,7 +75,8 @@ decides order across repos.
 - **`expbegin.bash`, `expend.bash`, `expresume.bash`** post to `/intent`,
   which dome_nav no longer reads. Delete or keep?
 - **Rank file:** F37 is first, F54 second, the voice items last (user,
-  2026-12-11). F50, F51, F53, F55, I37 and I38 are unranked.
+  2026-12-11). F50, F51, F53, F55, F56 and
+  I37 to I40 are unranked; dome2 F21 too.
 - **Carpet:** avoid it, drive differently on it, or only record it? (spec
   open decision 7.) F54 only lets the robot cross its edge.
 - **ToF ring:** buy four VL53L8CX carriers for the sides and rear, or not.
@@ -118,5 +118,8 @@ decides order across repos.
 
 - **I38 (High, user):** the explorer keeps a goal it can no longer reach, then says
   only "done" with frontiers left. Three fixes proposed, not planned.
+- **I39 (priority not set):** grazed a post while turning at a goal. Fixed; close
+  it when the robot passes that post without a touch.
+- **I40 (priority not set):** stands still 0.65 m before a goal by the glass table.
 - **I37 (priority not set):** Nav2's container crashes or is killed at every
   stop.
