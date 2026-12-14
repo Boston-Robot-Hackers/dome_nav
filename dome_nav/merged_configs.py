@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # merged_configs — params files made from a tuned config plus a few changes
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-12-14
 # Updated: 2026-12-14
 # Open Source Under MIT license
@@ -14,8 +14,9 @@ so there is no second tuned file to keep in step.
 - **`person_goal_params`:** a person picks a spot and a heading, so both count.
   The explore config accepts any heading within 0.5 m, which suits a frontier.
 - **`localize_params`:** slam_toolbox finds the robot on a saved map without
-  changing it. It starts at the map's origin, where mapping began. Its
-  localization mode refuses `map_start_at_dock`, so the pose is given instead.
+  changing it. It starts at the map's origin: where odometry was zero, usually
+  the last base start, and not where mapping began. Its localization mode refuses
+  `map_start_at_dock`, so the pose is given instead.
 """
 
 import os

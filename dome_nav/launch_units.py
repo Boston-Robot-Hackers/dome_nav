@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # launch_units — dome_nav's separately placeable launch units (F36)
 # Author: Pito Salas and Claude Code
-# Version: 11
+# Version: 12
 # Created: 2026-11-23
 # Updated: 2026-12-14
 # Open Source Under MIT license
@@ -179,7 +179,7 @@ def start_slam(bl, unit_args: UnitArgs) -> None:
 def start_slam_localize(bl, unit_args: UnitArgs) -> None:
     """slam_toolbox finding the robot on the saved map `map_name`.
 
-    The robot is taken to be where mapping began, until `/initialpose` (rviz's
+    The robot is taken to be at the map's (0, 0), until `/initialpose` (rviz's
     "2D Pose Estimate") says otherwise. There is no slam_manager: it would save
     over the map.
     """

@@ -143,7 +143,7 @@ own ROS domain, fed the scans and odometry of a recorded run.
 
 | Recording, map, start | Result |
 |---|---|
-| `low7` on `low7`, from where mapping began | within 3 cm of the live run, 11 cm for a moment while driving |
+| `low7` on `low7`, from the map's (0, 0), where `low7` began | within 3 cm of the live run, 11 cm for a moment while driving |
 | `low7` on `low7`, 6 m away, pose given 0.3 m and 15° wrong | right to about 10 cm at once, 1 cm after 80 s of driving |
 | `low7` on `low7`, 6 m away, **no pose given** | **stays 6 m wrong** for the whole 70 s |
 | `low6` on `low7`, taken to start at the map's origin | poor fit for about 80 s, then good, then 68 % |

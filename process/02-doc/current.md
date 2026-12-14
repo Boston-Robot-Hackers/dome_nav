@@ -18,7 +18,7 @@ facts (architecture, params, launch, commands) → `notes.md`.
 - **In progress: `dm nav2` and `dm slam`** (dome2 F21, approved 2026-12-14).
   dome_nav's part (TF36.7) is built and checked by replay: unit `slam_localize`
   and `--goals person`. `dm nav2` drove on `low5` (dome2 TF21.6): set the pose in
-  RViz at every start. Left: `dm slam` and `dm save-map` on the robot.
+  RViz at every start. `dm slam` and `dm save-map` worked on the robot (`viztest`).
 - **New:** I39, I40, F56 (low).
 
 **Goal:** a *hierarchical map* (rooms, doors, all obstacles), not faster
