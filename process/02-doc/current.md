@@ -16,8 +16,8 @@ facts (architecture, params, launch, commands) → `notes.md`.
   (`yaw_goal_tolerance` 3.15, explore only) held in `low7`.
 - **TF37.4 is done:** the depth filter and its node have tests.
 - **In progress: `dm nav2` and `dm slam`** (dome2 F21, approved 2026-12-14).
-  dome_nav's part is TF21.1: a `slam_localize` unit, and a `goals` choice
-  with 0.25 m and 0.25 rad for a person's goal.
+  dome_nav's part (TF36.7) is built and checked by replay: unit `slam_localize`
+  and `--goals person`. Left: a drive on the robot.
 - **New:** I39, I40, F56 (low).
 
 **Goal:** a *hierarchical map* (rooms, doors, all obstacles), not faster
@@ -25,7 +25,7 @@ exploration. Plan in `design-survey.md` (decisions §7); what is left is F51.
 
 ### Next
 
-**Approved to start: dome2 F21's TF21.1 (2026-12-14), F54 (2026-12-11), F37
+**Approved to start: dome2 F21's TF21.1, TF21.4 and TF21.5 (2026-12-14), F54 (2026-12-11), F37
 (2026-12-10) and F53 (2026-12-09).** Grouped by what each item waits on; the rank file
 decides order across repos.
 
@@ -33,7 +33,7 @@ decides order across repos.
 
 - **F37 (first):** left: a can on its side, TF37.5, and `LOW` on by default in
   `dm explore`. The rug edge went to F54, the stopper to F56.
-- **dome2 F21, TF21.1:** see the status above.
+- **dome2 F21 (TF21.1, TF21.4, TF21.5):** see the status above.
 - **F54** (`results/TF54-results.md`): a rug or a tape strip blocks the robot. *Proposed (new step):* mark
   only small or thin things surrounded by floor. Needs rug frames (none
   saved); show pictures before changing the node. Still to run: a flat sock,

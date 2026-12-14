@@ -67,6 +67,8 @@ bl dome_nav robot_nav.launch.py                                  # nav: AMCL; br
 
 # One unit on its own:
 bl dome_nav robot.launch.py --unit nav2
+bl dome_nav robot.launch.py --unit nav2 --goals person     # goals set in rviz2: 0.25 m, 0.25 rad
+bl dome_nav robot.launch.py --unit slam_localize --map_name <name>  # find the robot on a saved map; set the pose in rviz2
 bl dome_nav robot.launch.py --unit nav2 --log_level info   # full Nav2 output (default warn, F38)
 bl dome_nav robot.launch.py --unit announcer               # speak /dome_nav/events (needs dome_voice speech_output)
 bl dome_nav robot.launch.py --unit depth_cloud             # /dome_nav/depth_points and depth_marks from dome_vision's /oak/depth_small (F37)
@@ -82,7 +84,7 @@ ROS_DOMAIN_ID=42 bl dome2 vm_sim.launch.py --map_name <name> --world_name multi_
 # Another tuning: a params file in config/, --explore_params <file>.
 ```
 
-`robot.launch.py` offers the `slam`, `nav2` and `explorer` units;
+`robot.launch.py` offers every unit (its docstring lists them);
 `remote.launch.py` offers `slam` and `explorer`. `nav2` is robot-only while
 it includes the safety stop. `robot_nav.launch.py` loads `nav2_params_real.yaml` and
 `nav2_params_localization_real.yaml`, neither migrated to Kilted; F36 TF36.3 replaces them.

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_launch_units — each launch unit starts exactly its own nodes (F36)
 # Author: Pito Salas and Claude Code
-# Version: 10
+# Version: 11
 # Created: 2026-11-23
-# Updated: 2026-12-13
+# Updated: 2026-12-14
 # Open Source Under MIT license
 """Tests for `dome_nav.launch_units` with a fake BetterLaunch.
 
@@ -33,12 +33,14 @@ from dome_nav.launch_units import (
 
 ROBOT_UNITS = (
     "slam",
+    "slam_localize",
     "nav2",
     "explorer",
     "announcer",
     "depth_cloud",
     "floor_clutter",
 )
+CONFIG = Path(__file__).parent.parent / "config"
 NAV2_PARAMS = "/share/dome_nav/nav2_params_explore_real.yaml"
 
 
@@ -55,6 +57,13 @@ class FakeBetterLaunch:
 
     def node(self, package, executable, **kwargs):
         self.nodes.append((package, executable, kwargs))
+
+
+class RealConfigLaunch(FakeBetterLaunch):
+    """Finds the package's own config files, for units that merge them."""
+
+    def find(self, package, file_name):
+        return str(CONFIG / file_name)
 
 
 @pytest.fixture(autouse=True)
@@ -166,6 +175,52 @@ class TestNav2:
         assert run("nav2", unit_args(map_name="")).processes
 
 
+class TestGoalsFromAPerson:
+    def test_container_and_launch_get_the_same_tighter_params(self):
+        bl = RealConfigLaunch()
+        args = dataclasses.replace(unit_args(), goals="person")
+        start_unit(bl, "nav2", ROBOT_UNITS, args)
+        params_file = ros2_launch(bl)[2]["params_file"]
+        assert bl.nodes[0][2]["param_files"] == params_file
+        controller = yaml.safe_load(Path(params_file).read_text())["controller_server"]
+        checker = controller["ros__parameters"]["general_goal_checker"]
+        assert checker["yaw_goal_tolerance"] < 0.5
+
+    def test_an_unknown_sender_raises(self):
+        with pytest.raises(ValueError):
+            dataclasses.replace(unit_args(), goals="cat")
+
+
+class TestSlamLocalize:
+    @pytest.fixture
+    def started(self, dome_home):
+        maps = dome_home / "slam_maps"
+        maps.mkdir()
+        for suffix in (".posegraph", ".data"):
+            (maps / f"lab{suffix}").touch()
+        bl = RealConfigLaunch()
+        start_unit(bl, "slam_localize", ROBOT_UNITS, unit_args())
+        return bl
+
+    def test_localizes_on_the_named_map(self, started, dome_home):
+        package, launch_file, arguments = ros2_launch(started)
+        assert (package, launch_file) == ("slam_toolbox", "localization_launch.py")
+        params = yaml.safe_load(Path(arguments["slam_params_file"]).read_text())
+        slam = params["slam_toolbox"]["ros__parameters"]
+        assert slam["map_file_name"] == str(dome_home / "slam_maps" / "lab")
+
+    def test_nothing_runs_that_could_save_over_the_map(self, started):
+        assert started.nodes == []
+
+    def test_uses_no_shared_memory(self, started):
+        ((_, kwargs),) = started.processes
+        assert kwargs["env"]["FASTDDS_BUILTIN_TRANSPORTS"] == "UDPv4"
+
+    def test_a_map_never_saved_raises(self):
+        with pytest.raises(FileNotFoundError):
+            start_unit(RealConfigLaunch(), "slam_localize", ROBOT_UNITS, unit_args())
+
+
 class TestExplorer:
     def test_starts_only_the_explorer_node(self):
         bl = run("explorer")
@@ -259,7 +314,7 @@ class TestDepthCostmapSources:
 
 
 class TestStartUnit:
-    @pytest.mark.parametrize("unit", ["slam", "explorer"])
+    @pytest.mark.parametrize("unit", ["slam", "slam_localize", "explorer"])
     def test_map_units_require_a_map_name(self, unit):
         with pytest.raises(ValueError):
             run(unit, unit_args(map_name=""))

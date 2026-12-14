@@ -20,6 +20,7 @@ For each task step, add a test when feasible. If not feasible, note why.
 | TF36.4 | Test-writing pass | done (2026-11-23) — suite 261 passed; the 4 known live-stack |
 | TF36.5 | Verify, then retire the old files | not done — first attempt 2026-11-23 failed |
 | TF36.6 | Docs | done (2026-11-23) — spec *Modes* (modes = dome2 option sets of units), *Launch files*, *Testability*; `notes.md` *Launch*; README (also corrected its stale map-persistence paragraph); `tunable_parameters.md`; config and `robot_nav.launch.py` comments; dome2's convention example. |
+| TF36.7 | `slam_localize` unit and goals from a person (dome2 TF21.1) | built 2026-12-14; drive on the robot not done |
 
 ## TF36.0 — Shared unit implementations
 
@@ -121,3 +122,37 @@ not launch variants), `notes.md` → *Launch*, and the README launch commands.
 
 **Test**: none (documents). dome2's stale-reference test covers launch-file
 names.
+
+## TF36.7 — `slam_localize` unit and goals from a person (dome2 TF21.1)
+
+**Description** (approved by the user, 2026-12-14): what `dm nav2` needs from
+dome_nav. It does not replace TF36.3, which adds `/amcl_pose`.
+
+- **Unit `slam_localize`:** slam_toolbox's `localization_launch.py` on the saved
+  map `--map_name`. No `slam_manager`, so the map can't be saved over.
+- **`--goals person`** for the `nav2` unit: 0.25 m and 0.25 rad in place of
+  0.5 m and any heading.
+- Both are merged copies of the tuned configs (`merged_configs.py`).
+- `map_start_at_dock` can't be used: the localization node says it is "not
+  supported". It gets the start pose (0, 0, 0) instead.
+
+**Test**: `test_merged_configs.py`, `test_launch_units.py`.
+
+**Checked by replay, 2026-12-14:** slam_toolbox with this unit's params, on its
+own ROS domain, fed the scans and odometry of a recorded run.
+
+| Recording, map, start | Result |
+|---|---|
+| `low7` on `low7`, from where mapping began | within 3 cm of the live run, 11 cm for a moment while driving |
+| `low7` on `low7`, 6 m away, pose given 0.3 m and 15° wrong | right to about 10 cm at once, 1 cm after 80 s of driving |
+| `low7` on `low7`, 6 m away, **no pose given** | **stays 6 m wrong** for the whole 70 s |
+| `low6` on `low7`, taken to start at the map's origin | poor fit for about 80 s, then good, then 68 % |
+
+**So the pose must always be set or checked in rviz before a goal is sent.** With a
+wrong pose nothing warns, and Nav2 drives by the wrong part of the map.
+
+It used about 0.1 of a core at four times real speed. The saved map was
+unchanged.
+
+**Left:** on the robot, set the pose, send a goal, and look at where and how it
+stops.

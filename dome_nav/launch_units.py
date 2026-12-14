@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # launch_units — dome_nav's separately placeable launch units (F36)
 # Author: Pito Salas and Claude Code
-# Version: 10
+# Version: 11
 # Created: 2026-11-23
-# Updated: 2026-12-13
+# Updated: 2026-12-14
 # Open Source Under MIT license
 """The nodes each dome_nav launch unit starts, shared by both launch files.
 
@@ -15,6 +15,7 @@ the functions here, so the two files can't drift apart.
 | Unit | Starts | Placement |
 |------|--------|-----------|
 | `slam` | slam_toolbox (upstream launch file) + slam_manager | either |
+| `slam_localize` | slam_toolbox in localization mode on a saved map, which it never changes | robot |
 | `nav2` | upstream `navigation_launch.py`, whole, in one container | robot only, for now |
 | `explorer` | explorer_manager_node | either |
 | `announcer` | event_announcer_node (speaks `/dome_nav/events`) | robot, next to speech_output |
@@ -23,7 +24,8 @@ the functions here, so the two files can't drift apart.
 
 `nav2` is robot-only because upstream `navigation_launch.py` also starts the
 robot-only safety stop (`collision_monitor`); splitting it is deferred. It
-uses the explore Nav2 config; nav mode's config comes with I13.
+uses the explore Nav2 config; `goals` "person" tightens its goal tolerance
+(`merged_configs`).
 
 The Nav2 servers run as components in one process (F42). As 11 processes
 each had its own DDS participant, and their discovery traffic overloaded the
@@ -46,11 +48,15 @@ framework and tests with a fake.
 import os
 from dataclasses import dataclass
 
+from dome_nav.merged_configs import localize_params, person_goal_params
 from dome_nav.utils import dome_home
 
 # ROS severities for the noisy upstream stacks (F38); dome_nav's own nodes stay
 # at INFO, where only important events are logged.
 LOG_LEVELS = ("debug", "info", "warn", "error", "fatal")
+
+# Who sends Nav2 its goals: the explorer (any heading will do) or a person.
+GOAL_SENDERS = ("explorer", "person")
 
 
 @dataclass(frozen=True)
@@ -64,8 +70,13 @@ class UnitArgs:
     log_level: str = "warn"
     sim: bool = False
     explore_params: str = ""
+    goals: str = "explorer"
 
     def __post_init__(self):
+        if self.goals not in GOAL_SENDERS:
+            raise ValueError(
+                f"goals {self.goals!r} not one of {', '.join(GOAL_SENDERS)}"
+            )
         if self.log_level not in LOG_LEVELS:
             raise ValueError(
                 f"log_level {self.log_level!r} not one of {', '.join(LOG_LEVELS)}"
@@ -165,6 +176,28 @@ def start_slam(bl, unit_args: UnitArgs) -> None:
     )
 
 
+def start_slam_localize(bl, unit_args: UnitArgs) -> None:
+    """slam_toolbox finding the robot on the saved map `map_name`.
+
+    The robot is taken to be where mapping began, until `/initialpose` (rviz's
+    "2D Pose Estimate") says otherwise. There is no slam_manager: it would save
+    over the map.
+    """
+    require_map_name("slam_localize", unit_args)
+    slam_params_file = bl.find(
+        "dome_nav", SLAM_SIM_CONFIG if unit_args.sim else SLAM_CONFIG
+    )
+    start_ros2_launch(
+        bl,
+        "slam_toolbox",
+        "localization_launch.py",
+        slam_params_file=localize_params(
+            slam_params_file, map_persist_path(unit_args.map_name)
+        ),
+        use_sim_time=str(unit_args.sim_time).lower(),
+    )
+
+
 def start_nav2(bl, unit_args: UnitArgs) -> None:
     """Upstream Nav2 with the explore config (real or sim), in one process.
 
@@ -174,6 +207,8 @@ def start_nav2(bl, unit_args: UnitArgs) -> None:
     params_file = bl.find(
         "dome_nav", NAV2_SIM_CONFIG if unit_args.sim else NAV2_EXPLORE_CONFIG
     )
+    if unit_args.goals == "person":
+        params_file = person_goal_params(params_file)
     bl.node(
         "rclcpp_components",
         "component_container_isolated",
@@ -270,6 +305,7 @@ def start_floor_clutter(bl, unit_args: UnitArgs) -> None:
 
 UNITS = {
     "slam": start_slam,
+    "slam_localize": start_slam_localize,
     "nav2": start_nav2,
     "explorer": start_explorer,
     "announcer": start_announcer,
