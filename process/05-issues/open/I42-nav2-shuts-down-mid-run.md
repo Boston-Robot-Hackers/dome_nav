@@ -1,6 +1,6 @@
 # I42 Nav2 gets the robot's position late, then shuts itself down
 
-**Priority**: not set (the user's call)
+**Priority**: High, ranked 1st (user, 2026-12-16)
 
 **Date Created:** 2026-12-15
 

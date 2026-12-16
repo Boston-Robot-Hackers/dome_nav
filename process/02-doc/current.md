@@ -126,8 +126,8 @@ decides order across repos.
 - **I39 (priority not set):** grazed a post while turning at a goal. Fixed; close
   it when the robot passes that post without a touch.
 - **I41 (High, user, 2026-12-15):** `write_config` empties its cached file
-  before writing it; `dome_home()` is duplicated in dome_telemetry. Ranked 2nd.
-- **I42 (priority not set):** Nav2 gets positions late, then shuts down mid-run.
+  before writing it; `dome_home()` is duplicated in dome_telemetry. Ranked 3rd.
+- **I42 (ranked 1st, user, 2026-12-16):** Nav2 gets positions late, then shuts down mid-run.
 - **I40 (priority not set):** stands still 0.65 m before a goal by the glass table.
 - **I37 (priority not set):** Nav2's container crashes or is killed at every
   stop.
