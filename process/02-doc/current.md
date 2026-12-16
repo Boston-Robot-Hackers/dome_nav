@@ -128,6 +128,10 @@ decides order across repos.
 - **I41 (High, user, 2026-12-15):** `write_config` empties its cached file
   before writing it; `dome_home()` is duplicated in dome_telemetry. Ranked 3rd.
 - **I42 (ranked 1st, user, 2026-12-16):** Nav2 gets positions late, then shuts down mid-run.
+- **I44 (priority not set):** slam matched one room to the next and folded the map. Loop
+  closing is now off, and `firstfloor3` came out good. Left: lidar stamps 0.1 s late.
+- **I45 (priority not set):** the collision monitor held the robot by a sofa for 52 s,
+  until the user nudged it; two goals lost.
 - **I40 (priority not set):** stands still 0.65 m before a goal by the glass table.
 - **I37 (priority not set):** Nav2's container crashes or is killed at every
   stop.
