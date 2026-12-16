@@ -8,14 +8,15 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ### Status when we left off (2026-12-14)
 
-- **FIRST NEXT, on the robot: finish F37.** One run with a can on its side in
-  the way (TF37.2), then the load with and without `LOW=1` (TF37.5). Steps:
-  `results/TF37-results.md`. Pass the `low6` post again in that run (I39).
+- **FIRST NEXT (user, 2026-12-14): go over the project's priorities** (the rank
+  file). Unranked: dome_nav I38, I39, I40, F56; dome2 F21; dome_viz F10 to F14.
+- **F37 is closed** (user, 2026-12-15): `LOW` is on by default in `dm explore`;
+  the can-on-its-side run and TF37.5 were dropped. See `history.md`.
 - **Runs `low6` and `low7` are done:** 9 of 10 and 8 of 9 goals. A can and a
   6 cm block were marked and passed. `low6` grazed a post; the fix
   (`yaw_goal_tolerance` 3.15, explore only) held in `low7`.
 - **TF37.4 is done:** the depth filter and its node have tests.
-- **In progress: `dm nav2` and `dm slam`** (dome2 F21, approved 2026-12-14).
+- **Built, the user needs no more test drives: `dm nav2`, `dm slam`** (dome2 F21).
   dome_nav's part (TF36.7) is built and checked by replay: unit `slam_localize`
   and `--goals person`. `dm nav2` drove on `low5` (dome2 TF21.6): set the pose in
   RViz at every start. `dm slam` and `dm save-map` worked on the robot (`viztest`).
@@ -26,19 +27,12 @@ exploration. Plan in `design-survey.md` (decisions §7); what is left is F51.
 
 ### Next
 
-**Approved to start: dome2 F21's TF21.1, TF21.4 and TF21.5 (2026-12-14), F54 (2026-12-11), F37
-(2026-12-10) and F53 (2026-12-09).** Grouped by what each item waits on; the rank file
+**Approved to start: dome2 F21's TF21.1, TF21.4 and TF21.5 (2026-12-14) and F53 (2026-12-09).** Grouped by what each item waits on; the rank file
 decides order across repos.
 
 **Approved**
 
-- **F37 (first):** left: a can on its side, TF37.5, and `LOW` on by default in
-  `dm explore`. The rug edge went to F54, the stopper to F56.
 - **dome2 F21 (TF21.1, TF21.4, TF21.5):** see the status above.
-- **F54** (`results/TF54-results.md`): a rug or a tape strip blocks the robot. *Proposed (new step):* mark
-  only small or thin things surrounded by floor. Needs rug frames (none
-  saved); show pictures before changing the node. Still to run: a flat sock,
-  hardwood, a recorded Nav2 goal past clutter. Then TF54.5, TF54.6.
 - **For both drives:** start commands in `notes.md`, *Launch*. Save the map by
   hand before Ctrl-C (`/dome_nav/save_map`; I30, F55).
 - **F53** (was F52): one explore run (`up1`) on the second floor, robot +
@@ -68,18 +62,17 @@ decides order across repos.
 
 ### Decisions pending
 
-- **F54:** is tape a known limitation? It looks like a cable to the rule.
 - **F50:** close it by tuning (`xy_goal_tolerance` 0.3 or `min_goal_dist_m`
   0.8) instead of new code? Whether slam's `pose` fires once per added
   scan is unverified (headers only on the robot).
 - **F49:** pick the distance and pocket size from `scratchpad/tf49/`.
 - **`expbegin.bash`, `expend.bash`, `expresume.bash`** post to `/intent`,
   which dome_nav no longer reads. Delete or keep?
-- **Rank file:** F37 is first, F54 second, the voice items last (user,
+- **Rank file:** the voice items last (user,
   2026-12-11). F50, F51, F53, F55, F56 and
   I37 to I40 are unranked; dome2 F21 too.
 - **Carpet:** avoid it, drive differently on it, or only record it? (spec
-  open decision 7.) F54 only lets the robot cross its edge.
+  open decision 7.)
 - **ToF ring:** buy four VL53L8CX carriers for the sides and rear, or not.
 - **Frontier markers:** draw unusable frontiers in another colour?
 - **Spec open decisions 1, 2, 6** (`spec.md`, *Open decisions*).
@@ -89,8 +82,7 @@ decides order across repos.
 - **Unexplained, 2026-12-12:** the Nav2 container died between 09:40 and
   09:42; SLAM's heading correction went from 3 to 24 degrees in a 3 m drive.
 - **Carried over:** the VM's `"look_pass": False` hand edit; sim lidar 455
-  samples and slam `minimum_travel_distance` 0.3 not run in sim; stale
-  literate docs.
+  samples and slam `minimum_travel_distance` 0.3 not run in sim.
 - **TF36.5:** re-run on the robot, then retire `robot_explore.launch.py`
   (list the deletions for approval first).
 - **`FootprintApproach`:** still `enabled: false` in the sim explore
@@ -108,6 +100,8 @@ decides order across repos.
 
 ### Deferred (`deferred/` in `03-features/` and `05-issues/`)
 
+- **F54** (user, 2026-12-15): colour clutter marks, too many false positives
+  (tape, a rug, the carpet beside a shoe). Code stays, off by default.
 - **F49 (low):** frontier cleanup, stopped at TF49.1.
 - **F47:** look at narrow openings. Code for TF47.0–TF47.3 and TF47.7 is
   in, untested; `look_pass` off. F51's *not entered* doors need its list.
@@ -121,6 +115,8 @@ decides order across repos.
   only "done" with frontiers left. Three fixes proposed, not planned.
 - **I39 (priority not set):** grazed a post while turning at a goal. Fixed; close
   it when the robot passes that post without a touch.
+- **I41 (High, user, 2026-12-15):** `write_config` empties its cached file
+  before writing it; `dome_home()` is duplicated in dome_telemetry. Ranked 2nd.
 - **I40 (priority not set):** stands still 0.65 m before a goal by the glass table.
 - **I37 (priority not set):** Nav2's container crashes or is killed at every
   stop.

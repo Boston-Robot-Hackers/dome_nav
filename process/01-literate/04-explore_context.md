@@ -1,6 +1,8 @@
 ---
-version: "1.4"
-generated: "2026-12-13"
+version: "1.5"
+generated: "2026-12-15"
+covers:
+  - dome_nav/explore_context.py
 ---
 
 # The Exploration Contract — `explore_context.py`
@@ -12,7 +14,7 @@ core is the **data types and the protocol** that define the seam between the nod
 any pluggable strategy (`frontier_algorithm.py`, `hello_world_algorithm.py`).
 The one helper it hosts is `tuning_field`, covered in
 [07-frontier_params.md](07-frontier_params.md). The module imports **nothing
-from ROS** (F39): a guard test imports it, and every other pure module, with
+from ROS**: a guard test imports it, and every other pure module, with
 ROS blocked. ROS-side param declaration lives in `ros_params.py`.
 
 Reading this file first is like reading an interface header: everything
@@ -42,9 +44,9 @@ class MapInfo:
 ```
 
 `ExploreContext` is the *input* to a decision: everything an algorithm needs
-to pick a goal this tick. Note the comment on `map_data` — the node passes the
+to pick a goal this tick. The node passes the
 `OccupancyGrid`'s `array.array` **uncopied**, because copying a full map every
-tick was pure waste on the Pi.
+tick is pure waste on the Pi.
 
 ```python
 @dataclass
@@ -80,12 +82,16 @@ class GoalDecision:
     is_settled: bool = False  # blocked, and no later tick could free a goal
 
     @classmethod
-    def new_goal(cls, xy): return cls(GoalOutcome.NEW_GOAL, xy)
+    def new_goal(cls, xy: tuple[float, float]) -> "GoalDecision":
+        return cls(GoalOutcome.NEW_GOAL, xy)
+
     @classmethod
-    def blocked(cls, is_settled=False):
+    def blocked(cls, is_settled: bool = False) -> "GoalDecision":
         return cls(GoalOutcome.NO_TARGETS_BLOCKED, is_settled=is_settled)
+
     @classmethod
-    def done(cls): return cls(GoalOutcome.EXPLORED_DONE)
+    def done(cls) -> "GoalDecision":
+        return cls(GoalOutcome.EXPLORED_DONE)
 ```
 
 `is_settled` refines the *blocked* outcome. A plain blocked decision means
@@ -93,7 +99,7 @@ class GoalDecision:
 blacklist once and retries, then ends the session `NO_TARGETS_BLOCKED`. A
 *settled* blocked decision says every frontier left is one the explorer will
 never send, so when patience runs out the session ends `EXPLORED_DONE` straight
-away (`handle_no_target` in `explorer_manager_node.py`). The default is `False`, so an algorithm that never sets it behaves as before.
+away (`handle_no_target` in `explorer_manager_node.py`). The default is `False`, so an algorithm that never sets it gets the plain behaviour.
 
 The three named constructors make call sites read like prose:
 `return GoalDecision.done()`. `frozen=True` makes the decision an immutable
@@ -112,7 +118,7 @@ flowchart TD
 There are two kinds of knobs. Some are *session-level* and the node itself uses
 them (`blacklist_radius` drives the node's own reselection policy). Others are
 *strategy-specific* and belong to the algorithm (frontier cluster size, novelty
-weights — see `frontier_params.py`). The **ownership rule (F34 T03)** is precise:
+weights — see `frontier_params.py`). The **ownership rule** is precise:
 a field is shared iff the *node itself* reads it. Only two qualify:
 
 ```python
@@ -125,9 +131,8 @@ class ExploreParams:
 (Descriptions elided; `tuning_field` is explained in `07-frontier_params.md`.)
 
 Keeping strategy tuning *out* of this shared struct is what stops the contract
-from bloating every time a new algorithm needs a new knob. `preferred_goal_distance`
-used to live here, but only algorithm scorers read it, so T03 moved it into
-`FrontierParams` — the node no longer owns it.
+from bloating every time a new algorithm needs a new knob. `preferred_goal_distance`,
+for example, lives in `FrontierParams`, because only algorithm scorers read it.
 
 ## The protocol, with optional hooks
 
@@ -196,7 +201,7 @@ behavior-free module.
   and one is nullable where the other is not, so the duplication is defensible —
   but a shared base or a note explaining the split would save a reader from
   wondering.
-- **Optional hooks are still only checked by name.** `OPTIONAL_HOOKS` catches a
+- **Optional hooks are only checked by name.** `OPTIONAL_HOOKS` catches a
   misspelt hook name, but nothing checks that the signature matches. A set of
   `Protocol`s (one per hook) or `runtime_checkable` checks would catch that at
   load time rather than at first call.

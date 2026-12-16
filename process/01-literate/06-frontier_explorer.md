@@ -1,6 +1,9 @@
 ---
-version: "1.5"
-generated: "2026-12-13"
+version: "1.9"
+generated: "2026-12-15"
+covers:
+  - dome_nav/frontier_explorer.py
+  - dome_nav/path_distance.py
 ---
 
 # Frontier Detection and Goal Scoring — `frontier_explorer.py`
@@ -12,11 +15,9 @@ functions over grids and coordinates, which makes every one of them directly
 testable (see `test/test_frontier_explorer.py`). `frontier_algorithm.py` wraps
 these functions behind the exploration protocol; here we study the ideas.
 
-Frontier-based exploration is a classic robotics technique (Yamauchi, 1997): the
-*frontier* is the boundary between known-free space and the unknown beyond it.
-Drive to a frontier and your sensors reveal what lies past it, pushing the
-boundary outward. Repeat until no frontiers remain and the space is mapped. The
-file breaks the problem into four stages.
+This is frontier-based exploration (Yamauchi, 1997): the *frontier* is the boundary
+between known-free space and the unknown. Drive to it and the sensors push it
+outward; repeat until none remains. The file breaks the problem into four stages.
 
 ```mermaid
 flowchart TD
@@ -29,28 +30,12 @@ flowchart TD
 
 ## Algorithmic background and complexity
 
-A few classic techniques hide behind these functions; naming them makes the code
-easier to reason about and to cost.
-
-- **Frontier-based exploration** (Yamauchi, 1997) rests on one insight: the most
-  information-rich place to go is the boundary of what you know, because that is
-  where a sensor sweep converts unknown cells to known ones fastest. Everything
-  here serves that idea.
 - **An exact Euclidean distance transform.** `clearance_field` gives, for every
   cell, the straight-line distance to the nearest wall. It uses the
   Felzenszwalb–Huttenlocher method: a one-dimensional pass over every row and
   then over every column of the grid, each pass taking the *lower envelope of
-  parabolas*. It replaced a multi-source breadth-first relaxation, whose
-  8-connected steps only approximated Euclidean distance.
-- **Dijkstra for path length.** With `use_path_distance`, `path_distance.py`
-  runs one Dijkstra pass over the free cells from the robot, so a goal behind a
-  wall is as far as the way round, not as far as the crow flies.
-- **Bresenham line rasterization** (novelty, and line-of-sight in the demo) walks
-  a grid line using only integer additions — no floating point, no per-step
-  `sqrt` — which is why novelty scoring is cheap enough to run per candidate.
-- **Min-max feature normalization** is the standard fix for combining
-  incommensurable scores (meters vs cell-counts vs clearance) into one weighted
-  sum; without it the largest-magnitude term silently dominates.
+  parabolas*. A breadth-first relaxation would be simpler, but its 8-connected
+  steps only approximate Euclidean distance.
 
 Rough per-tick cost, for a grid of `N = width·height` cells with `F` frontier
 cells and `C` surviving candidates and `S` scorers:
@@ -63,29 +48,31 @@ cells and `C` surviving candidates and `S` scorers:
 | `path_novelty_score` | Bresenham per candidate | `O(C · max(w,h))` |
 | `select_cell` | normalize + weighted sum | `O(S · C)` |
 
-The dominant terms on a large map are the `O(N)` grid sweeps
-(`find_frontier_clusters` and `clearance_field`) and, when it is on, the
-Dijkstra pass, which is why the improvements at the end target *avoiding
-recomputation* rather than shaving constants.
-
 ## Grid conventions
 
 The SLAM `/map` uses the standard occupancy encoding: `-1` unknown, `0` free,
 `100` occupied. We treat anything at or above a threshold as a wall. The
-constant, `OCCUPIED_THRESHOLD = 65`, now lives in `path_distance.py` and is
+constant, `OCCUPIED_THRESHOLD = 65`, lives in `path_distance.py` and is
 imported here, so the clearance field and the path field agree on what a wall is.
 
 Cells are stored as a flat row-major array; index `idx` is row `idx // width`,
-column `idx % width`. Two conversions bridge grid and world space:
+column `idx % width`. Two conversions bridge grid and world space.
 
 ```python
+# In:  idx   a cell's index in the flat array
+#      info  the map's width and height in cells, resolution (metres per cell),
+#            and corner position (origin_x, origin_y)
+# Out: (x, y) of the cell's centre, in metres
 def cell_to_world(idx: int, info: MapInfo) -> tuple[float, float]:
     r, c = divmod(idx, info.width)
-    x = info.origin_x + (c + 0.5) * info.resolution   # +0.5 → cell center
+    x = info.origin_x + (c + 0.5) * info.resolution
     y = info.origin_y + (r + 0.5) * info.resolution
     return (x, y)
 
 
+# In:  xy    a point in the map frame, in metres
+#      info  as above
+# Out: (row, col), which can lie outside the grid
 def world_to_cell(xy: tuple[float, float], info: MapInfo) -> tuple[int, int]:
     # math.floor, not int(): int() truncates toward zero, so a point just left
     # of the origin would land in cell 0 (in-bounds) instead of -1.
@@ -94,8 +81,7 @@ def world_to_cell(xy: tuple[float, float], info: MapInfo) -> tuple[int, int]:
     return (row, col)
 ```
 
-The `math.floor` vs `int()` note is a genuine correctness bug waiting to happen:
-`int(-0.3)` is `0`, silently placing an out-of-bounds point *inside* the grid.
+The `+ 0.5` gives a cell's centre.
 
 ## Stage 1 — finding frontier clusters (with a buffer)
 
@@ -109,9 +95,13 @@ unknown.
 
 The algorithm proceeds in three moves:
 
-**Find the depth-0 boundary** — free cells 4-adjacent to any unknown:
+**Find the boundary**: the free cells that touch an unknown cell.
 
 ```python
+# In:  data           the map, one value per cell
+#      width, height  the map's size in cells
+#      neighbors4     gives the cells above, below, left and right of a cell
+# Out: boundary       the set of cell indices found
 boundary: set[int] = set()
 for idx in range(width * height):
     if data[idx] != 0:
@@ -124,14 +114,21 @@ for idx in range(width * height):
 
 **Walk `buffer_cells` free-cell rings inward** — each ring is the set of
 unclaimed free cells adjacent to the previous ring. The *last* ring reached
-becomes the frontier:
+becomes the frontier.
 
 ```python
+# In:  boundary          the set from the step above
+#      buffer_cells      how many rings to step inward; 0 skips the loop
+#      data, neighbors4  as above
+# Out: is_frontier       the set of cell indices in the last ring (not a yes/no value)
+#
+# ring is the current layer. claimed is every cell in any layer so far, which
+# keeps the walk from turning back.
 claimed: set[int] = set(boundary)
 ring: set[int] = boundary
 is_frontier: set[int] = boundary
 for _ in range(buffer_cells):
-    next_ring = set()
+    next_ring: set[int] = set()
     for idx in ring:
         for nb in neighbors4(idx):
             if data[nb] == 0 and nb not in claimed:
@@ -141,28 +138,10 @@ for _ in range(buffer_cells):
     is_frontier = next_ring
 ```
 
-**Cluster the frontier cells** with a flood fill (8-connected), so each connected
-patch of frontier becomes one candidate region:
+**Cluster the frontier cells** with an 8-connected flood fill over a stack, so
+each connected patch of frontier becomes one candidate region.
 
-```python
-for seed in is_frontier:
-    if seed in visited:
-        continue
-    cluster: list[int] = []
-    stack = [seed]
-    while stack:
-        cell = stack.pop()
-        if cell in visited or cell not in is_frontier:
-            continue
-        visited.add(cell)
-        cluster.append(cell)
-        for nb in neighbors8(cell):
-            if nb not in visited and nb in is_frontier:
-                stack.append(nb)
-    clusters.append(cluster)
-```
-
-The default `buffer_cells = 2` is the empirically chosen compromise between
+The default `buffer_cells = 2` is a compromise between
 "close enough to the unknown to be worth visiting" and "far enough in to be a
 valid, reachable goal."
 
@@ -174,6 +153,9 @@ every cell, the distance (in cells) from its centre to the *face* of the nearest
 wall. The distance is exact, and it is computed one dimension at a time.
 
 ```python
+# In:  data  the map, one value per cell
+#      info  the map's size; only width and height are used
+# Out: one distance per cell, in cells, in the same order as data; 0 for a wall
 def clearance_field(data: Sequence[int], info: MapInfo) -> list[float]:
     width, height = info.width, info.height
     unreached = float((width + height) ** 2)
@@ -208,33 +190,21 @@ points where one parabola overtakes the next.
 The other information-hungry scorer asks: *how much new territory does travelling
 to this goal reveal?* We approximate that by counting unknown cells on the
 straight line from robot to goal, using Bresenham's line algorithm to walk the
-raster:
+raster.
+
+More unknown cells crossed means more new map revealed. Cells off the grid are
+skipped.
+
+## Stages 2–4 — the scoring pipeline
+
+A single criterion, such as the nearest frontier, makes poor choices: the nearest
+may be wedged against a wall or reveal nothing. So picking is a small, composable
+scoring engine. Three type names describe its parts.
 
 ```python
-def path_novelty_score(
-    start_xy: tuple[float, float], end_xy: tuple[float, float],
-    data: Sequence[int], info: MapInfo,
-) -> int:
-    r0, c0 = world_to_cell(start_xy, info)
-    r1, c1 = world_to_cell(end_xy, info)
-    score = 0
-    for row, col in bresenham_cells(r0, c0, r1, c1):
-        is_in_grid = 0 <= row < info.height and 0 <= col < info.width
-        if is_in_grid and data[row * info.width + col] == -1:
-            score += 1
-    return score
-```
-
-More unknown cells crossed = more new map revealed by going there. It is pure
-integer arithmetic, out-of-bounds cells simply skipped.
-
-## Stages 2–4 — the F31 scoring pipeline
-
-Older versions picked frontiers by a single criterion (nearest, or farthest).
-The **F31 pipeline** generalizes this into a small, composable scoring engine.
-The vocabulary:
-
-```python
+# In:  each function takes one candidate cell, a CellCtx (described below)
+# Out: a Filter says whether to keep the cell; a Scorer gives its cost.
+#      A WeightedScorer is not a function but a pair: a weight and a scorer.
 Filter = Callable[[CellCtx], bool]        # True = keep
 Scorer = Callable[[CellCtx], float]       # raw cost, lower = better
 WeightedScorer = tuple[float, Scorer]     # weight 0.0 disables in place
@@ -247,59 +217,40 @@ the goal the cell would *become*: `goal_world_xy`, where the robot would be sent
 measured there. `dist_to_robot_m` is the path length when path distance is on,
 else the straight-line distance. `build_registry`
 assembles the active filters and weighted scorers for this tick, adding the
-novelty and clearance tenants only when enabled:
+novelty and clearance parts only when enabled.
 
 ```python
+# In:  tuning    the algorithm's settings, including the three weights
+#      info      the map's size, resolution and origin
+#      start_xy  where the session began; None until it is known
+# Out: a Registry with three lists: cluster_filters, cell_filters and scorers
 def build_registry(
     tuning: "FrontierTuning", info: MapInfo, start_xy: tuple[float, float] | None
 ) -> Registry:
     scorers: list[WeightedScorer] = [(tuning.w_distance, score_distance_to_preferred)]
     if tuning.use_novelty_scoring:
         scorers.append((tuning.w_novelty, score_novelty))
-    cell_filters: list[Filter] = [
-        keep_off_blacklist,
-        keep_beyond_min_dist,
-        keep_within_max_dist,
-    ]
-    if tuning.min_goal_dist_m > 0.0:
-        cell_filters.append(keep_goal_outside_tolerance)
+    ...
     if tuning.w_clearance > 0.0:
         cell_filters.append(keep_clearance_floor)
         scorers.append((tuning.w_clearance, score_clearance_bonus))
-    return Registry(
-        cluster_filters=[
-            make_min_size_filter(tuning),
-            make_max_radius_filter(tuning, info, start_xy),
-        ],
-        cell_filters=cell_filters,
-        scorers=scorers,
-    )
+    ...
 ```
 
 The scorers are small and each expresses one preference. Note the sign
 convention — everything is a *cost*, lower is better, so "more is better"
-quantities are negated:
+quantities are negated.
 
 ```python
+# In:  ctx  the candidate cell, with its distance to the robot and the settings
+# Out: a cost in metres: how far the goal is from the preferred distance; 0 is ideal
 def score_distance_to_preferred(ctx: CellCtx) -> float:
-    reach = ctx.dist_to_robot_m - ctx.tuning.goal_inset_m  # account for the nudge
+    reach = ctx.dist_to_robot_m - ctx.tuning.goal_inset_m
     return abs(reach - ctx.tuning.preferred_goal_distance)
-
-
-def score_novelty(ctx: CellCtx) -> float:
-    return -float(path_novelty_score(
-        ctx.robot_world_xy, ctx.world_xy, ctx.map_data, ctx.map_info
-    ))
-
-
-def score_clearance_bonus(ctx: CellCtx) -> float:
-    return -ctx.clearance_cells   # more open = lower cost
 ```
 
-> **F15 migration note:** Path novelty used to be a two-stage
-> short-list-then-re-rank special case in `FrontierAlgorithm.select_target`. With
-> the F31 pipeline it is simply one weighted scorer among others; `novelty_top_n`
-> has been removed outright (2026-07-30).
+`score_novelty` returns minus the novelty count, and `score_clearance_bonus`
+minus the clearance in cells.
 
 ### The key trick: per-scorer normalization
 
@@ -308,9 +259,14 @@ cells — utterly different scales. Summing them raw would let whichever happens
 have the biggest numbers dominate. So `select_cell` **min-max normalizes each
 scorer's column to [0, 1] across the surviving cells** before taking the weighted
 sum. Normalization is inherently cross-cell, so it lives in the selector, not in
-the scorers:
+the scorers.
 
 ```python
+# In:  cells         every candidate cell
+#      cell_filters  the functions that can refuse a cell
+#      scorers       pairs of a weight and a cost function
+# Out: a ScoredCells: the cells that passed, their costs per scorer, their totals,
+#      and a count of refusals per filter
 def score_cells(
     cells: list[CellCtx],
     cell_filters: list[Filter],
@@ -345,7 +301,7 @@ node say *why* no goal was found.
 scorer (name, weight, raw costs, normalised costs), and the totals. The pick is
 then just `best_xy()`, the lowest total, first on ties.
 
-Keeping the table is what lets a pick be *explained* afterwards (F41):
+Keeping the table is what lets a pick be *explained* afterwards:
 
 - `components(index)` gives one cell's raw, normalised and weighted cost per
   scorer, so a decision record can show why a cell won or lost.
@@ -360,22 +316,11 @@ cell), `keep_goal_outside_tolerance` (the goal is inside Nav2's tolerance),
 settled, because a later tick could free it. `GoalDecision.blocked(is_settled=...)`
 passes that answer on (chapter 4).
 
-`select_cell` survives as a one-line wrapper, `score_cells(...).best_xy()`,
-for callers that only want the answer.
-
 `minmax_normalize` has a carefully chosen degenerate case: when all values are
 equal (including a lone survivor, or an all-`inf` clearance column on a wall-less
 map), it returns **zeros** — a scorer that cannot discriminate must not sway the
-weighted sum. It compares `lo == hi` rather than the span so `inf` stays
-finite-safe:
-
-```python
-def minmax_normalize(values: list[float]) -> list[float]:
-    lo, hi = min(values), max(values)
-    if lo == hi:
-        return [0.0] * len(values)
-    return [(v - lo) / (hi - lo) for v in values]
-```
+weighted sum. It compares `lo == hi` rather than the span, so a column
+of `inf` is handled too.
 
 ### Per-cell, not per-centroid
 
@@ -384,58 +329,32 @@ A ring-shaped frontier's centroid can land in the middle of the ring — an
 unknown or occupied cell that is not itself a frontier. Scoring every cell avoids
 that "hollow centroid" trap, and the blacklist is likewise per-cell.
 
-`score_frontiers` is the front door that runs all four stages. It computes the
+`score_frontiers` is the front door to stages 2 to 4. It computes the
 clearance field when clearance scoring *or path distance* is on, because the path
 pass needs it to keep clear of walls. With `use_path_distance` it then builds a
 `PathField` from the robot's cell, and cells no path reaches are dropped under
 `no_path`. It returns the full `ScoredCells`; `pick_best_frontier` is the same
-call followed by `.best_xy()`:
+call followed by `.best_xy()`.
 
-```python
-def score_frontiers(
-    clusters: list[list[int]],
-    info: MapInfo,
-    robot_xy: tuple[float, float],
-    params: "FrontierTuning",
-    blacklist: set[tuple[float, float]] | None = None,
-    start_xy: tuple[float, float] | None = None,
-    data: Sequence[int] = (),
-) -> ScoredCells:
-    registry = build_registry(params, info, start_xy)
-    use_path = params.use_path_distance and bool(data)
-    use_clearance = (params.w_clearance > 0.0 or use_path) and bool(data)
-    clearance = clearance_field(data, info) if use_clearance else None
-    path_field = None
-    if use_path:
-        path_field = path_distance_field(
-            data, info, world_to_cell(robot_xy, info), clearance,
-            params.robot_radius / info.resolution,
-        )
-    cells = cell_contexts(
-        clusters, data, info, robot_xy, params, blacklist or set(), start_xy,
-        registry.cluster_filters, clearance, path_field,
-    )
-    scored = score_cells(cells, registry.cell_filters, registry.scorers)
-    scored.path_field = path_field
-    scored.clearance = clearance
-    ...  # then: the cells no path reached are counted under NO_PATH
-    return scored
-```
+### Path distance: one Dijkstra pass
 
-If the robot's own cell is not passable and no passable cell is within 0.3 m,
-`path_distance_field` returns no field and distances fall back to straight lines
-for that decision (`path_distance.py`).
+`path_distance_field` answers "how far is it to *every* cell?" with a single
+Dijkstra pass from the robot over the passable cells, rather than one search per
+candidate. It also keeps each cell's parent, which is how a goal can later be
+pulled back along the path.
+
+If the robot's own cell is not passable and no passable cell is within 0.3 m, it
+returns no field and distances fall back to straight lines for that decision.
 
 ## The filters
 
 Cluster-level filters run first and cheaply (min size, max radius from start).
-Cell-level filters cull individual candidates. The set grew with the path and
-tolerance work:
+Cell-level filters cull individual candidates:
 
 - **`keep_off_blacklist`** compares the cell's *goal* to each failed goal, not the
   raw cell, because the blacklist stores goals that were actually sent.
-- **`keep_beyond_min_dist`** and **`keep_within_max_dist`** replace the old single
-  range filter, split so each refusal has its own name in `dropped`. A max of 0
+- **`keep_beyond_min_dist`** and **`keep_within_max_dist`** are two filters, not
+  one range filter, so each refusal has its own name in `dropped`. A max of 0
   means unlimited.
 - **`keep_goal_outside_tolerance`** (only when `min_goal_dist_m > 0`) refuses a
   cell whose goal is within that distance of the robot, because Nav2 reports a
@@ -444,25 +363,24 @@ tolerance work:
   the *goal*, since the inset can put the goal closer to a wall than its frontier
   cell was.
 
-```python
-def keep_clearance_floor(ctx: CellCtx) -> bool:
-    floor_m = ctx.tuning.robot_radius + ctx.tuning.clearance_margin_m
-    return ctx.goal_clearance_cells * ctx.map_info.resolution >= floor_m
-```
-
-The clearance *floor* is a reachability guarantee (a goal the robot's body cannot
-fit into is worthless), kept deliberately low so corridors — whose maximum
-clearance is only half their width — still yield goals. The clearance *bonus*
-does the "prefer open space" work; the floor only rejects the impossible.
+The floor only rejects goals the robot's body can't fit into. It is kept low, so
+corridors, whose best clearance is half their width, still yield goals. The
+clearance *bonus* is what prefers open space.
 
 ## The final nudge
 
 The winning cell is a frontier point, close to the unknown edge. Before it
 becomes a Nav2 goal it is pulled `inset_m` back, keeping it inside the costmap
-and off the unknown boundary. `inset_goal_xy` chooses how:
+and off the unknown boundary. `inset_goal_xy` chooses how.
 
 ```python
-def inset_goal_xy(cell_index, robot_xy, info, inset_m, path_field):
+# In:  cell_index  the winning cell
+#      robot_xy    the robot's position, in metres
+#      info        the map's size, resolution and origin
+#      inset_m     how far to pull the goal back, in metres
+#      path_field  path lengths from the robot; None when they are not used
+# Out: the goal's (x, y) in the map frame, in metres
+def inset_goal_xy(...) -> tuple[float, float]:
     if path_field is None:
         return nudge_toward_robot(cell_to_world(cell_index, info), robot_xy, inset_m)
     return cell_to_world(path_field.goal_cell(cell_index, inset_m), info)
@@ -482,11 +400,10 @@ where the goal will actually *end up* after the nudge, not the raw cell.
 
 ## Diagnostics
 
-When `pick_best_frontier` returns `None`, the node wants to know *why* — too many
-small clusters? all out of range? `frontier_diag` re-scans to bucket the
-clusters, and it is only called on the no-goal path so it never taxes the normal
-tick. With a path field it also counts the large clusters none of whose cells a
-path reaches (`all_cells_unreached`).
+When no goal is found, `frontier_diag` re-scans the clusters and counts why: too
+small, out of range, or, with a path field, none of their cells reached
+(`all_cells_unreached`). It runs only on the no-goal path, so it never taxes a
+normal tick.
 
 ## Observations and possible improvements
 
@@ -495,14 +412,11 @@ path reaches (`all_cells_unreached`).
   travel it. A line-of-sight cutoff (stop counting at the first wall) would make
   novelty honest; the `algo_demo` tool already has a `has_line_of_sight` helper
   that does exactly this.
-- **Path distance is opt-in in the algorithm.** `use_path_distance` defaults to
-  `False` in `FrontierParams`; without it a goal behind a wall looks closer than
-  it is. Chapter 7 covers where it is switched on.
 - **`clearance_field` recomputes the whole grid every tick** it is enabled. For a
   large map that is the tick's dominant cost. Caching it against the map's version
   stamp, or computing it only near candidate cells, would cut that.
-- **`path_novelty_score` is still a straight line, but distance may not be.**
-  With path distance on, the two scorers can disagree about the same goal: one
+- **Novelty is always a straight line, but distance may not be.** With path
+  distance on, the two scorers can disagree about the same goal: one
   counts unknown cells along the raster line, the other measures the way round.
 - **`find_frontier_clusters` scans every cell** to find the boundary. Tracking the
   known/unknown boundary incrementally as the map grows would avoid the full sweep.

@@ -1,6 +1,8 @@
 ---
 version: "1.2"
 generated: "2026-12-13"
+covers:
+  - dome_nav/hello_world_algorithm.py
 ---
 
 # Appendix — `hello_world_algorithm.py`

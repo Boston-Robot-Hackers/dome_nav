@@ -1,16 +1,14 @@
 # mapper_params_online_async_sim.yaml — simulation slam_toolbox config for dome_nav.
 #
-# Copy of mapper_params_online_async.yaml with sim-only overrides for faster/finer map updates.
-# The real robot keeps slam_toolbox's stock motion-gating to protect the Pi's
-# scan-matching under load; in sim those coarse gates make the map grow only in
-# large, laggy jumps (only the spawn scan exists until the robot drives 0.5 m,
-# and /map rebuilds just every 5 s), which starves early frontier exploration.
-# The three "# SIM" lines below are the only differences from mapper_params_online_async.yaml.
+# Copy of mapper_params_online_async.yaml. The "# SIM" lines rebuild the map more
+# often and take scans after smaller turns, so early frontier exploration has a
+# map to work from. transform_publish_period and message_queue_size differ too:
+# the real file tunes them for the Pi's load.
 # Loaded verbatim via online_async_launch.py (slam_params_file=); use_sim_time
 # comes from that include. map_file_name omitted: slam_manager_node persists and
 # resumes the saved posegraph on activate (missing file -> fresh map).
 #
-# Used by: sim_slam.launch.py, sim_explore.launch.py.
+# Used by: the slam units with --sim True (dome2 vm_sim.launch.py).
 # Author: Pito Salas and Claude Code
 # Open Source Under MIT license
 
@@ -43,7 +41,7 @@ slam_toolbox:
     debug_logging: false
     throttle_scans: 1
     transform_publish_period: 0.02 #if 0 never publishes odometry
-    map_update_interval: 1.0  # SIM (real 5.0): rebuild /map every 1 s so it fills in smoothly
+    map_update_interval: 1.0  # SIM (real 10.0): rebuild /map every 1 s so it fills in smoothly
     resolution: 0.05
     restamp_tf: false
     min_laser_range: 0.0 #for rastering images

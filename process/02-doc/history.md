@@ -4,6 +4,15 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## F37 closed: depth marks for low obstacles, on by default (2026-12-15)
+
+- **`dm explore` now has `LOW` on** (dome2's Makefile; `LOW=0` turns it off),
+  like `dm slam` and `dm nav2`.
+- **Dropped (user):** TF37.5 (the demo was `low7`; the load is in the results)
+  and the can-on-its-side run (it marks in replay and in the tests).
+- **Known limitation:** a rug's edge is marked; F54, meant to cover it, was
+  deferred the same day.
+
 ## F37: two robot runs, the post fix, the filter's tests (2026-12-14)
 
 - **`low6` and `low7`** (`results/TF37-results.md`): depth marks for a can and a

@@ -1,6 +1,8 @@
 ---
-version: "1.0"
-generated: "2026-11-24"
+version: "1.1"
+generated: "2026-12-15"
+covers:
+  - dome_nav/event_announcer_node.py
 ---
 
 # Making the Robot Say What It's Doing — `event_announcer_node.py`
@@ -32,14 +34,10 @@ sequenceDiagram
 
 ## Why the message lives in `dome_voice_msgs`
 
-`/announcement` used to be typed `dome_control/msg/Announcement`. Using it
-would have made dome_nav depend on dome_control, which breaks the spec's "no
-direct dome_control interface". It would also have pulled in `dome_semantic`,
-through dome_control's own dependencies.
-
-F38 moved the message, unchanged, into a new message-only package,
-**`dome_voice_msgs`**. dome_control, dome_voice and dome_nav all depend on it.
-The topic type is now `dome_voice_msgs/msg/Announcement`.
+`/announcement` carries `dome_voice_msgs/msg/Announcement`, from a message-only
+package that dome_control, dome_voice and dome_nav all depend on. If the message
+lived in dome_control, dome_nav would depend on dome_control, which the spec
+rules out ("no direct dome_control interface"), and on `dome_semantic` through it.
 
 ## The phrase table
 
@@ -67,7 +65,7 @@ The phrases come in three kinds:
 3. **Small helpers** for goals, where the sentence depends on fields:
 
    ```python
-   def goal_result_phrase(row):
+   def goal_result_phrase(row: dict) -> str:
        goal_num, status = row["goal_num"], row["status"]
        if status == "reached":
            return f"Goal {goal_num} reached."
@@ -88,16 +86,15 @@ while moving. Two details matter for text-to-speech:
 
 ## Why no rate limiter
 
-The plan called for at most one phrase every ~3 s, with the latest event
-winning. It was dropped:
+A limit such as one phrase every 3 s, latest event winning, would do harm:
 
 - `speech_output` already **serializes**: it speaks inside its subscription
   callback, one message at a time, in arrival order, with a 10-deep queue.
 - dome_nav emits only about **two events per goal**, spread over tens of
   seconds.
 - "Latest wins" would mostly drop **"Goal N reached"**, which usually arrives
-  within a second of the next "Goal N+1…". That's exactly the line the user
-  asked to hear.
+  within a second of the next "Goal N+1…". That is the line a listener most
+  wants.
 
 ## Observations and possible improvements
 
@@ -106,8 +103,7 @@ winning. It was dropped:
   fall behind the robot. Using `dedup_key` per event type, or coalescing only
   bursts, would be the next step if it happens in practice.
 - **Everything is `PRIORITY_STATUS`.** `wedged` and `map_save_failed` arguably
-  deserve a higher priority if `speech_output` ever honors priority. Today it
-  doesn't.
+  deserve a higher priority but `speech_output` doesn't act on priority.
 - **The wording is in code.** Fine for one robot. A YAML phrase table would let
   someone retune the voice without a rebuild.
 - **Phrase/event drift.** A new event name in the explorer is silently

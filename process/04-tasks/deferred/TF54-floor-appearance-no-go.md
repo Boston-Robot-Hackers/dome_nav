@@ -15,8 +15,8 @@ method is settled.
 | TF54.2 | Decide the method and where it runs | done 2026-12-11: approved by the user |
 | TF54.3 | Build the hazard source | built 2026-12-11 (`floor_clutter` unit); ran on the real camera 2026-12-12, rugs and tape block the robot |
 | TF54.4 | Add it to the local costmap | built 2026-12-11 (`clutter_layer`); a cable's marks held on the robot 2026-12-12 |
-| TF54.5 | Tests | not done |
-| TF54.6 | Robot demo | not done |
+| TF54.5 | Tests | dropped (user, 2026-12-15): F54 deferred |
+| TF54.6 | Robot demo | dropped (user, 2026-12-15): F54 deferred |
 
 ## TF54.0 — Capture a set of floor images
 
@@ -87,3 +87,8 @@ behaviour has settled.
 launches it. Record false marks over a few minutes of driving on bare floor.
 
 **Test**: not automatable; results in `TF54-results.md`.
+
+## Deferred (user, 2026-12-15)
+
+F54 was deferred: the colour method gives too many false positives (white
+tape, a rug, the carpet beside a shoe). See the feature file.

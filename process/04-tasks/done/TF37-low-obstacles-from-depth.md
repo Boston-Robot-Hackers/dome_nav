@@ -17,11 +17,11 @@ For each task step, add a test when feasible. If not feasible, note why.
 |---|---|---|
 | TF37.0 | Survey the depth stream on the robot | done 2026-12-10 |
 | TF37.1 | Depth → point cloud | done 2026-12-10 (tests in TF37.4's pass already written) |
-| TF37.2 | Cloud as a local-costmap observation source | marks and clears live (2026-12-10); stray-mark filter built (2026-12-11); patch-size rule (10 cm²), higher clearing limit (2.0 m) and motion-following steadiness rule built (2026-12-13); run `low7` (2026-12-14) marked a can and a 6 cm block and went round both; a can on its side is left. The rug edge moved to F54 (user, 2026-12-14) |
+| TF37.2 | Cloud as a local-costmap observation source | marks and clears live (2026-12-10); stray-mark filter built (2026-12-11); patch-size rule (10 cm²), higher clearing limit (2.0 m) and motion-following steadiness rule built (2026-12-13); run `low7` (2026-12-14) marked a can and a 6 cm block and went round both; a can on its side marks in replay and tests, never run on the robot (closed without it, user, 2026-12-15). The rug edge moved to F54 (user, 2026-12-14); F54 deferred 2026-12-15, so it is a known limitation in F37 |
 | TF37.3 | `collision_monitor` source | moved to F56 (user, 2026-12-14) |
 | TF37.4 | Test-writing pass | done 2026-12-14 |
-| TF37.5 | Verify on the robot | not done |
-| TF37.6 | Options on `dm explore` | done 2026-12-13 (in dome2); `LOW=1` run on the robot, `CLUTTER=1` not yet |
+| TF37.5 | Verify on the robot | dropped (user, 2026-12-15): `low7` showed the demo; load is in the results |
+| TF37.6 | Options on `dm explore` | done 2026-12-13 (in dome2); `LOW=1` run on the robot; on by default 2026-12-15 (`LOW=0` turns it off) |
 
 ## TF37.0 — Survey the depth stream on the robot
 
@@ -113,11 +113,17 @@ plans around it. Record CPU before and after.
 
 **Test**: manual only — launching moves the robot.
 
+**Dropped (user, 2026-12-15).** Run `low7` (2026-12-14) showed the demo: it
+marked a can and a 6 cm block and went round both. The load is already in
+`results/TF37-results.md`: `depth_cloud` 10–14% of one core, `dome_vision`
+23%, robot still and right after the `low3` run with `LOW=1`.
+
 ## TF37.6 — Options on `dm explore`
 
 **Description**: `dm explore MAP=x LOW=1` also starts the camera and the
-`depth_cloud` unit, `CLUTTER=1` the camera and `floor_clutter` (F54). Both are
-off by default. `LOW` becomes the default once the stray marks are settled
+`depth_cloud` unit. **On by default since 2026-12-15** (user);
+`LOW=0` turns it off. (`CLUTTER=1`, for F54's
+`floor_clutter`, stays but is not part of F37: F54 was deferred 2026-12-15.) `LOW` becomes the default once the stray marks are settled
 (TF37.2). The code is in dome2: `explore.launch.py` and the `Makefile`.
 
 **Test**: dome2's `test_activity_launch.py` (what is included for each option)

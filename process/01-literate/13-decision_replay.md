@@ -1,6 +1,8 @@
 ---
-version: "1.1"
-generated: "2026-12-13"
+version: "1.2"
+generated: "2026-12-15"
+covers:
+  - dome_nav/decision_replay.py
 ---
 
 # decision_replay.py — trying a different scorer without the robot
@@ -9,7 +11,7 @@ Changing how the explorer scores frontiers is easy. Finding out whether the
 change is *better* is not: a run takes minutes, needs the robot, and no two
 runs see the same map.
 
-`decision_replay.py` (F41) takes the other route. It reads the decision
+`decision_replay.py` takes the other route. It reads the decision
 records of a real run (`X13-decision_record.md`) and asks, for each goal:
 *given exactly what the explorer knew then, what would another scorer have
 picked?* This is a **counterfactual replay**, the same idea as backtesting a
@@ -61,13 +63,13 @@ def live_goal(ctx: ExploreContext, frontier: FrontierParams) -> XY | None:
 
 This runs the real algorithm with the recorded tuning, so it **must reproduce
 the recorded goal**. It is the control in the experiment: if `live` reports
-changed picks, the record or the replay is wrong, and the other two columns
-cannot be trusted.
+changed picks, the record or the replay is wrong, and no other column
+can be trusted.
 
 ### `no_clearance`: one weight off
 
 ```python
-def no_clearance_goal(ctx, frontier):
+def no_clearance_goal(ctx: ExploreContext, frontier: FrontierParams) -> XY | None:
     return live_goal(ctx, replace(frontier, w_clearance=0.0))
 ```
 
@@ -89,12 +91,11 @@ straight-line.
 ### `path_distance`: the same algorithm, path lengths
 
 ```python
-def path_distance_goal(ctx, frontier):
+def path_distance_goal(ctx: ExploreContext, frontier: FrontierParams) -> XY | None:
     return live_goal(ctx, replace(frontier, use_path_distance=True))
 ```
 
-It asks what the live algorithm would have picked had `use_path_distance` been on
-(F30). Its summary also carries a `no_path` count: `has_no_path` rebuilds the
+It asks what the live algorithm would have picked had `use_path_distance` been on. Its summary also carries a `no_path` count: `has_no_path` rebuilds the
 path field and counts the recorded picks whose frontier cell no drivable path
 reaches. The report gets a `no_path` column, `-` for the other scorers.
 
@@ -102,8 +103,7 @@ reaches. The report gets a `no_path` column, `-` for the other scorers.
 
 The live scorer normalises each term to 0–1 across the candidates, then takes
 a weighted sum. That makes the weights hard to reason about: a weight's effect
-depends on the spread of that tick's candidates. The proposed alternative
-(`design-pass1-scorer.md`, stage B2) puts every term in **metres**:
+depends on the spread of that tick's candidates. This alternative puts every term in **metres**:
 
 ```python
 def metre_cost(cell: CellCtx, cluster_length_m: float) -> float:
@@ -121,7 +121,7 @@ def metre_cost(cell: CellCtx, cluster_length_m: float) -> float:
 - **Opening size** earns a discount, capped at `G_CAP_M` (2 m), so a big
   opening is worth at most 1 m of extra travel.
 
-Each constant now reads as a trade: *how many metres further would I drive for
+Each constant reads as a trade: *how many metres further would I drive for
 this?* The distance is straight-line, because this scorer builds its cells without a
 path field. It returns the cell's own goal (`goal_world_xy`), so the inset is the
 same as the live one. This scorer uses the live filters and is **never wired into the
@@ -161,7 +161,7 @@ for ideas before a real run, not a replacement for one.
 1. **`metre_cost_cells` finds clusters and builds contexts itself,** repeating
    part of what `score_frontiers` does. If the metre cost graduates, it should
    become a scorer in the registry.
-2. **The B2 constants are module globals.** Sweeping them means editing the
+2. **The metre-cost constants are module globals.** Sweeping them means editing the
    file; passing them in would allow a parameter sweep over one recording.
 3. **Only the mean distance change is reported.** A few large moves and many
    small ones look the same; a median or a per-goal table would say more.

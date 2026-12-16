@@ -1,6 +1,9 @@
 ---
-version: "1.1"
-generated: "2026-12-13"
+version: "1.2"
+generated: "2026-12-15"
+covers:
+  - dome_nav/explore_report.py
+  - tools/explore_report.py
 ---
 
 # explore_report.py — one row per goal from a session's telemetry
@@ -9,7 +12,7 @@ An exploration session leaves a telemetry file of events: `session_start`,
 `goal_sent`, `goal_result`, `session_end`. Reading it raw answers "what
 happened at 14:02:07"; it does not answer "how did this run go?".
 
-`explore_report.py` (F41) folds the events into **one row per goal** and a
+`explore_report.py` folds the events into **one row per goal** and a
 short summary. It reads files only, with no ROS imports, so it runs anywhere;
 `tools/explore_report.py` is its command-line wrapper.
 
@@ -33,7 +36,7 @@ goal with no result, because the session was cut short, keeps status
 
 ## Path length
 
-A goal picked by path length (F30) carries `path_m` on its `goal_sent` row. The
+A goal picked by path length carries `path_m` on its `goal_sent` row. The
 report copies it into `GoalRow.path_m` (`None` for a goal without one) and prints
 it as a `path_m` column beside `dist_m`, so the straight-line and drivable
 distances to a goal can be read side by side.
@@ -52,8 +55,6 @@ the true speed on a curved path. It is still the number that matters for
 speed is one where the robot sat still.
 
 ## Two flags for wasted travel
-
-Both come from `design-pass1-scorer.md` (A1).
 
 - **revisit:** the goal is within `REVISIT_M` (1 m) of a goal two or more back.
   The previous goal is excluded, because retrying next door after a failure is

@@ -1,6 +1,8 @@
 ---
-version: "2.1"
-generated: "2026-12-13"
+version: "2.2"
+generated: "2026-12-15"
+covers:
+  - dome_nav/explore_telemetry.py
 ---
 
 # Session Telemetry — `explore_telemetry.py`
@@ -9,7 +11,7 @@ generated: "2026-12-13"
 `~/.dome/telemetry/`. Each line is one event row. The explorer writes
 `explore-…` files and slam_manager writes `slam-…` files.
 
-Since F38 the module follows the **DOME telemetry convention**, which every
+The module follows the **DOME telemetry convention**, which every
 package's telemetry writer is meant to share (see `notes.md`, *Telemetry
 convention*):
 
@@ -28,7 +30,7 @@ JSONL is the right format for *append-only event logs*:
 - A run killed mid-session still leaves a **valid file** up to the last
   flushed line. A truncated JSON array would be unparseable.
 - `tail -f` and `jq` work line by line, with no framing.
-- `.jsonl` (not `.json`, as before F38) tells tools what the content is.
+- `.jsonl`, not `.json`, tells tools that each line is its own document.
 
 ## Building a row
 
@@ -37,7 +39,7 @@ caller's fields. Python dicts keep insertion order, so `json.dumps` writes
 them in that order too, and a raw file reads naturally.
 
 ```python
-def build_row(source, event, fields, now=None):
+def build_row(source: str, event: str, fields: dict, now: datetime | None = None):
     stamp = (now or datetime.now()).isoformat(timespec="milliseconds")
     return {
         "source": source,
@@ -51,8 +53,7 @@ def build_row(source, event, fields, now=None):
 Each row carries **two clocks**, for different jobs:
 
 - **`stamp`** is local wall time, so you can match a row to what you saw while
-  following the robot, or to another package's log. Before F38 rows had no
-  wall time at all.
+  following the robot, or to another package's log.
 - **`ts`** is monotonic, unaffected by NTP steps, so the gap between two rows
   is always a correct elapsed time.
 
@@ -63,7 +64,10 @@ rows.
 ## Collision-safe file names
 
 ```python
-def build_telemetry_filename(source, map_name, now=None) -> str:
+def build_telemetry_filename(
+    source: str, map_name: str, now: datetime | None = None
+) -> str:
+    ...
     date_str = (now or datetime.now()).strftime("%Y-%m-%d")
     safe_map = re.sub(r"[^a-zA-Z0-9_]", "_", map_name)[:32]
     stem = f"{source}-{date_str}" + (f"-{safe_map}" if safe_map else "")
@@ -77,8 +81,8 @@ def build_telemetry_filename(source, map_name, now=None) -> str:
 
 Notable choices:
 
-- **ISO date.** Files sort by date and never alias across years. The old
-  `dd-mon` stamp did both.
+- **ISO date.** Files sort by date and never alias across years, as a
+  `dd-mon` stamp would.
 - **`-` is not allowed in the map part.** It becomes `_`, so `-` only ever
   separates source, date, map and suffix, and a name splits unambiguously.
 - **An empty map name drops the map part**, rather than writing `-session` or
@@ -89,11 +93,11 @@ Notable choices:
 
 ```python
 class TelemetryWriter:
-    def __init__(self, source, map_name=""):
+    def __init__(self, source: str, map_name: str = ""):
         ...
-        self.file = None            # opened on the first row (F45)
+        self.file = None
 
-    def write_row(self, row):
+    def write_row(self, row: dict):
         if self.file is None:
             self.file = open(self.path, "w")
         self.file.write(json.dumps(row) + "\n")
@@ -122,9 +126,6 @@ matter. `path` is public so the explorer can name the file in its
 - **No context manager.** The file is opened on the first row and closed
   from each node's `finally`. A context manager, or `weakref.finalize`, would
   make a leaked handle harder to cause.
-- **The other two writers aren't on the convention yet.** `dome_control`'s
-  CSV writer and `dome_telemetry`'s battery log have chores in their own
-  repos. Until then, `~/.dome/telemetry/` holds three formats.
 - **The file belongs to the node, not the session.** It opens at the first
   event, but a long-lived explorer serving several sessions still writes them all
   to one file.

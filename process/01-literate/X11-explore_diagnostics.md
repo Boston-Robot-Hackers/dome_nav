@@ -1,6 +1,8 @@
 ---
 version: "1.1"
 generated: "2026-12-13"
+covers:
+  - dome_nav/explore_diagnostics.py
 ---
 
 # Appendix — `explore_diagnostics.py`

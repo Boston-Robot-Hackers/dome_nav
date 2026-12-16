@@ -86,3 +86,18 @@ edge or on bare floor.
 ## Process Gate
 
 After creating this feature file and the corresponding task file, **stop and present the plan to the user**. Do not write any code or content until the user gives explicit approval to proceed.
+
+## Deferred (user, 2026-12-15)
+
+**The colour method gives too many false positives.** On the real camera
+(2026-12-12, `results/TF54-results.md`) it marked white tape across the floor
+and the carpet beyond it, so Nav2 got stuck; a rug blocked the robot; and a
+black shoe filling the view was taken for floor while the carpet beside it
+was marked. The proposed fix (mark only small or thin things surrounded by
+floor) was not tried.
+
+**The code stays in place, off by default:** `floor_clutter`, `clutter_layer`
+and `dm explore CLUTTER=1`. Removing it is a separate chore, if wanted.
+
+**The rug edge** that F37 handed over is not solved here either; F37 records
+it as a known limitation.

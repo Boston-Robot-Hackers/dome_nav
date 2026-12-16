@@ -2,8 +2,9 @@
 # the physical robot. Full copy of nav2_bringup/nav2_params.yaml with overrides
 # baked in; `# upstream:` comments mark every value that differs from upstream.
 # Only sections navigation_launch.py reads are kept (amcl/map_saver/loopback dropped).
-# Sim counterpart: nav2_params_explore_sim.yaml (differs on vx_max/vx_min +
-# velocity_smoother caps). Re-sync by hand from upstream after a distro upgrade.
+# Sim counterpart: nav2_params_explore_sim.yaml (differs in the planner,
+# costmaps, collision monitor and speed limits). Re-sync by hand from upstream after
+# a distro upgrade.
 
 bt_navigator:
   ros__parameters:

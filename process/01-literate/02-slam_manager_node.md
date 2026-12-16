@@ -1,6 +1,9 @@
 ---
-version: "1.3"
-generated: "2026-12-13"
+version: "1.4"
+generated: "2026-12-15"
+covers:
+  - dome_nav/slam_manager_node.py
+  - dome_nav/map_files.py
 ---
 
 # The SLAM Manager — persisting the map at the right moment
@@ -10,10 +13,9 @@ subtle: **make sure the map slam_toolbox builds actually survives the process
 exiting.** It does not do any mapping itself — slam_toolbox does that. It
 watches `/map`, announces status, and drives slam_toolbox's serialization
 services so that a pose graph (and, optionally, a legacy PNG/YAML map) lands on
-disk. The subtlety is entirely about *timing*: an earlier version saved the map
-after the event loop had already stopped, and the save silently never happened
-(issue I01). Fixing that is why this is a **lifecycle node** rather than a plain
-one.
+disk. The subtlety is entirely about *timing*: a save requested after the event loop
+has stopped silently never happens. That is why this is a **lifecycle node**
+rather than a plain one.
 
 ## Background: what "serialize the pose graph" actually saves
 
@@ -29,7 +31,7 @@ graph, regenerated from the optimized poses and their scans.
 That is why "save the map" here means **serialize the pose graph**
 (`SerializePoseGraph`): the graph is the source of truth and can be reloaded to
 *continue* mapping or to relocalize. The optional legacy PGM/YAML export
-(now written by the node itself, see below) is the flattened image — convenient for tools that only understand
+(written by the node itself, see below) is the flattened image — convenient for tools that only understand
 occupancy grids, but lossy: you cannot resume SLAM from a PNG. The node saves the
 graph first and treats the image as a disposable derivative, which is exactly the
 right priority.
@@ -88,10 +90,9 @@ def on_configure(self, state: LifecycleState) -> TransitionCallbackReturn:
 
 The persistence path is a ROS parameter (`map_persist_path`), defaulting under
 `DOME_HOME` via the `dome_home()` helper from `utils.py`. A second parameter,
-`export_legacy_map`, decides whether we also emit the older PGM/YAML format that
-some tools still expect. The node no longer asks slam_toolbox for that file
-(its `save_map` service is gone from this node); it writes the files itself from
-the newest `/map` it has seen (below).
+`export_legacy_map`, decides whether we also emit the PGM/YAML format that
+some tools expect. The node writes those files itself, from the newest `/map` it
+has seen (below).
 
 ## The save state machine
 
@@ -117,8 +118,7 @@ def on_map(self, msg: OccupancyGrid):
 ```
 
 Every `/map` message is also kept in `latest_map`, which is what the legacy
-export writes. The same slot doubles as the "has a map arrived" flag that used
-to be the boolean `map_ready`.
+export writes. The same slot doubles as the "has a map arrived" flag.
 
 **A `Trigger` request → async save.** `/dome_nav/save_map` lets a caller such as
 the explorer at session end ask for a save now. `on_save_request` refuses with
@@ -138,9 +138,8 @@ def on_shutdown(self, state: LifecycleState) -> TransitionCallbackReturn:
     return TransitionCallbackReturn.SUCCESS
 ```
 
-The two save methods share their setup (`prepare_save`, `serialize_request`) and
-differ only in how they await the result — `add_done_callback` versus
-`spin_until_future_complete`:
+The two save methods send the same request (`serialize_request`) but differ in
+how they wait, both for the service and for the result:
 
 ```python
 def save_map_async(self) -> bool:
@@ -162,17 +161,15 @@ def save_map_sync(self):
     self.on_save_done(future)
 ```
 
-The two no longer share `prepare_save`. The async one still waits up to 5 s for
-the service. **The shutdown one does not wait at all**: when a launch stops the
-whole stack, slam_toolbox is usually gone already, and waiting got this node
-force-killed with nothing logged (I30). If the service is not ready it emits
+The async one waits up to 5 s for the service, in `prepare_save`. **The shutdown one does not wait at all**: when a launch stops the
+whole stack, slam_toolbox is usually gone already, and waiting would get this node
+force-killed with nothing logged. If the service is not ready it emits
 `map_save_failed` at once. If it is, the call gets `SHUTDOWN_SAVE_TIMEOUT_S`
 (2 s), chosen to finish well inside the roughly 3 s between the launcher's
 SIGINT and its force-kill.
 
 Both funnel into `on_save_done`, which — on success — optionally writes the
-legacy map files. That export is a plain function call now, not a chained async
-service call: `write_latest_map` takes the newest `/map`, wraps it in a `MapGrid`
+legacy map files. That export is a plain function call: `write_latest_map` takes the newest `/map`, wraps it in a `MapGrid`
 and hands it to `write_map_files` (`map_files.py`), which writes
 `<path>.pgm` and `<path>.yaml` the way Nav2's `map_saver_cli` would.
 
@@ -187,9 +184,9 @@ flowchart TD
     E -->|export_legacy_map| F["write_latest_map<br/>(map_files.write_map_files)"]
 ```
 
-## Map events (F38)
+## Map events
 
-Each outcome that matters for persistence is now an **event**, emitted
+Each outcome that matters for persistence is an **event**, emitted
 through the shared `EventEmitter` (`X09-explore_events.md`). It goes to a
 `slam-<date>-<map>.jsonl` telemetry file, one log line, and
 `/dome_nav/events`, where `event_announcer` speaks it.
@@ -247,14 +244,13 @@ def main():
 ```
 
 - **rclpy's own handlers are switched off.** They shut the context down on a
-  signal, which finalized the lifecycle node *before* `on_shutdown` ran, so the
-  final save was never made. The docstring in the source says so.
+  signal, which finalizes the lifecycle node *before* `on_shutdown` runs, so the
+  final save is never made. The docstring in the source says so.
 - **A flag, not an exception.** The handlers only set an event. The loop
   notices within `STOP_POLL_S` (0.5 s), then `trigger_shutdown()` runs the save
   with the context still alive.
-- **No `ExternalShutdownException` branch now**, since nothing shuts the context
-  down behind the node's back; the earlier defensive `try/except` around
-  `trigger_shutdown` went with it, so an exception there now reaches the
+- **No `ExternalShutdownException` branch**, because nothing shuts the context
+  down behind the node's back. An exception in `trigger_shutdown` reaches the
   `finally` block and propagates after cleanup.
 
 ## Observations and possible improvements

@@ -1,6 +1,8 @@
 ---
-version: "1.1"
-generated: "2026-11-26"
+version: "1.2"
+generated: "2026-12-15"
+covers:
+  - dome_nav/explore_markers.py
 ---
 
 # Appendix — `explore_markers.py`
@@ -45,11 +47,13 @@ Two tiny helpers remove the boilerplate every marker needs — a stamped header 
 the `map` frame, a namespace, an id, a type — and appending a point:
 
 ```python
-def new_marker(now, ns, marker_id, marker_type) -> Marker:
+def new_marker(now: Time, ns: str, marker_id: int, marker_type: int) -> Marker:
     marker = Marker()
     marker.header.frame_id = "map"
     marker.header.stamp = now
-    marker.ns, marker.id, marker.type = ns, marker_id, marker_type
+    marker.ns = ns
+    marker.id = marker_id
+    marker.type = marker_type
     return marker
 ```
 
@@ -68,12 +72,12 @@ marker.action = Marker.ADD if is_exploring else Marker.DELETE
 The goal marker uses the same idea, keyed on whether a goal exists:
 
 ```python
-def build_goal_marker(now, is_exploring, goal_xy) -> Marker:
     marker = new_marker(now, "goal", 2, Marker.SPHERE)
     if is_exploring and goal_xy is not None:
         marker.action = Marker.ADD
-        marker.pose.position.x, marker.pose.position.y = goal_xy
-        ...  # cyan, 0.2 m sphere
+        marker.pose.position.x = goal_xy[0]
+        marker.pose.position.y = goal_xy[1]
+        ...
     else:
         marker.action = Marker.DELETE
     return marker

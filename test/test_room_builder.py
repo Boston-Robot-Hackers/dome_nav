@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_room_builder.py — doors and rooms of hand-drawn floors, and the builder command (F48)
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-12-08
-# Updated: 2026-12-08
+# Updated: 2026-12-15
 # Open Source Under MIT license
 
 import subprocess
@@ -210,3 +210,13 @@ def test_the_command_stops_on_a_map_with_no_image(tmp_path):
     result = subprocess.run(command, check=False, capture_output=True)
     assert result.returncode != 0
     assert not (tmp_path / "absent.rooms.yaml").exists()
+
+
+def test_the_command_reads_maps_from_dome_home(tmp_path, monkeypatch):
+    maps_dir = tmp_path / "slam_maps"
+    maps_dir.mkdir()
+    write_saved_map(maps_dir, "drawn", two_rooms([(25, 42)]))
+    monkeypatch.setenv("DOME_HOME", str(tmp_path))
+    command = [sys.executable, str(BUILD_ROOMS), "drawn"]
+    subprocess.run(command, check=True, capture_output=True)
+    assert (maps_dir / "drawn.rooms.yaml").exists()

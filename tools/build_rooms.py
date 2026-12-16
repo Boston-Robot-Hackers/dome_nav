@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # build_rooms.py — write the rooms-and-doors file and picture of a saved map (F48)
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-12-08
-# Updated: 2026-12-08
+# Updated: 2026-12-15
 # Open Source Under MIT license
 #
 # Usage:
@@ -28,13 +28,14 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from dome_nav.room_builder import build_rooms, product_document
 from dome_nav.room_map import load_saved_map
 from dome_nav.room_picture import draw_rooms
+from dome_nav.utils import dome_home
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("map_name", help="name of a saved map, without extension")
     parser.add_argument(
-        "--maps-dir", type=Path, default=Path.home() / ".dome/slam_maps"
+        "--maps-dir", type=Path, default=Path(dome_home()) / "slam_maps"
     )
     parser.add_argument("--out-dir", type=Path, help="default: the maps directory")
     args = parser.parse_args()

@@ -10,12 +10,11 @@
 # or standalone tools explore mode never starts, so they are dropped rather than
 # carried along as unused noise).
 #
-# See nav2_params_explore_real.yaml for the real-hardware counterpart -- the only
-# intentional differences are FollowPath.vx_max/vx_min and the
-# velocity_smoother caps (0.12 m/s real, protecting slam_toolbox
-# scan-matching, vs 0.45 m/s sim). Re-sync both files by hand from upstream
-# nav2_bringup after a ROS distro upgrade; this project's own tuning lives
-# directly in these files.
+# See nav2_params_explore_real.yaml for the real-hardware counterpart. The two
+# differ in more than speed: the planner plugin, costmap layers and sizes,
+# inflation, the collision monitor's FootprintApproach and the speed limits.
+# Compare the files for the current list. Re-sync both by hand from upstream
+# nav2_bringup after a ROS distro upgrade.
 #
 # 2026-07-07: audited every overridden key against the live node's actual
 # `ros2 param list` output and found 5 that were silently dead the whole

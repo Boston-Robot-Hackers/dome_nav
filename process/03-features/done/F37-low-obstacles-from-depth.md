@@ -15,13 +15,13 @@ Feature file name must be `FNN-<slug>.md` where `NN` matches the feature number.
 
 **Date Created:** 2026-11-23
 
-**Done:** no (deferred 2026-11-23 by the user; moved back to notdone 2026-12-08, not started and not approved to start)
+**Done:** yes (2026-12-15)
 
 **Tasks File Created:** yes
 
-**Tests Written:** no
+**Tests Written:** yes (TF37.4, 2026-12-14)
 
-**Test Passing:** no
+**Test Passing:** yes (TF37.4, 2026-12-14)
 
 **Description**: The 2D lidar sees one horizontal slice, at its mounting
 height (~0.105 m on dome2). Anything lower is invisible to slam_toolbox and
@@ -73,6 +73,13 @@ about 17.5 cm. Neither the camera nor the `depth_cloud` unit was running;
 **Changed (user, 2026-12-14):** that is F56, a feature of its own with low priority;
 F37 closes without it. Still to settle: whether `dm explore` starts the camera and
 `depth_cloud` by itself.
+
+### Known limitation: a rug's edge (user, 2026-12-15)
+
+The depth marks still mark a rug's edge (the `low5` replay). It tops out near
+5 cm, like a can on its side, so no height limit separates the two. It was
+handed to F54 on 2026-12-14; F54 was deferred on 2026-12-15 without solving
+it. F37 closes with it unsolved.
 
 ### Open questions (settle in TF37.0)
 

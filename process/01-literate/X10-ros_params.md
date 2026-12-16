@@ -1,13 +1,15 @@
 ---
-version: "1.0"
-generated: "2026-11-26"
+version: "1.1"
+generated: "2026-12-15"
+covers:
+  - dome_nav/ros_params.py
 ---
 
 # Appendix — `ros_params.py`
 
 The **ROS side** of the tuning dataclasses. The algorithms describe their knobs
 with plain dataclass metadata; this module turns that into ROS parameters, so
-the algorithms need no ROS import (F39).
+the algorithms need no ROS import.
 
 ## Metadata to descriptor
 
@@ -15,7 +17,9 @@ Every field carries a description, and optionally a lower bound that ROS then
 enforces.
 
 ```python
-descriptor = ParameterDescriptor(description=field_def.metadata["ros_description"])
+descriptor = ParameterDescriptor(
+    description=field_def.metadata["ros_description"],
+)
 if "ros_min" in field_def.metadata:
     descriptor.floating_point_range = [FloatingPointRange(...)]
 ```

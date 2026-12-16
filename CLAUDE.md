@@ -46,6 +46,11 @@ ROS 2 package: no Makefile, and `uv` is not installed on this machine.
 - Launch: `bl dome_nav <file>.launch.py ...` — see `process/02-doc/notes.md`
   *Launch*
 
+## Modules with no literate doc
+
+These get no doc in `process/01-literate/` and are never reported stale
+(user, 2026-12-15): everything under `scratchpad/` (throwaway trial scripts).
+
 ## Session Start
 
 At session start, read `process/02-doc/current.md`'s `## Open` section for status and

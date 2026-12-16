@@ -1,6 +1,8 @@
 ---
-version: "1.1"
-generated: "2026-12-13"
+version: "1.2"
+generated: "2026-12-15"
+covers:
+  - dome_nav/costmap_diagnostics.py
 ---
 
 # Appendix — `costmap_diagnostics.py`
@@ -42,12 +44,11 @@ flowchart TD
     F --> A["algorithm's own report, appended unread"]
 ```
 
+The dump ends with the `ros2 action send_goal` command that starts a new run
+(`EXPLORE_RESTART_COMMAND`).
+
 ## Observations and possible improvements
 
-- **The footer's advice was fixed.** It used to say to resume through
-  `/intent`, which dome_nav no longer owns. It now says exploration goes on with
-  the next goal and gives the `ros2 action send_goal` command
-  (`EXPLORE_RESTART_COMMAND`) for starting a new run after this one ends.
 - **`int()` truncates toward zero**, so a point just below the origin maps to
   cell 0 and not off the grid.
 - **Duplicated conversion** in the two cost readers.

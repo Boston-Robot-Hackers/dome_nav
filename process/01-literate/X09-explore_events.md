@@ -1,12 +1,14 @@
 ---
-version: "1.0"
-generated: "2026-11-24"
+version: "1.1"
+generated: "2026-12-15"
+covers:
+  - dome_nav/explore_events.py
 ---
 
 # One Path for Important Events — `explore_events.py`
 
 When you follow the robot around, you want to know *what it's doing* without
-reading a wall of Nav2 output. F38 settled on a few dozen **important
+reading a wall of Nav2 output. So the nodes report **important
 events**: a goal sent, a goal reached or failed, wedged, map saved, and so on.
 Each of them must show up in three places, identically:
 
@@ -29,7 +31,9 @@ flowchart LR
 ## `emit`: the summary decides what counts as important
 
 ```python
-def emit(self, event, summary=None, level="info", **fields):
+def emit(
+    self, event: str, summary: str | None = None, level: str = "info", **fields
+) -> dict:
     row = build_row(self.telemetry.source, event, fields)
     self.telemetry.write_row(row)
     if summary is not None:
@@ -60,7 +64,7 @@ rclpy caches some state for each *call site* (file and line), and it refuses
 a call site whose severity changes. So `log_at` gives each level its own line:
 
 ```python
-def log_at(logger, level, text):
+def log_at(logger, level: str, text: str):
     # One call site per severity: rclpy rejects a call site whose level varies.
     if level == "info":
         logger.info(text)
@@ -83,15 +87,14 @@ class EventPublisher:
     def __init__(self, node):
         self.publisher = node.create_publisher(String, EVENTS_TOPIC, 10)
 
-    def __call__(self, payload):
+    def __call__(self, payload: str):
         if not rclpy.ok():
             return
         self.publisher.publish(String(data=payload))
 ```
 
 The final events of a run (`session_end` on SIGTERM, the last `map_saved`)
-are emitted from `finally` blocks, *after* the ROS context is gone. That's the
-same situation as I15 and I18. Publishing then would raise. Skipping it is
+are emitted from `finally` blocks, *after* the ROS context is gone. Publishing then would raise. Skipping it is
 safe, because no subscriber could hear it anyway, and the row has already
 reached telemetry and the log.
 

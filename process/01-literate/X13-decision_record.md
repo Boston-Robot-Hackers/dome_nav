@@ -1,6 +1,8 @@
 ---
-version: "1.1"
-generated: "2026-12-13"
+version: "1.2"
+generated: "2026-12-15"
+covers:
+  - dome_nav/decision_record.py
 ---
 
 # decision_record.py — a replayable record of every goal pick
@@ -10,7 +12,7 @@ not say what the explorer was looking at when it chose goal 7. Without that,
 a question like "would a different scorer have picked better?" can only be
 answered by running the robot again.
 
-`decision_record.py` closes that gap (F41). For every goal sent it stores
+`decision_record.py` closes that gap. For every goal sent it stores
 **everything the pick was made from**, so the pick can be re-run offline,
 through the live scorer or a different one (`13-decision_replay.md`).
 
@@ -110,5 +112,5 @@ killed keeps every decision made up to that point.
 3. **`read_decisions` loads the whole file.** Fine for a session of tens of
    goals; a generator would suit long runs better.
 4. **The file is opened with `"w"`.** Two sessions sharing a telemetry path
-   would overwrite each other; today `TelemetryWriter` picks a unique
+   would overwrite each other; `TelemetryWriter` picks a unique
    file name (a `-N` suffix on a clash), which prevents it.

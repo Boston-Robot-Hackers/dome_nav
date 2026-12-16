@@ -1,6 +1,8 @@
 ---
-version: "1.5"
-generated: "2026-12-13"
+version: "1.6"
+generated: "2026-12-15"
+covers:
+  - dome_nav/frontier_algorithm.py
 ---
 
 # The Frontier Algorithm — wrapping the pure core in a protocol
@@ -12,15 +14,14 @@ generated: "2026-12-13"
 "frontier exploration" it knows *only* through this one small class — the node
 itself never mentions frontiers, clusters, or novelty.
 
-This file also owns the frontier-specific tuning defined in `frontier_params.py`,
-so we cover both here: the algorithm, and the parameter plumbing that feeds it.
+Its tuning is defined in `frontier_params.py` (chapter 7).
 
 ## Two kinds of state, and who owns them
 
 The class holds a `FrontierParams` (its tuning) and some *latest-tick* state used
 only by the optional viz/diagnostic hooks — `latest_clusters`, `latest_diag`,
 `latest_novelty`, `latest_scored`, `latest_path_m` and `latest_look`. It also owns
-a `LookPass` (F47, `look_pass.py`), the object that remembers which settled
+a `LookPass` (`look_pass.py`, chapter 17), the object that remembers which settled
 edges have been looked at. None of that state is protocol surface; the node never touches
 it directly. It exists so that `marker_spec` and `telemetry_extra` can report
 on the decision `next_goal` just made.
@@ -38,7 +39,7 @@ class FrontierAlgorithm:
         self.frontier_params = frontier_params or FrontierParams()
 ```
 
-`start_session` is the protocol's new optional hook: the node calls it when a
+`start_session` is an optional hook of the protocol: the node calls it when a
 session begins, and the algorithm forgets its looks (`look_pass.reset()`).
 
 ## The one required method
@@ -92,7 +93,7 @@ and not a nullable coordinate.
 ```mermaid
 flowchart TD
     A["next_goal(ctx)"] --> B["find_frontier_clusters"]
-    B --> C["select_target<br/>(F31 pipeline)"]
+    B --> C["select_target<br/>(scoring pipeline)"]
     C --> L{"select_look:<br/>a look due?"}
     L -->|yes| M["GoalDecision.new_goal<br/>(the look point)"]
     L -->|no| D{"target?"}
@@ -103,9 +104,9 @@ flowchart TD
     G -->|yes| I["GoalDecision.blocked<br/>(is_settled)"]
 ```
 
-### Looks: F47
+### Looks
 
-Before F47 a run could end with settled edges it had only seen from afar: an
+Without looks, a run can end with settled edges it has only seen from afar: an
 opening too narrow to drive through, or one no path reaches. `select_look` runs
 after the normal pick, every tick, and replaces its result in two cases (the
 module docstring says the same):
@@ -128,18 +129,18 @@ return self.look_pass.next_look(
 
 The effect is that a session cannot end `EXPLORED_DONE` while a look is still
 owed. The whole pass is **off by default** (`look_pass=False`), so with it off
-`next_look` gives nothing. `look_pass.py` and `look_points.py`, which choose and
-place the looks, have no chapter of their own yet.
+`next_look` gives nothing. `look_pass.py` and `look_points.py` choose and
+place the looks (chapter 17).
 
 `select_target` is a thin call into `score_frontiers`, plus two side effects.
 It keeps the whole scored table in `latest_scored`, so the pick can be
 explained later, and it stashes the winning goal's raw novelty count for
 telemetry.
 
-`inset_goal` then turns the winner into the goal that is sent. It no longer
-calls `nudge_toward_robot` itself: each survivor already carries `goal_world_xy`
+`inset_goal` then turns the winner into the goal that is sent. Each survivor
+already carries `goal_world_xy`
 (chapter 6), so it reads that, and when a path field exists it also records the
-path length to the goal as `latest_path_m` (exposed by the new `goal_path_m`
+path length to the goal as `latest_path_m` (exposed by the `goal_path_m`
 hook).
 
 ```python
@@ -160,10 +161,6 @@ def select_target(
         self.latest_novelty = None
     return target
 ```
-
-> **F15 migration note:** The old two-stage short-list-then-re-rank branch is
-> gone. Novelty is now just another scorer registered by `build_registry`; the
-> only special handling left above is the telemetry stash.
 
 ## The optional hooks
 
@@ -216,7 +213,7 @@ algorithm's private latest-tick state as an opaque dict the node merges blindly.
 
 ### `decision_record`: why this goal
 
-One more hook (F41) answers *why was this goal picked?* The node calls it
+One more hook answers *why was this goal picked?* The node calls it
 right after a goal is sent and stores the result in the decision record
 (`X13-decision_record.md`):
 
@@ -242,7 +239,6 @@ def decision_record(self) -> dict:
   `seen_cells`). With no `tuning` in it, the replay tool skips it.
 - **`dropped`** is the per-filter refusal tally from chapter 6, and **`path_m`**
   is the path length to the goal, present only when path distance was on.
-
 - **`tuning`** is what the replay tool needs to re-run the pick.
 - **`nearest_candidate_m`** feeds the report's *jump* flag: a far goal chosen
   while a near one was available.
@@ -259,69 +255,7 @@ to, but not exactly, the goal that was sent. In `candidate_row`, `dist_m` is the
 straight-line distance to the cell, and `path_m` is added, when path distance is
 on, because the cell's `dist_to_robot_m` is then the path length.
 
-## The parameter plumbing (`frontier_params.py`)
-
-> Note (2026-07-30): the plumbing described below was replaced by the
-> `dataclasses.fields()`-driven single-source design (F34 T01) — see
-> `07-frontier_params.md` for the current mechanism. The protocol and
-> invariant discussion here still applies.
-
-Frontier tuning is split into three pieces, and the split is deliberate:
-
-- **`FrontierParams`** — the algorithm's own defaults, self-declared as ROS
-  parameters. Keeping these names out of the node means the node has no idea what
-  `min_frontier_size` or `w_novelty` are.
-- **`FrontierTuning`** — the *merged, per-tick* view combining shared
-  (`ExploreParams`) and frontier fields, which is what the pure functions and
-  diagnostics actually consume.
-- **`merge_tuning`** — the function that combines them, and enforces one
-  invariant at the boundary.
-
-That invariant is subtle and worth understanding. Blacklist coordinates are
-goals that were sent, and the blacklist filter compares a candidate cell's *goal*
-against them. A cell's goal lies `goal_inset_m` from the cell toward the robot, so
-it shifts by about the inset as the robot moves. If the blacklist radius were no
-larger than the inset, a failed cell could slip back in. So:
-
-```python
-def merge_tuning(shared: ExploreParams, frontier: FrontierParams) -> FrontierTuning:
-    if shared.blacklist_radius <= frontier.goal_inset_m:
-        raise ValueError(
-            f"blacklist_radius ({shared.blacklist_radius}) must exceed "
-            f"goal_inset_m ({frontier.goal_inset_m}): a cell's goal shifts by "
-            "about the inset as the robot moves.")
-    return FrontierTuning(...)
-```
-
-### The F31 scoring weights and clearance params
-
-The scoring pipeline introduced in F31 adds a small family of weights and
-clearance tuning. All scorer outputs are normalized to `[0, 1]` per cycle, so the
-weights are directly comparable:
-
-```python
-@dataclass
-class FrontierParams:
-    # ... existing fields ...
-    use_novelty_scoring: bool = False  # opt-in: adds the novelty scorer
-    w_distance: float = 1.0            # distance-to-preferred scorer weight
-    w_novelty: float = 1.0             # novelty weight (only when use_novelty_scoring)
-    w_clearance: float = 1.0           # clearance scorer weight; 0 disables clearance
-    robot_radius: float = 0.17         # R_inscribed for the clearance floor
-    clearance_margin_m: float = 0.05   # floor = robot_radius + this; keep small
-```
-
-- `w_distance` weights the existing `preferred_goal_distance` preference.
-- `w_novelty` is active only when `use_novelty_scoring` is true; setting the
-  weight to 0 is equivalent to leaving the feature off.
-- `w_clearance` controls obstacle-clearance scoring. Setting it to 0 disables
-  both the clearance bonus scorer and the clearance floor filter, avoiding the
-  cost of computing `clearance_field` entirely.
-- `robot_radius` and `clearance_margin_m` set the floor: a candidate is rejected
-  if its clearance is less than `robot_radius + clearance_margin_m`. The margin
-  is deliberately small so corridors remain selectable.
-
-### Declaring the params
+## Declaring the params
 
 The class sets `tuning_cls = FrontierParams`. The node declares those fields
 and returns them through `apply_params`:
@@ -335,15 +269,9 @@ See [07-frontier_params.md](07-frontier_params.md) for the declaration loop.
 
 ## Observations and possible improvements
 
-- **The deprecated `prefer_farthest` / `novelty_top_n` wires are gone**
-  (2026-07-30) — the field, the `merge_tuning` mapping shim, and the
-  telemetry echo were all removed once `preferred_goal_distance` and the F31
-  pipeline fully superseded them.
-- **The hand-listed declare/merge is gone** (F34 T01/T03). Declaration and
-  read-back are a `fields()` loop; `merge_tuning` is a `fields()` pass-through
-  plus a two-field shared overlay (`blacklist_radius`, `max_explore_radius`).
-  `preferred_goal_distance` moved into `FrontierParams` (T03), so the algorithm
-  now owns every knob its scorers read.
+- **`decision_record` assumes a pick was made.** It takes `min()` over the
+  survivors, so it raises if there are none. The node only calls it after a goal
+  was sent, but nothing in the hook says so.
 - **`latest_novelty`/`latest_diag`/`latest_clusters` are mutable per-tick state**
   on a shared object. Fine single-threaded, but if the node ever ran ticks
   concurrently these would race; the state properly belongs to the decision, not
