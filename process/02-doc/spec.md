@@ -255,11 +255,13 @@ by dome2's `test/test_launch_conventions.py`). What it means for dome_nav:
   phrase for each event (`announcer` unit, robot). dome_voice speaks it.
 - `/dome_nav/depth_points` (PointCloud2, frame `camera_link`) — the
   `depth_cloud` unit, from dome_vision's small depth image (F37): every
-  reading. The local costmap clears with it.
+  second reading and row, about 5 times a second (I42). The local costmap
+  clears with it.
 - `/dome_nav/depth_marks` (PointCloud2, frame `camera_link`) — the same
   unit: only readings inside the marking band (4 to 30 cm high, within
-  1.5 m) in the same pixel for 3 frames in a row. The local costmap marks
-  with it. The filter removes most stray marks on an empty floor.
+  1.5 m) within 3 cm of the same place in the room for 5 frames in a row,
+  thinned to one per 2.5 cm cube, about 5 times a second (I42). The local
+  costmap marks with it. The filter removes most stray marks on an empty floor.
 - `/dome_nav/clutter_marks` and `/dome_nav/clutter_clear` (PointCloud2, frame
   `camera_link`) — the `floor_clutter` unit (F54): floor points judged
   cluttered, and judged clean with no clutter nearer. The local costmap's
@@ -306,6 +308,10 @@ dome_nav does **not** subscribe to `/intent` and has no `nav_status` topic
   hopeless goal ends. The **goal timeout** is only a ceiling that grows with
   goal distance: 30 s plus the distance at 0.1 m/s, the speed measured on the
   robot (F41).
+- **Route recheck (I38):** with `use_path_distance` on, each new `/map` is
+  checked for a path to within 0.3 m of the current goal. With none, the goal
+  ends as `unreachable` and the next is picked. It is not blacklisted, so it can
+  be picked again if the way opens.
 - **Ending:** `EXPLORED_DONE` when the algorithm finds no frontiers, or
   after a patience window in which every frontier left is *settled* (too
   small, its goal under the clearance floor, the robot already at it, or
@@ -317,6 +323,9 @@ dome_nav does **not** subscribe to `/intent` and has no `nav_status` topic
     come first again. The pass is capped (`look_max_count` 15, `look_max_s`
     300 s) and is off unless asked for (`look_pass`, default off since
     2026-12-08).
+  - **A spot near each frontier (I38):** with `look_pass` off, `near_frontier_m`
+    (0.5 in `EXPLORER_PARAMS`, default 0, off) does the same for fewer edges:
+    only those as big as a usable frontier, from within that distance.
   - **An edge is looked at once**, unless the map near it has changed since.
   - **Seen but not entered:** a settled edge that still has open space
     beyond its gap after the look is listed in the result, with its
@@ -340,7 +349,9 @@ dome_nav does **not** subscribe to `/intent` and has no `nav_status` topic
   created at its first row. `goal_sent` and `no_frontier` rows carry
   `rejected`: the candidates the node dropped on that tick, each with
   position, reason (`lethal` or `outside_costmap`) and costmap cost (F45).
-  **A session writes one `session_end`.**
+  **A session writes one `session_end`.** Its `frontiers_left` counts the
+  frontiers of usable size, inside the radius, at the last pick (null before
+  one); the spoken ending gives it too (I38).
 - **Decision record:** beside it, `<telemetry stem>.decisions.jsonl` holds one
   line per goal sent: the map, robot pose, blacklist, tuning and the top
   candidates with their score components (F41). `tools/explore_report.py`

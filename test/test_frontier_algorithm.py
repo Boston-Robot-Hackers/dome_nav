@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_frontier_algorithm.py — unit tests for FrontierAlgorithm (pure Python, no ROS2)
 # Author: Pito Salas and Claude Code
-# Version: 8
+# Version: 9
 # Created: 2026-11-26
-# Updated: 2026-12-13
+# Updated: 2026-12-15
 # Open Source Under MIT license
 
 import json
@@ -11,6 +11,7 @@ import math
 from pathlib import Path
 
 import pytest
+from explore_maps import grid_from_rows
 
 from dome_nav.decision_record import decode_context
 from dome_nav.explore_context import (
@@ -530,3 +531,103 @@ def test_session_params_record_the_look_settings():
     assert params["look_on_the_way_m"] == 1.0
     assert params["look_max_count"] == 15
     assert params["look_max_s"] == 300.0
+
+
+# --- is the active goal still reachable (I38) ---
+
+DOOR_OPEN_ROWS = ["###########", "#....#....#", "#.........#", "#....#....#"]
+DOOR_SHUT_ROWS = ["###########", "#....#....#", "#....#....#", "#....#....#"]
+GOAL_PAST_DOOR_XY = (8.5, 2.5)
+
+
+def is_reachable(rows, goal_xy, resolution=1.0, robot_xy=(1.5, 2.5), **overrides):
+    grid, info = grid_from_rows(rows, resolution)
+    algo = make_algo(make_frontier_params(**{"use_path_distance": True, **overrides}))
+    return algo.is_goal_reachable(make_ctx(grid, info, robot_xy), goal_xy)
+
+
+def test_goal_is_unreachable_once_the_door_shuts():
+    assert is_reachable(DOOR_OPEN_ROWS, GOAL_PAST_DOOR_XY)
+    assert not is_reachable(DOOR_SHUT_ROWS, GOAL_PAST_DOOR_XY)
+
+
+def test_goal_just_off_the_drivable_floor_is_still_reachable():
+    # A map update put a goal the robot then reached on a blocked cell.
+    rows = ["#" * 20] + ["#" + "." * 18 + "#"] * 18 + ["#" * 20]
+    beside_wall_xy = (0.5, 0.075)
+    assert is_reachable(rows, beside_wall_xy, resolution=0.05, robot_xy=(0.5, 0.5))
+
+
+def test_goal_is_kept_when_the_pick_ignores_paths():
+    assert is_reachable(DOOR_SHUT_ROWS, GOAL_PAST_DOOR_XY, use_path_distance=False)
+
+
+def test_goal_is_kept_when_the_robot_has_no_start_cell():
+    robot_off_map_xy = (-5.0, -5.0)
+    assert is_reachable(DOOR_SHUT_ROWS, GOAL_PAST_DOOR_XY, robot_xy=robot_off_map_xy)
+
+
+# --- a spot near a frontier no goal reaches, and what is left (I38) ---
+
+# A 3-cell gap (0.3 m) in the far wall is too narrow for the robot (0.17 m radius).
+NARROW_GAP_ROWS = (
+    ["#" * 21] + ["#" + "." * 19 + "#"] * 16 + ["#" * 9 + "..." + "#" * 9, "?" * 21]
+)
+
+
+def narrow_gap_decision(algo, robot_xy=(1.05, 0.4)):
+    grid, info = grid_from_rows(NARROW_GAP_ROWS, 0.1)
+    return algo.next_goal(make_ctx(grid, info, robot_xy))
+
+
+def narrow_gap_algo(**overrides):
+    base = {
+        "min_frontier_size": 3,
+        "frontier_buffer_cells": 0,
+        "use_path_distance": True,
+        "near_frontier_m": 0.5,
+    }
+    return make_algo(make_frontier_params(**{**base, **overrides}))
+
+
+def test_an_unreached_frontier_gets_one_stop_near_it():
+    algo = narrow_gap_algo()
+    first = narrow_gap_decision(algo)
+    assert first.outcome is GoalOutcome.NEW_GOAL
+    gap_xy = (1.05, 1.75)
+    assert math.dist(first.xy, gap_xy) <= 0.5
+    second = narrow_gap_decision(algo, robot_xy=first.xy)
+    assert second.outcome is GoalOutcome.NO_TARGETS_BLOCKED
+    assert second.is_settled
+    assert algo.frontiers_left() == 1
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [{"near_frontier_m": 0.0}, {"near_frontier_m": 0.1}, {"min_frontier_size": 4}],
+    ids=["off", "spot too far", "frontier too small"],
+)
+def test_no_stop_near_a_frontier(overrides):
+    decision = narrow_gap_decision(narrow_gap_algo(**overrides))
+    assert decision.outcome is GoalOutcome.NO_TARGETS_BLOCKED
+
+
+def test_frontiers_left_leaves_out_small_ones_and_those_past_the_radius():
+    algo = narrow_gap_algo(min_frontier_size=4)
+    narrow_gap_decision(algo)
+    assert algo.frontiers_left() == 0
+
+    algo = narrow_gap_algo()
+    grid, info = grid_from_rows(NARROW_GAP_ROWS, 0.1)
+    start_xy = (1.05, 0.4)
+    shared = ExploreParams(max_explore_radius=1.0)
+    algo.next_goal(make_ctx(grid, info, start_xy, start_xy=start_xy, shared=shared))
+    assert algo.frontiers_left() == 0
+
+
+def test_frontiers_left_is_unknown_until_the_sessions_first_pick():
+    algo = narrow_gap_algo()
+    assert algo.frontiers_left() is None
+    narrow_gap_decision(algo)
+    algo.start_session()
+    assert algo.frontiers_left() is None

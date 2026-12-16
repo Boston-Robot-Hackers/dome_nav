@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # explorer_manager_node.py — Nav2 exploration session manager, pluggable algorithm
 # Author: Pito Salas and Claude Code
-# Version: 12
+# Version: 13
 # Created: 2026-11-23
-# Updated: 2026-12-08
+# Updated: 2026-12-15
 # Open Source Under MIT license
 
 import functools
@@ -91,6 +91,16 @@ def dist(xy_a: XY, xy_b: XY) -> float:
 def rounded(xy: XY | None) -> list[float] | None:
     """Telemetry wire format: 3-decimal coordinate list, None when pose unknown."""
     return [round(xy[0], 3), round(xy[1], 3)] if xy is not None else None
+
+
+def map_info_of(grid: OccupancyGrid) -> MapInfo:
+    return MapInfo(
+        width=grid.info.width,
+        height=grid.info.height,
+        resolution=grid.info.resolution,
+        origin_x=grid.info.origin.position.x,
+        origin_y=grid.info.origin.position.y,
+    )
 
 
 class ExplorerManagerNode(Node):
@@ -216,6 +226,7 @@ class ExplorerManagerNode(Node):
 
         self.latest_map: OccupancyGrid | None = None
         self.map_seq = 0  # /map messages received; see waiting_for_fresh_map
+        self.route_checked_seq = 0  # map_seq the active goal's route was checked on
         self.last_map_time = 0.0
         self.latest_map_info: MapInfo | None = None
         self.latest_global_costmap: OccupancyGrid | None = None
@@ -420,8 +431,10 @@ class ExplorerManagerNode(Node):
             self.start_xy = self.robot_xy_in_map()
         if self.has_active_goal:
             # The next goal is only reconsidered when the current goal finishes
-            # (reached, aborted, timed out, or abandoned for no progress).
-            self.check_stuck()
+            # (reached, aborted, timed out, or abandoned: no route, no progress).
+            self.check_goal_reachable()
+            if self.has_active_goal:
+                self.check_stuck()
             if self.has_active_goal:
                 self.check_goal_timeout()
             return
@@ -466,6 +479,36 @@ class ExplorerManagerNode(Node):
             return 0.0
         cell_area = grid.info.resolution * grid.info.resolution
         return sum(1 for cell in grid.data if cell >= 0) * cell_area
+
+    def check_goal_reachable(self):
+        """Drop the active goal when a newer map leaves no route to it.
+
+        The goal is not blacklisted: the pick leaves out cells no path reaches, and
+        may take this one again if a later map opens the way.
+        """
+        goal_xy, robot_xy = self.current_goal_xy, self.robot_xy_in_map()
+        if self.map_seq == self.route_checked_seq or None in (goal_xy, robot_xy):
+            return
+        self.route_checked_seq = self.map_seq
+        grid = self.latest_map
+        ctx = ExploreContext(
+            map_data=grid.data,
+            map_info=map_info_of(grid),
+            robot_xy=robot_xy,
+            blacklist=self.blacklist,
+            start_xy=self.start_xy,
+            params=self.params,
+        )
+        if self.call_hook("is_goal_reachable", ctx, goal_xy, default=True):
+            return
+        if self.current_goal_xy != goal_xy:
+            return  # Nav2 ended the goal on another thread meanwhile
+        elapsed = round(time.monotonic() - self.goal_start_time, 1)
+        self.goals_failed += 1
+        self.write_goal_result(
+            goal_xy, robot_xy, "unreachable", elapsed, "no route on the newest map"
+        )
+        self.cancel_active_goal()
 
     def check_stuck(self):
         # Abandon a no-progress goal before its timeout; blacklisting also
@@ -569,13 +612,7 @@ class ExplorerManagerNode(Node):
             self.events.emit("no_frontier", reason="no_tf")
             return
         grid = self.latest_map
-        info = MapInfo(
-            width=grid.info.width,
-            height=grid.info.height,
-            resolution=grid.info.resolution,
-            origin_x=grid.info.origin.position.x,
-            origin_y=grid.info.origin.position.y,
-        )
+        info = map_info_of(grid)
         self.latest_map_info = info
         # grid.data (array.array) is passed uncopied: every consumer is read-only
         # indexing/iteration, and a full-map list() copy per tick is pure waste.
@@ -738,10 +775,13 @@ class ExplorerManagerNode(Node):
 
     def abandon_active_goal(self):
         """Cancel + blacklist the active goal; shared by the stuck/timeout paths."""
-        if self.goal_handle is not None:
-            self.goal_handle.cancel_goal_async()
         if self.current_goal_xy is not None:
             self.blacklist.add(self.current_goal_xy)
+        self.cancel_active_goal()
+
+    def cancel_active_goal(self):
+        if self.goal_handle is not None:
+            self.goal_handle.cancel_goal_async()
         self.clear_active_goal()
 
     def write_goal_result(
@@ -788,6 +828,7 @@ class ExplorerManagerNode(Node):
         self.has_active_goal = True
         self.goal_start_time = time.monotonic()
         self.current_goal_xy = xy
+        self.route_checked_seq = self.map_seq
         self.goal_count += 1
         goal_dist = dist(xy, robot_xy)
         # The ceiling follows the drive, so a goal round a corner gets its time.
@@ -932,15 +973,18 @@ class ExplorerManagerNode(Node):
 
     def write_session_end(self, reason: str):
         outcome = OUTCOME_NAMES[self.session_outcome]
+        frontiers_left = self.call_hook("frontiers_left")
+        left_note = f", {frontiers_left} frontiers left" if frontiers_left else ""
         self.events.emit(
             "session_end",
             f"Exploration ended: {outcome}, {self.goals_reached} of "
-            f"{self.goal_count} goals reached ({reason}).",
+            f"{self.goal_count} goals reached{left_note} ({reason}).",
             reason=reason,
             outcome=outcome,
             goals_sent=self.goal_count,
             reached=self.goals_reached,
             failed=self.goals_failed,
+            frontiers_left=frontiers_left,
         )
 
     def start_tf(self):

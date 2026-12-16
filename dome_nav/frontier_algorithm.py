@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # frontier_algorithm.py — default frontier exploration algorithm
 # Author: Pito Salas and Claude Code
-# Version: 9
+# Version: 10
 # Created: 2026-11-26
-# Updated: 2026-12-08
+# Updated: 2026-12-15
 # Open Source Under MIT license
 """The default algorithm: frontier_explorer's pick, then F47's looks.
 
@@ -31,9 +31,11 @@ from dome_nav.explore_diagnostics import (
 from dome_nav.frontier_explorer import (
     ScoredCells,
     cell_to_world,
+    clearance_field,
     find_frontier_clusters,
     frontier_diag,
     path_novelty_score,
+    robot_path_field,
     score_frontiers,
     world_to_cell,
 )
@@ -46,6 +48,11 @@ from dome_nav.look_points import LookPoint
 
 if TYPE_CHECKING:
     from dome_nav.frontier_params import FrontierTuning
+
+# A goal counts as reachable while a path reaches this near it. On one recorded map a
+# goal the robot then reached was 5 cm off the drivable floor; one behind a shut
+# door was 50 cm off.
+GOAL_REACH_M = 0.3
 
 
 class FrontierAlgorithm:
@@ -74,6 +81,7 @@ class FrontierAlgorithm:
 
     def start_session(self):
         self.look_pass.reset()
+        self.latest_scored = None
 
     def next_goal(self, ctx: ExploreContext) -> GoalDecision:
         tuning = merge_tuning(ctx.params, self.frontier_params)
@@ -141,6 +149,34 @@ class FrontierAlgorithm:
     def goal_path_m(self) -> float | None:
         """Path length to the last goal returned; None when it had none."""
         return self.latest_path_m
+
+    def is_goal_reachable(
+        self, ctx: ExploreContext, goal_xy: tuple[float, float]
+    ) -> bool:
+        """False when no path on ctx's map ends within GOAL_REACH_M of goal_xy.
+
+        True when path length is off, since the pick then ignores paths too and
+        would choose the same goal again, and when the robot has no start cell.
+        """
+        if not self.frontier_params.use_path_distance:
+            return True
+        info = ctx.map_info
+        path_field = robot_path_field(
+            ctx.map_data,
+            info,
+            ctx.robot_xy,
+            clearance_field(ctx.map_data, info),
+            self.frontier_params.robot_radius,
+        )
+        if path_field is None:
+            return True
+        return path_field.is_near_reached(world_to_cell(goal_xy, info), GOAL_REACH_M)
+
+    def frontiers_left(self) -> int | None:
+        """Usable frontiers inside the radius at the last pick; None before one."""
+        if self.latest_scored is None:
+            return None
+        return self.latest_scored.usable_cluster_count
 
     def select_target(
         self,
@@ -250,6 +286,7 @@ class FrontierAlgorithm:
             "use_path_distance": fp.use_path_distance,
             "preferred_goal_distance": fp.preferred_goal_distance,
             "look_pass": fp.look_pass,
+            "near_frontier_m": fp.near_frontier_m,
             "look_max_count": fp.look_max_count,
             "look_max_s": fp.look_max_s,
             "look_on_the_way_m": fp.look_on_the_way_m,

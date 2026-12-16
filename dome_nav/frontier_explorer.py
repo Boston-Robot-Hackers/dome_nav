@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # frontier_explorer.py — pure Python frontier detection from OccupancyGrid data
 # Author: Pito Salas and Claude Code
-# Version: 10
+# Version: 11
 # Created: 2026-11-23
-# Updated: 2026-12-13
+# Updated: 2026-12-15
 # Open Source Under MIT license
 
 import math
@@ -284,6 +284,7 @@ class ScoredCells:
     path_field: PathField | None = None  # set when distances are path lengths
     dropped: dict[str, int] = field(default_factory=dict)  # filter name -> cells
     clearance: Sequence[float] | None = None  # the tick's clearance field, if built
+    usable_cluster_count: int = 0  # clusters the size and radius filters kept
 
     def is_settled(self) -> bool:
         """True when no cell survived and no later tick could free one.
@@ -518,6 +519,23 @@ def cell_contexts(
     return contexts
 
 
+def robot_path_field(
+    data: Sequence[int],
+    info: MapInfo,
+    robot_xy: tuple[float, float],
+    clearance: Sequence[float],
+    robot_radius_m: float,
+) -> PathField | None:
+    """Path lengths from the robot over data; None with no passable start cell."""
+    return path_distance_field(
+        data,
+        info,
+        world_to_cell(robot_xy, info),
+        clearance,
+        robot_radius_m / info.resolution,
+    )
+
+
 # Per-cell (not centroid) selection avoids the ring-cluster problem; blacklist
 # is per-cell. See process/01-literate/06.
 
@@ -548,33 +566,34 @@ def score_frontiers(
     clearance = clearance_field(data, info) if use_clearance else None
     path_field = None
     if use_path:
-        path_field = path_distance_field(
-            data,
-            info,
-            world_to_cell(robot_xy, info),
-            clearance,
-            params.robot_radius / info.resolution,
+        path_field = robot_path_field(
+            data, info, robot_xy, clearance, params.robot_radius
         )
+    usable_clusters = [
+        cluster
+        for cluster in clusters
+        if all(keep(cluster) for keep in registry.cluster_filters)
+    ]
     cells = cell_contexts(
-        clusters,
+        usable_clusters,
         data,
         info,
         robot_xy,
         params,
         blacklist or set(),
         start_xy,
-        registry.cluster_filters,
+        [],
         clearance,
         path_field,
     )
     scored = score_cells(cells, registry.cell_filters, registry.scorers)
     scored.path_field = path_field
     scored.clearance = clearance
+    scored.usable_cluster_count = len(usable_clusters)
     if path_field is not None:
         unreached = sum(
             path_field.length_m(idx) is None
-            for cluster in clusters
-            if all(keep(cluster) for keep in registry.cluster_filters)
+            for cluster in usable_clusters
             for idx in cluster
         )
         if unreached:

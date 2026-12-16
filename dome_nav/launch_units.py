@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # launch_units — dome_nav's separately placeable launch units (F36)
 # Author: Pito Salas and Claude Code
-# Version: 12
+# Version: 13
 # Created: 2026-11-23
-# Updated: 2026-12-14
+# Updated: 2026-12-15
 # Open Source Under MIT license
 """The nodes each dome_nav launch unit starts, shared by both launch files.
 
@@ -105,11 +105,14 @@ EXPLORER_PARAMS = {
     "clearance_margin_m": 0.20,
     "use_path_distance": True,
     "look_pass": False,
+    "near_frontier_m": 0.5,
 }
 
 NAV2_EXPLORE_CONFIG = "nav2_params_explore_real.yaml"
 NAV2_SIM_CONFIG = "nav2_params_explore_sim.yaml"
 NAV2_CONTAINER = "nav2_container"
+# The camera gives 10 depth images a second; Nav2 is sent every second result (I42).
+DEPTH_PUBLISH_EVERY = 2
 
 # Fast DDS over the network only; other nodes still reach these as before.
 NO_SHARED_MEMORY = {"FASTDDS_BUILTIN_TRANSPORTS": "UDPv4"}
@@ -282,6 +285,7 @@ def start_depth_cloud(bl, unit_args: UnitArgs) -> None:
             "points": DEPTH_POINTS_TOPIC,
             "marks": DEPTH_MARKS_TOPIC,
         },
+        params={"publish_every": DEPTH_PUBLISH_EVERY},
         use_sim_time=unit_args.sim_time,
     )
 

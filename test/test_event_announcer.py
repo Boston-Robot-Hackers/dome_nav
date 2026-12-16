@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_event_announcer.py — unit tests for event_announcer phrases and node
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-24
-# Updated: 2026-11-24
+# Updated: 2026-12-15
 # Open Source Under MIT license
 
 import json
@@ -62,6 +62,26 @@ def test_session_end_phrase_carries_counts():
     row["goals_sent"] = 6
     phrase = phrase_for(row)
     assert "5" in phrase and "6" in phrase
+
+
+def session_end_row(outcome, **extra):
+    row = {"event": "session_end", "outcome": outcome, "reached": 1, "goals_sent": 2}
+    return {**row, **extra}
+
+
+def test_session_end_phrase_carries_the_frontiers_left():
+    assert "6" in phrase_for(session_end_row("EXPLORED_DONE", frontiers_left=6))
+
+
+@pytest.mark.parametrize(
+    ("outcome", "count"),
+    [("EXPLORED_DONE", 0), ("EXPLORED_DONE", None), ("STOPPED", 6)],
+)
+def test_nothing_is_said_of_frontiers_when_none_are_left_or_it_was_stopped(
+    outcome, count
+):
+    plain = phrase_for(session_end_row(outcome))
+    assert phrase_for(session_end_row(outcome, frontiers_left=count)) == plain
 
 
 def test_unknown_outcome_raises():

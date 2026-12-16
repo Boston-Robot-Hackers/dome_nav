@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # look_pass.py — choose the next look at a settled frontier edge, once per edge (F47)
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-12-07
-# Updated: 2026-12-08
+# Updated: 2026-12-15
 # Open Source Under MIT license
 """The session side of F47: which settled edge to look at next, and when to stop.
 
@@ -24,6 +24,10 @@ edges. Edges are matched across ticks by centroid, since clusters are rebuilt
 from each new map. Marking happens when the look is chosen; a look whose goal
 then fails is not retried (its point is blacklisted by the node).
 
+look_rules says which edges count. look_pass takes every edge of a few cells, from
+up to 3 m; near_frontier_m alone takes only edges as big as a usable frontier, from
+that near.
+
 Caps: look_max_count looks, and none started more than look_max_s after the
 first. The clock is injected so tests need no real time.
 """
@@ -42,7 +46,7 @@ from dome_nav.frontier_explorer import (
     cell_to_world,
     clearance_field,
     cluster_outside_radius,
-    world_to_cell,
+    robot_path_field,
 )
 from dome_nav.frontier_params import FrontierTuning
 from dome_nav.look_points import (
@@ -52,7 +56,6 @@ from dome_nav.look_points import (
     find_look_point,
     sees_edge,
 )
-from dome_nav.path_distance import path_distance_field
 
 SAME_EDGE_M = 0.5  # a re-clustered edge whose centroid moved less is the same edge
 
@@ -99,12 +102,12 @@ class LookPass:
 
     def next_look(self, request: LookRequest) -> LookPoint | None:
         """The look to take now, or None; marks the edges it covers as looked at."""
-        if not request.tuning.look_pass or self.is_capped(request.tuning):
+        rules = look_rules(request.tuning)
+        if rules is None or self.is_capped(request.tuning):
             return None
         grid = look_grid(request)
         if grid is None:
             return None
-        rules = LookRules()
         edges = [
             edge
             for edge in request.clusters
@@ -159,6 +162,18 @@ class LookPass:
             self.first_look_s = self.clock()
 
 
+def look_rules(tuning: FrontierTuning) -> LookRules | None:
+    """Which edges get a look and from how far; None when looks are off."""
+    if tuning.look_pass:
+        return LookRules()
+    if tuning.near_frontier_m > 0.0:
+        return LookRules(
+            min_edge_cells=tuning.min_frontier_size,
+            max_look_dist_m=tuning.near_frontier_m,
+        )
+    return None
+
+
 def look_grid(request: LookRequest) -> LookGrid | None:
     """The tick's fields, reusing the normal pick's; None when the robot has no path."""
     ctx, tuning, scored = request.ctx, request.tuning, request.scored
@@ -167,12 +182,8 @@ def look_grid(request: LookRequest) -> LookGrid | None:
         clearance = clearance_field(ctx.map_data, ctx.map_info)
     path_field = scored.path_field
     if path_field is None:
-        path_field = path_distance_field(
-            ctx.map_data,
-            ctx.map_info,
-            world_to_cell(ctx.robot_xy, ctx.map_info),
-            clearance,
-            tuning.robot_radius / ctx.map_info.resolution,
+        path_field = robot_path_field(
+            ctx.map_data, ctx.map_info, ctx.robot_xy, clearance, tuning.robot_radius
         )
     if path_field is None:
         return None

@@ -6,21 +6,36 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Status when we left off (2026-12-14)
+### Status when we left off (2026-12-15)
 
-- **FIRST NEXT (user, 2026-12-14): go over the project's priorities** (the rank
-  file). Unranked: dome_nav I38, I39, I40, F56; dome2 F21; dome_viz F10 to F14.
-- **F37 is closed** (user, 2026-12-15): `LOW` is on by default in `dm explore`;
-  the can-on-its-side run and TF37.5 were dropped. See `history.md`.
-- **Runs `low6` and `low7` are done:** 9 of 10 and 8 of 9 goals. A can and a
-  6 cm block were marked and passed. `low6` grazed a post; the fix
-  (`yaw_goal_tolerance` 3.15, explore only) held in `low7`.
-- **TF37.4 is done:** the depth filter and its node have tests.
-- **Built, the user needs no more test drives: `dm nav2`, `dm slam`** (dome2 F21).
-  dome_nav's part (TF36.7) is built and checked by replay: unit `slam_localize`
-  and `--goals person`. `dm nav2` drove on `low5` (dome2 TF21.6): set the pose in
-  RViz at every start. `dm slam` and `dm save-map` worked on the robot (`viztest`).
-- **New:** I39, I40, F56 (low).
+- **FIRST NEXT (user): the test below.** It checks two things built 2026-12-15 and
+  not yet run: I42 (fewer, smaller depth clouds to Nav2) and I38 (a goal with no
+  route left is dropped).
+- **Run `i38`:** 13 of 16 goals, then Nav2 got the robot's position late and shut
+  itself down. Evidence, and what is not proven, in I42.
+
+**The test.** Ctrl-C any old stack first. No `VOICE=1`. Claude runs nothing on the Pi
+while the robot drives.
+
+```bash
+# pi, terminal 1
+dm explore MAP=i42
+# pi, terminal 2: each node's CPU and dropped packets
+python3 ~/ros2_ws/src/dome_nav/tools/load_log.py i42
+# pi, terminal 3
+ros2 bag record -s mcap -o ~/.dome/bags/i42 --topics /map /scan /odom /tf /tf_static /plan /local_costmap/costmap /global_costmap/costmap /cmd_vel /explore/status /explore/markers /dome_nav/events /rosout
+# vm
+dm station
+# pi, terminal 4: THE ROBOT MOVES
+dm explore-start
+```
+
+- **Shut a door** when the robot is about 2 m short of it, on a goal at least 3 m
+  past it. Pass: `unreachable` within about 10 s of the map showing the door.
+- **Put a can or small box in its path.** Pass: it still steers around it.
+- **Pass for I42:** Nav2 lives to the end, with no *"Unable to transform goal pose"*.
+  Then read `~/.dome/telemetry/load-<date>-i42.jsonl`: did Nav2's `dropped` rise?
+- **If the page shows no robot:** `nstat -az UdpRcvbufErrors` on the VM.
 
 **Goal:** a *hierarchical map* (rooms, doors, all obstacles), not faster
 exploration. Plan in `design-survey.md` (decisions §7); what is left is F51.
@@ -32,7 +47,7 @@ decides order across repos.
 
 **Approved**
 
-- **dome2 F21 (TF21.1, TF21.4, TF21.5):** see the status above.
+- **dome2 F21:** built and driven; what is left is in dome2's `current.md`.
 - **For both drives:** start commands in `notes.md`, *Launch*. Save the map by
   hand before Ctrl-C (`/dome_nav/save_map`; I30, F55).
 - **F53** (was F52): one explore run (`up1`) on the second floor, robot +
@@ -41,9 +56,6 @@ decides order across repos.
 
 **Ready, not approved**
 
-- **Nav2 loses the robot's position for seconds** (no issue file yet; not dome2
-  I02). *Theory:* depth clouds overflow the 208 KB UDP receive buffer. *Proposed:*
-  a larger `net.core.rmem_default`/`rmem_max`, with the user's sudo.
 - **F51, TF51.4 and TF51.6 (lidar half):** obstacle prototype by hand from
   a saved map. No robot needed.
 - **F36, TF36.3 (since approved, see the rank file):** nav mode on the explore config (was I13). Built offline,
@@ -68,9 +80,6 @@ decides order across repos.
 - **F49:** pick the distance and pocket size from `scratchpad/tf49/`.
 - **`expbegin.bash`, `expend.bash`, `expresume.bash`** post to `/intent`,
   which dome_nav no longer reads. Delete or keep?
-- **Rank file:** the voice items last (user,
-  2026-12-11). F50, F51, F53, F55, F56 and
-  I37 to I40 are unranked; dome2 F21 too.
 - **Carpet:** avoid it, drive differently on it, or only record it? (spec
   open decision 7.)
 - **ToF ring:** buy four VL53L8CX carriers for the sides and rear, or not.
@@ -111,12 +120,14 @@ decides order across repos.
 
 ### Open issues
 
-- **I38 (High, user):** the explorer keeps a goal it can no longer reach, then says
-  only "done" with frontiers left. Three fixes proposed, not planned.
+- **I38 (High, user):** the explorer kept a goal it could no longer reach. Built
+  2026-12-15; needs the test above. Its extra stops near frontiers may not be worth
+  keeping, and are lost if Nav2 is not ready.
 - **I39 (priority not set):** grazed a post while turning at a goal. Fixed; close
   it when the robot passes that post without a touch.
 - **I41 (High, user, 2026-12-15):** `write_config` empties its cached file
   before writing it; `dome_home()` is duplicated in dome_telemetry. Ranked 2nd.
+- **I42 (priority not set):** Nav2 gets positions late, then shuts down mid-run.
 - **I40 (priority not set):** stands still 0.65 m before a goal by the glass table.
 - **I37 (priority not set):** Nav2's container crashes or is killed at every
   stop.

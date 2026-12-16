@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # path_distance.py — drivable path length over the occupancy grid (F30)
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-12-01
-# Updated: 2026-12-01
+# Updated: 2026-12-15
 # Open Source Under MIT license
 """Path length from the robot to every cell it can drive to, on the SLAM map.
 
@@ -62,6 +62,25 @@ class PathField:
         if dist_cells == UNREACHED:
             return None
         return dist_cells * self.map_info.resolution
+
+    def is_near_reached(self, cell: tuple[int, int], radius_m: float) -> bool:
+        """True when a path reaches some cell within radius_m of (row, col) cell.
+
+        cell may lie outside the map, whose bounds change as it grows.
+        """
+        row, col = cell
+        radius_cells = radius_m / self.map_info.resolution
+        reach = math.floor(radius_cells)
+        return any(
+            self.length_m(near_row * self.map_info.width + near_col) is not None
+            for near_row in range(
+                max(0, row - reach), min(self.map_info.height, row + reach + 1)
+            )
+            for near_col in range(
+                max(0, col - reach), min(self.map_info.width, col + reach + 1)
+            )
+            if math.hypot(near_row - row, near_col - col) <= radius_cells
+        )
 
     def goal_cell(self, cell_index: int, inset_m: float) -> int:
         """The path cell inset_m back from a reached cell, toward the robot.

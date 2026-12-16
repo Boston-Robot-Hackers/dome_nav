@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_depth_cloud_node.py — what the depth cloud node marks on made-up floors
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-12-14
-# Updated: 2026-12-14
+# Updated: 2026-12-15
 # Open Source Under MIT license
 """The node is fed images of a floor with boxes and the robot's pose, through TF.
 
@@ -144,17 +144,48 @@ class TestWhatIsMarked:
             assert np.abs(points[:, 0] - 0.9).max() < 0.05
             assert np.abs(points[:, 1]).max() < 0.08
 
+    def test_thinned_marks_still_fill_every_costmap_cell(self, node):
+        def costmap_cells(points):
+            return {tuple(cell) for cell in np.floor(points / 0.05).astype(int)}
+
+        pose = RobotPose(0.03, 0.02, 0.2)
+        with patch("dome_nav.depth_cloud_node.MARK_SPACING_M", 0.0001):
+            every_mark = [show(node, i, pose, [UPRIGHT_CAN]) for i in range(5)][-1]
+        thinned = show(node, 5, pose, [UPRIGHT_CAN])
+        assert len(thinned) < len(every_mark)
+        assert costmap_cells(thinned) == costmap_cells(every_mark)
+
     def test_marks_stop_with_the_first_image_without_the_can(self, node):
         for i in range(5):
             show(node, i, STILL, [UPRIGHT_CAN])
         assert len(show(node, 5, STILL, [])) == 0
 
 
+class TestSendingFewerClouds:
+    @pytest.fixture(autouse=True)
+    def every_second_result(self, node):
+        place_camera_on_robot(node)
+        node.publish_every = 2
+
+    def test_only_every_second_result_is_sent(self, node):
+        for i in range(6):
+            show(node, i, STILL, [])
+        assert node.pub_points.publish.call_count == 3
+        assert node.pub_marks.publish.call_count == 3
+
+    def test_a_can_is_still_marked_from_the_fifth_image(self, node):
+        # All images count towards the five in a row, the unsent ones too.
+        for i in range(5):
+            show(node, i, STILL, [UPRIGHT_CAN])
+        assert node.pub_marks.publish.call_count == 3
+        assert len(cloud_points(node.pub_marks)) > 0
+
+
 class TestImagesAndPoses:
-    def test_every_reading_goes_out_for_clearing(self, node):
+    def test_every_second_reading_goes_out_for_clearing(self, node):
         place_camera_on_robot(node)
         show(node, 0, STILL, [UPRIGHT_CAN])
-        depth_mm = depth_image_mm(STILL, [UPRIGHT_CAN])
+        depth_mm = depth_image_mm(STILL, [UPRIGHT_CAN]).reshape(ROWS, COLUMNS)[::2, ::2]
         points_m = cloud_points(node.pub_points)
         assert 0 < np.count_nonzero(depth_mm) < depth_mm.size
         assert len(points_m) == np.count_nonzero(depth_mm)

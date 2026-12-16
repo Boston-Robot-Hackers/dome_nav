@@ -4,6 +4,18 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## I38 and I42 built; run `i38` (2026-12-15)
+
+- **I38:** each new map, the explorer checks that a path still ends within 0.3 m of
+  its goal, and drops it if not. Before ending it stops near usable frontiers it
+  cannot enter (`near_frontier_m`), and the ending says how many are left.
+  Replayed on `low5` to `low7`: only `low5`'s goal 16 is dropped, 45 s sooner.
+- **Run `i38`:** no door was shut, so the route check went untested. Nav2 shut down
+  mid-run; filed as I42.
+- **I42:** Nav2 is sent every second depth result, thinned, 229 KB to 48 KB a time.
+  New `tools/load_log.py`.
+- **The backlog was ranked** in dome2's rank file.
+
 ## F37 closed: depth marks for low obstacles, on by default (2026-12-15)
 
 - **`dm explore` now has `LOW` on** (dome2's Makefile; `LOW=0` turns it off),

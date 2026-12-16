@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # event_announcer_node.py — speak dome_nav's important events on /announcement
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-24
-# Updated: 2026-11-24
+# Updated: 2026-12-15
 # Open Source Under MIT license
 """Turn ``/dome_nav/events`` rows into short spoken phrases (F38).
 
@@ -59,6 +59,14 @@ def goal_result_phrase(row: dict) -> str:
     return f"Goal {goal_num} failed, {status}."
 
 
+def session_end_phrase(row: dict) -> str:
+    phrase = SESSION_END_PHRASES[row["outcome"]].format(**row)
+    count = row.get("frontiers_left")
+    if not count or row["outcome"] == "STOPPED":
+        return phrase
+    return f"{phrase} {count} {'frontier' if count == 1 else 'frontiers'} not reached."
+
+
 def phrase_for(row: dict) -> str | None:
     """Spoken phrase for one event row; None for events that aren't spoken."""
     event = row["event"]
@@ -71,7 +79,7 @@ def phrase_for(row: dict) -> str | None:
     if event == "goal_result":
         return goal_result_phrase(row)
     if event == "session_end":
-        return SESSION_END_PHRASES[row["outcome"]].format(**row)
+        return session_end_phrase(row)
     if event == "map_loaded":
         return f"Loaded map {row['map_name']}."
     return None

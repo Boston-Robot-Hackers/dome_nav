@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # depth_cloud_node.py — point clouds from the small depth image, for low obstacles
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-12-11
-# Updated: 2026-12-13
+# Updated: 2026-12-15
 # Open Source Under MIT license
 """Publish two clouds from dome_vision's small depth image (F37).
 
-- `/dome_nav/depth_points`: every reading. The local costmap clears with it.
+- `/dome_nav/depth_points`: every second reading of every second row. The local
+  costmap clears with it.
 - `/dome_nav/depth_marks`: only the readings inside the marking band that had
   another within `steady_tolerance_m` of the same place in the room in each of
   the last `frames_in_a_row` frames, and that form a patch showing at least
@@ -17,6 +18,11 @@
 
 The split is what removes the stray marks on an empty floor without letting
 the filter erase a real object: see `dome_nav.depth_filter`.
+
+The filter sees every image in full, but less is sent: only every
+`publish_every`-th result of each kind, and one mark per MARK_SPACING_M cube. Nav2
+takes both clouds through one small network buffer that it shares with the robot's
+position, and the full clouds were bigger than that buffer (I42).
 
 The band (`min_height_m`, `max_height_m`, `max_range_m`) repeats the limits
 of the costmap's marking source, `depth_mark`; keep the two the same.
@@ -48,6 +54,7 @@ from dome_nav.depth_filter import (
     heights_m,
     is_in_band,
     is_in_solid_patch,
+    one_per_cell,
     optical_points_m,
     rotation_matrix,
 )
@@ -58,6 +65,11 @@ XYZ_FIELDS = [
 ]
 POINT_BYTES = 12
 POSE_CHECK_PERIOD_S = 0.02
+# Clearing readings are then 2.6 cm apart at 1.5 m, still two to a costmap cell.
+CLEARING_STEP = 2
+# Half the costmap's 5 cm cell. Cubes are laid out in the room frame, as its cells
+# are, so a cell that had any mark keeps one.
+MARK_SPACING_M = 0.025
 
 
 def cloud_message(header, points_m: np.ndarray) -> PointCloud2:
@@ -91,6 +103,9 @@ class DepthCloudNode(Node):
         )
         min_patch_area_cm2 = self.declare_parameter("min_patch_area_cm2", 10.0).value
         self.min_patch_area_m2 = min_patch_area_cm2 / 10_000
+        self.publish_every = self.declare_parameter("publish_every", 1).value
+        self.image_count = 0
+        self.filtered_count = 0
         self.camera: CameraModel | None = None
         self.floor_directions: np.ndarray | None = None
         self.camera_height_m = 0.0
@@ -141,7 +156,13 @@ class DepthCloudNode(Node):
         )
         points_m = optical_points_m(depth_mm, self.camera)
         heights = heights_m(points_m, self.floor_directions[2], self.camera_height_m)
-        self.pub_points.publish(cloud_message(msg.header, points_m[depth_mm > 0]))
+        if self.image_count % self.publish_every == 0:
+            sparse = (slice(None, None, CLEARING_STEP),) * 2
+            has_reading = depth_mm[sparse] > 0
+            self.pub_points.publish(
+                cloud_message(msg.header, points_m[sparse][has_reading])
+            )
+        self.image_count += 1
         if self.waiting_readings is not None:
             self.get_logger().warning(
                 f"depth image marks nothing: no pose in {self.room_frame} for it yet",
@@ -167,11 +188,16 @@ class DepthCloudNode(Node):
         turn, shift = pose.rotation, pose.translation
         camera_to_room = rotation_matrix((turn.x, turn.y, turn.z, turn.w))
         room_points_m = points_m @ camera_to_room.T + [shift.x, shift.y, shift.z]
-        steady_points_m = points_m[self.steady_places.update(room_points_m)]
+        is_steady = self.steady_places.update(room_points_m)
+        self.filtered_count += 1
+        if (self.filtered_count - 1) % self.publish_every != 0:
+            return
+        steady_points_m = points_m[is_steady]
         is_solid = is_in_solid_patch(
             steady_points_m, self.floor_directions, self.camera, self.min_patch_area_m2
         )
-        self.pub_marks.publish(cloud_message(header, steady_points_m[is_solid]))
+        kept = one_per_cell(room_points_m[is_steady][is_solid], MARK_SPACING_M)
+        self.pub_marks.publish(cloud_message(header, steady_points_m[is_solid][kept]))
 
 
 def main():

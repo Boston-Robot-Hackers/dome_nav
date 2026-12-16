@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # depth_filter.py — depth image to points, and which of them may mark an obstacle
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-12-11
-# Updated: 2026-12-13
+# Updated: 2026-12-15
 # Open Source Under MIT license
 """The arithmetic behind the `depth_cloud` node (F37); no ROS here.
 
@@ -174,3 +174,10 @@ def is_in_solid_patch(
     pixel_area_m2 = points_m[:, 2] ** 2 / (camera.focal_x_px * camera.focal_y_px)
     patch_area_m2 = np.bincount(patch_of_point, weights=pixel_area_m2)
     return patch_area_m2[patch_of_point] >= min_area_m2
+
+
+def one_per_cell(points_m: np.ndarray, cell_m: float) -> np.ndarray:
+    """Indices of one point from each occupied cube of side cell_m, in (N, 3) points."""
+    cells = np.floor(points_m / cell_m).astype(np.int64)
+    _, first_indices = np.unique(cells, axis=0, return_index=True)
+    return first_indices

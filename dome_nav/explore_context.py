@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # explore_context.py — data types and protocol for pluggable exploration algorithms
 # Author: Pito Salas and Claude Code
-# Version: 6
+# Version: 7
 # Created: 2026-11-26
-# Updated: 2026-12-08
+# Updated: 2026-12-15
 # Open Source Under MIT license
 
 from collections.abc import Sequence
@@ -157,6 +157,8 @@ OPTIONAL_HOOKS = frozenset(
         "session_params",
         "decision_record",
         "goal_path_m",
+        "is_goal_reachable",
+        "frontiers_left",
         "start_session",
     }
 )
@@ -175,6 +177,8 @@ class ExploreAlgorithm(Protocol):
         session_params() -> dict
         decision_record() -> dict   (why the last goal was picked; F41)
         goal_path_m() -> float | None   (path length to the last goal)
+        is_goal_reachable(ctx, goal_xy) -> bool   (asked once per new map)
+        frontiers_left() -> int | None   (not reached, for the session's end)
         start_session()   (forget per-session state)
     Tuning params are declared by the node, not the algorithm: an algorithm with
     params sets a `tuning_cls` dataclass attribute (fields built with

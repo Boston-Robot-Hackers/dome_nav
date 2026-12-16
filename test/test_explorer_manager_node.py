@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_explorer_manager_node.py — unit tests for ExplorerManagerNode
 # Author: Pito Salas and Claude Code
-# Version: 13
+# Version: 14
 # Created: 2026-11-23
-# Updated: 2026-12-08
+# Updated: 2026-12-15
 # Open Source Under MIT license
 
 import inspect
@@ -1663,3 +1663,83 @@ def test_every_hook_name_the_node_calls_is_a_known_hook():
     called = set(re.findall(r'call_hook\(\s*"(\w+)"', source))
     assert called
     assert called <= OPTIONAL_HOOKS
+
+
+# --- the active goal's route is rechecked on each new map (I38) ---
+
+
+class RouteAlgorithm(MockAlgorithm):
+    def __init__(self, is_reachable):
+        super().__init__()
+        self.is_reachable = is_reachable
+        self.checked_goals = []
+
+    def is_goal_reachable(self, ctx, goal_xy):
+        self.checked_goals.append(goal_xy)
+        return self.is_reachable
+
+    def frontiers_left(self):
+        return 6
+
+
+def driving_node(node, algorithm):
+    node.algorithm = algorithm
+    node.robot_xy_in_map = MagicMock(return_value=(0.0, 0.0))
+    node.state = "EXPL"
+    send_goal_at(node, (3.0, 0.0))
+    node.goal_handle = MagicMock()
+    return node
+
+
+def test_goal_with_no_route_on_a_new_map_is_dropped_but_not_blacklisted(node):
+    driving_node(node, RouteAlgorithm(is_reachable=False))
+    handle = node.goal_handle
+    node.on_map(make_map())
+    node.advance_session()
+    handle.cancel_goal_async.assert_called_once()
+    assert node.has_active_goal is False
+    assert node.blacklist == set()
+    assert node.goals_failed == 1
+    row = node.telemetry.write_row.call_args.args[0]
+    assert (row["event"], row["status"]) == ("goal_result", "unreachable")
+
+
+def test_route_is_checked_once_per_map_and_not_on_the_goals_own_map(node):
+    algorithm = RouteAlgorithm(is_reachable=True)
+    driving_node(node, algorithm)
+    node.advance_session()
+    assert algorithm.checked_goals == []
+    node.on_map(make_map())
+    node.advance_session()
+    node.advance_session()
+    assert algorithm.checked_goals == [(3.0, 0.0)]
+    assert node.has_active_goal is True
+
+
+def test_goal_is_kept_when_the_algorithm_has_no_route_check(node):
+    driving_node(node, MockAlgorithm())
+    node.on_map(make_map())
+    node.advance_session()
+    assert node.has_active_goal is True
+
+
+def test_goal_that_ends_during_the_route_check_is_not_failed(node):
+    algorithm = RouteAlgorithm(is_reachable=False)
+    driving_node(node, algorithm)
+
+    def finish_goal(ctx, goal_xy):
+        node.clear_active_goal()
+        return False
+
+    algorithm.is_goal_reachable = finish_goal
+    node.on_map(make_map())
+    node.advance_session()
+    assert node.goals_failed == 0
+
+
+def test_session_end_carries_the_frontiers_left(node):
+    driving_node(node, RouteAlgorithm(is_reachable=True))
+    node.stop_exploring("DONE")
+    row = node.telemetry.write_row.call_args.args[0]
+    assert row["event"] == "session_end"
+    assert row["frontiers_left"] == 6

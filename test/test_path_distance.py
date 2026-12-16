@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_path_distance.py — path length over the grid, and its use in goal picks (F30)
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-12-01
-# Updated: 2026-12-03
+# Updated: 2026-12-15
 # Open Source Under MIT license
 
 import math
@@ -305,3 +305,19 @@ def test_only_an_unreached_frontier_is_settled_and_its_cells_counted():
 def test_reached_cells_are_not_counted_as_unreached():
     algorithm, _ = pick(two_room_ctx(), use_path_distance=True)
     assert NO_PATH not in algorithm.latest_scored.dropped
+
+
+# --- reaching near a cell (I38) ---
+
+
+def test_cell_behind_a_wall_is_near_reached_only_from_within_the_radius():
+    field, _ = field_for(["#######", "#..#..#", "#######"], (1, 1))
+    assert field.is_near_reached((1, 2), 0.0)
+    assert not field.is_near_reached((1, 4), 1.9)
+    assert field.is_near_reached((1, 4), 2.0)
+
+
+def test_a_cell_off_the_map_is_not_reached():
+    field, _ = field_for(open_room(5), (2, 2))
+    assert not field.is_near_reached((20, 20), 1.0)
+    assert not field.is_near_reached((-20, 2), 1.0)

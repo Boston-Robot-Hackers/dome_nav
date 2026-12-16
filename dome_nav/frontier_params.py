@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # frontier_params.py — frontier-algorithm-owned tuning params and ROS declaration
 # Author: Pito Salas and Claude Code
-# Version: 7
+# Version: 8
 # Created: 2026-11-26
-# Updated: 2026-12-13
+# Updated: 2026-12-15
 # Open Source Under MIT license
 
 from dataclasses import dataclass, fields
@@ -110,6 +110,15 @@ class FrontierParams:
         "Before ending, stop near each settled edge so the lidar can look in",
         important=True,
         dynamic=False,
+    )
+    near_frontier_m: float = tuning_field(
+        0.0,
+        "Before ending, stop at a spot within this distance (m) of each usable "
+        "frontier no goal reaches, where the lidar can see it; 0 = off. "
+        "look_pass, which covers more, replaces it",
+        important=True,
+        dynamic=False,
+        min_value=0.0,
     )
     look_max_count: int = tuning_field(
         15,
