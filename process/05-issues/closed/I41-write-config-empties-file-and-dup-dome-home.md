@@ -43,3 +43,15 @@ here as one issue (user, 2026-12-15).
 - **(2)** Keep one definition. dome_telemetry should not depend on
   dome_nav, so it needs a shared home (a small common module) or a decision
   to leave both copies with a comment. This needs the user's decision.
+
+## Resolution (2026-12-17)
+
+Fixed by dome2's TF23.3, with the new `dome_common` package:
+
+- **(1)** `write_config` uses `dome_common.files.write_text_safely`, which writes
+  a new file and swaps it in. dome_semantic saves its map the same way.
+- **(2)** `dome_home()` is defined once, in `dome_common.files`. dome_nav,
+  dome_semantic, dome_telemetry and dome2 use it.
+
+Tests: `dome_common/test/test_files.py`, and
+`test_a_reader_of_the_same_config_is_not_cut_off` here.

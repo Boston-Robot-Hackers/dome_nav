@@ -3,17 +3,16 @@
 # Requires a saved map at ~/.dome/slam_maps/basement1.yaml (built with
 # the slam unit, robot.launch.py --unit slam).
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-23
-# Updated: 2026-11-23
+# Updated: 2026-12-17
 # Open Source Under MIT license
 
 import os
 
 from ament_index_python.packages import get_package_share_directory
 from better_launch import BetterLaunch, launch_this
-
-from dome_nav.utils import dome_home
+from dome_common.files import dome_home
 
 
 @launch_this(ui=True)

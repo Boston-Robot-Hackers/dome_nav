@@ -1,20 +1,16 @@
 #!/usr/bin/env python3
 # utils.py — shared launch utilities for dome_nav
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-12-07
-# Updated: 2026-12-10
+# Updated: 2026-12-17
 # Open Source Under MIT license
 
 import hashlib
 import os
 
 import yaml
-
-
-def dome_home() -> str:
-    """Return DOME_HOME path, expanding ~ if needed."""
-    return os.path.expanduser(os.environ.get("DOME_HOME", "~/.dome"))
+from dome_common.files import dome_home, write_text_safely
 
 
 def available_worlds(worlds_dir: str) -> list[str]:
@@ -65,6 +61,6 @@ def write_config(data: dict) -> str:
     blob = yaml.dump(data, default_flow_style=False, sort_keys=False)
     digest = hashlib.sha1(blob.encode()).hexdigest()[:16]
     path = os.path.join(cache_dir, f"{digest}.yaml")
-    with open(path, "w") as f:
-        f.write(blob)
+    # Another launch with the same config may be reading this very file (I41).
+    write_text_safely(path, blob)
     return path

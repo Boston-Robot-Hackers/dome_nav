@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_utils_pure.py — pure unit tests for dome_nav.utils config writing
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-12-07
-# Updated: 2026-12-10
+# Updated: 2026-12-17
 # Open Source Under MIT license
 
 from pathlib import Path
@@ -53,6 +53,17 @@ def test_repeated_identical_writes_do_not_accumulate(monkeypatch, tmp_path):
         write_config({"same": "config"})
     files = list((tmp_path / "launch_cache").iterdir())
     assert len(files) == 1
+
+
+def test_a_reader_of_the_same_config_is_not_cut_off(monkeypatch, tmp_path):
+    """I41: a second launch with the same config used to empty the file first."""
+    monkeypatch.setenv("DOME_HOME", str(tmp_path))
+    data = {"x": 1}
+    with open(write_config(data)) as reader:
+        first_file = Path(reader.name).stat().st_ino
+        write_config(data)
+        assert Path(reader.name).stat().st_ino != first_file  # replaced, not emptied
+        assert yaml.safe_load(reader) == data
 
 
 # --- world selection ---

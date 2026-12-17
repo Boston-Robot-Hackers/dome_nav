@@ -2,18 +2,18 @@
 # robot_explore.launch.py — SLAM + Nav2 stack + frontier exploration for autonomous
 # map building
 # Author: Pito Salas and Claude Code
-# Version: 4
+# Version: 5
 # Created: 2026-11-23
-# Updated: 2026-12-15
+# Updated: 2026-12-17
 # Open Source Under MIT license
 
 import os
 
 from ament_index_python.packages import get_package_share_directory
 from better_launch import BetterLaunch, launch_this
+from dome_common.files import dome_home
 
 from dome_nav.launch_units import EXPLORER_PARAMS
-from dome_nav.utils import dome_home
 
 
 @launch_this(ui=True)

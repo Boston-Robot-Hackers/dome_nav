@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # slam_manager_node.py — lifecycle node: watches /map, persists slam_toolbox pose graph
 # Author: Pito Salas and Claude Code
-# Version: 4
+# Version: 5
 # Created: 2026-11-24
-# Updated: 2026-12-13
+# Updated: 2026-12-17
 # Open Source Under MIT license
 
 import os
@@ -11,6 +11,7 @@ import signal
 import threading
 
 import rclpy
+from dome_common.files import dome_home
 from nav_msgs.msg import OccupancyGrid
 from rclpy.lifecycle import LifecycleNode, LifecycleState, TransitionCallbackReturn
 from rclpy.signals import SignalHandlerOptions
@@ -21,7 +22,6 @@ from std_srvs.srv import Trigger
 from dome_nav.explore_events import EventEmitter, EventPublisher
 from dome_nav.explore_telemetry import TelemetryWriter
 from dome_nav.map_files import MapGrid, write_map_files
-from dome_nav.utils import dome_home
 
 SAVE_MAP_SERVICE = "/dome_nav/save_map"
 # How often main() looks for a stop signal between callbacks.

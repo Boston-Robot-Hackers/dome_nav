@@ -6,13 +6,14 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Status when we left off (2026-12-15)
+### Status when we left off (2026-12-17)
 
+- **`dome_home()` and file writing moved to the new package `dome_common`** (I41
+  closed; dome2's TF23.3). Build it with this package. Exploration and slam logs
+  now follow `DOME_HOME` too. Not yet run on the robot.
 - **FIRST NEXT (user): the test below.** It checks two things built 2026-12-15 and
   not yet run: I42 (fewer, smaller depth clouds to Nav2) and I38 (a goal with no
   route left is dropped).
-- **Run `i38`:** 13 of 16 goals, then Nav2 got the robot's position late and shut
-  itself down. Evidence, and what is not proven, in I42.
 
 **The test.** Ctrl-C any old stack first. No `VOICE=1`. Claude runs nothing on the Pi
 while the robot drives.
@@ -109,14 +110,7 @@ decides order across repos.
 
 ### Deferred (`deferred/` in `03-features/` and `05-issues/`)
 
-- **F54** (user, 2026-12-15): colour clutter marks, too many false positives
-  (tape, a rug, the carpet beside a shoe). Code stays, off by default.
-- **F49 (low):** frontier cleanup, stopped at TF49.1.
-- **F47:** look at narrow openings. Code for TF47.0–TF47.3 and TF47.7 is
-  in, untested; `look_pass` off. F51's *not entered* doors need its list.
-- **F29:** BackUp escape, the start-wedge cure.
-- **F43:** `domelog` plug-in; waits on `dome_telemetry` F04.
-- **I35 (low):** a goal at the map's edge floods the log with NavFn errors.
+F54, F49, F47, F29, F43 and I35. The reason is in each file.
 
 ### Open issues
 
@@ -125,9 +119,8 @@ decides order across repos.
   keeping, and are lost if Nav2 is not ready.
 - **I39 (priority not set):** grazed a post while turning at a goal. Fixed; close
   it when the robot passes that post without a touch.
-- **I41 (High, user, 2026-12-15):** `write_config` empties its cached file
-  before writing it; `dome_home()` is duplicated in dome_telemetry. Ranked 3rd.
 - **I42 (ranked 1st, user, 2026-12-16):** Nav2 gets positions late, then shuts down mid-run.
+- **I43 (priority not set):** ends `EXPLORED_DONE` when an object blocks the only way out.
 - **I44 (priority not set):** slam matched one room to the next and folded the map. Loop
   closing is now off, and `firstfloor3` came out good. Left: lidar stamps 0.1 s late.
 - **I45 (priority not set):** the collision monitor held the robot by a sofa for 52 s,

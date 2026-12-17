@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # build_rooms.py — write the rooms-and-doors file and picture of a saved map (F48)
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-12-08
-# Updated: 2026-12-15
+# Updated: 2026-12-17
 # Open Source Under MIT license
 #
 # Usage:
@@ -25,18 +25,17 @@ import yaml
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from dome_common.files import dome_home
+
 from dome_nav.room_builder import build_rooms, product_document
 from dome_nav.room_map import load_saved_map
 from dome_nav.room_picture import draw_rooms
-from dome_nav.utils import dome_home
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("map_name", help="name of a saved map, without extension")
-    parser.add_argument(
-        "--maps-dir", type=Path, default=Path(dome_home()) / "slam_maps"
-    )
+    parser.add_argument("--maps-dir", type=Path, default=dome_home() / "slam_maps")
     parser.add_argument("--out-dir", type=Path, help="default: the maps directory")
     args = parser.parse_args()
     out_dir = args.out_dir or args.maps_dir
@@ -45,7 +44,8 @@ def main():
     except FileNotFoundError as error:
         sys.exit(f"Map {args.map_name} cannot be built: {error}")
     product = build_rooms(saved)
-    document = product_document(product, datetime.date.today().isoformat())
+    today = datetime.datetime.now().astimezone().date()
+    document = product_document(product, today.isoformat())
     yaml_path = out_dir / f"{args.map_name}.rooms.yaml"
     yaml_path.write_text(yaml.safe_dump(document, sort_keys=False))
     picture_path = out_dir / f"{args.map_name}.rooms.png"

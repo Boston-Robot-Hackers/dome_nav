@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # load_log.py — record each ROS node's CPU and dropped packets once a second (I42)
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-12-15
-# Updated: 2026-12-15
+# Updated: 2026-12-17
 # Open Source Under MIT license
 """Say which came first when Nav2 falls behind: dropped packets or a full CPU.
 
@@ -28,6 +28,8 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
+
+from dome_common.files import dome_home
 
 PROC = Path("/proc")
 PERIOD_S = 1.0
@@ -125,9 +127,8 @@ class LoadSampler:
 def main():
     if len(sys.argv) != 2:
         sys.exit("usage: load_log.py <run name>")
-    home = Path(os.environ.get("DOME_HOME", Path.home() / ".dome"))
     date = datetime.now().astimezone().date()
-    path = home / "telemetry" / f"load-{date}-{sys.argv[1]}.jsonl"
+    path = dome_home() / "telemetry" / f"load-{date}-{sys.argv[1]}.jsonl"
     print(f"Writing {path}. Ctrl-C to stop.")
     sampler = LoadSampler()
     count = 0

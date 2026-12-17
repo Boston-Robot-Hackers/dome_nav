@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # launch_units — dome_nav's separately placeable launch units (F36)
 # Author: Pito Salas and Claude Code
-# Version: 13
+# Version: 14
 # Created: 2026-11-23
-# Updated: 2026-12-15
+# Updated: 2026-12-17
 # Open Source Under MIT license
 """The nodes each dome_nav launch unit starts, shared by both launch files.
 
@@ -48,8 +48,9 @@ framework and tests with a fake.
 import os
 from dataclasses import dataclass
 
+from dome_common.files import dome_home
+
 from dome_nav.merged_configs import localize_params, person_goal_params
-from dome_nav.utils import dome_home
 
 # ROS severities for the noisy upstream stacks (F38); dome_nav's own nodes stay
 # at INFO, where only important events are logged.

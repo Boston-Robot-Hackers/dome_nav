@@ -4,6 +4,11 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## I41 closed (2026-12-17)
+
+- `write_config` swaps its file in, in one step, and `dome_home()` has one
+  definition, both in `dome_common` (dome2's TF23.3).
+
 ## I38 and I42 built; run `i38` (2026-12-15)
 
 - **I38:** each new map, the explorer checks that a path still ends within 0.3 m of

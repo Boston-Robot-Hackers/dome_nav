@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_telemetry.py — unit tests for explore_telemetry names, rows and writer
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-24
-# Updated: 2026-12-02
+# Updated: 2026-12-17
 # Open Source Under MIT license
 
 import json
@@ -17,14 +17,14 @@ from dome_nav.explore_telemetry import (
     build_telemetry_filename,
 )
 
-FIXED_NOW = datetime(2026, 7, 10, 14, 5, 9)
+FIXED_NOW = datetime(2026, 7, 10, 14, 5, 9)  # noqa: DTZ001 (logs have no offset)
 TELEMETRY_DIR = "/fake/.dome/telemetry"
 
 
 def build_name(source, map_name, existing=()):
     existing_paths = {f"{TELEMETRY_DIR}/{name}" for name in existing}
     with (
-        patch("dome_nav.explore_telemetry.os.path.expanduser", return_value="/fake"),
+        patch.dict("os.environ", DOME_HOME="/fake/.dome"),
         patch(
             "dome_nav.explore_telemetry.os.path.exists",
             side_effect=lambda path: path in existing_paths,
@@ -79,7 +79,8 @@ def test_writer_appends_json_lines(tmp_path):
         writer.write_row(build_row("explore", "session_end", {"reason": "DONE"}))
         writer.close()
     assert os.path.dirname(writer.path) == str(tmp_path)
-    lines = [json.loads(line) for line in open(writer.path)]
+    with open(writer.path) as log:
+        lines = [json.loads(line) for line in log]
     assert [line["event"] for line in lines] == ["session_start", "session_end"]
     assert lines[0] == first
 
@@ -99,3 +100,12 @@ def test_closing_an_unused_writer_creates_nothing(tmp_path):
         writer = TelemetryWriter(source="explore", map_name="m1")
     writer.close()
     assert not os.path.exists(writer.path)
+
+
+def test_files_go_under_dome_home(monkeypatch, tmp_path):
+    monkeypatch.setenv("DOME_HOME", str(tmp_path))
+    writer = TelemetryWriter("slam")
+    writer.write_row({"event": "x"})
+    writer.close()
+    assert os.path.dirname(writer.path) == str(tmp_path / "telemetry")
+    assert os.path.exists(writer.path)

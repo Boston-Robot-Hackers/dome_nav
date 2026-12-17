@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # explore_telemetry.py — JSONL telemetry writer for dome_nav sessions
 # Author: Pito Salas and Claude Code
-# Version: 2
+# Version: 3
 # Created: 2026-11-24
-# Updated: 2026-12-02
+# Updated: 2026-12-17
 # Open Source Under MIT license
-"""JSON-lines telemetry under ``~/.dome/telemetry/`` (DOME convention, F38).
+"""JSON-lines telemetry under ``<DOME_HOME>/telemetry/`` (DOME convention, F38).
 
 File name: ``<source>-<YYYY-MM-DD>[-<map>][-N].jsonl``; ``-N`` only on
 collision. Every row carries ``source``, ``event``, ``stamp`` (ISO local wall
@@ -18,9 +18,11 @@ import re
 import time
 from datetime import datetime
 
+from dome_common.files import dome_home
+
 
 def telemetry_dir() -> str:
-    return os.path.join(os.path.expanduser("~"), ".dome", "telemetry")
+    return os.path.join(dome_home(), "telemetry")
 
 
 class TelemetryWriter:
@@ -47,7 +49,9 @@ class TelemetryWriter:
 
 
 def build_row(source: str, event: str, fields: dict, now: datetime | None = None):
-    stamp = (now or datetime.now()).isoformat(timespec="milliseconds")
+    # Local time with no offset: the format of every log written so far.
+    local_now = now or datetime.now().astimezone().replace(tzinfo=None)
+    stamp = local_now.isoformat(timespec="milliseconds")
     return {
         "source": source,
         "event": event,
@@ -61,7 +65,7 @@ def build_telemetry_filename(
     source: str, map_name: str, now: datetime | None = None
 ) -> str:
     """Return a unique ``<source>-<date>[-<map>][-N].jsonl`` name in telemetry_dir."""
-    date_str = (now or datetime.now()).strftime("%Y-%m-%d")
+    date_str = (now or datetime.now().astimezone()).strftime("%Y-%m-%d")
     safe_map = re.sub(r"[^a-zA-Z0-9_]", "_", map_name)[:32]
     stem = f"{source}-{date_str}" + (f"-{safe_map}" if safe_map else "")
     candidate = f"{stem}.jsonl"
