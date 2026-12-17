@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_slam_manager.py — unit tests for SlamManagerNode lifecycle (mock ROS2)
 # Author: Pito Salas and Claude Code
-# Version: 4
+# Version: 5
 # Created: 2026-11-24
-# Updated: 2026-12-13
+# Updated: 2026-12-17
 # Open Source Under MIT license
 
 import os
@@ -14,6 +14,7 @@ import pytest
 import rclpy
 from nav_msgs.msg import OccupancyGrid
 from rclpy.signals import SignalHandlerOptions
+from slam_toolbox.srv import SerializePoseGraph
 from std_srvs.srv import Trigger
 
 
@@ -24,13 +25,21 @@ def ros():
     rclpy.shutdown()
 
 
+def save_answer(result=SerializePoseGraph.Response.RESULT_SUCCESS) -> MagicMock:
+    """The future of a save that slam_toolbox has answered with `result`."""
+    future = MagicMock()
+    future.result.return_value = SerializePoseGraph.Response(result=result)
+    return future
+
+
 @pytest.fixture
 def node(ros):
-    from dome_nav.slam_manager_node import SlamManagerNode
+    from dome_nav.slam_manager_node import Load, SlamManagerNode
 
     writer = MagicMock(source="slam", path="/fake.jsonl")
     with patch("dome_nav.slam_manager_node.TelemetryWriter", return_value=writer):
         n = SlamManagerNode()
+    n.load = Load.NOTHING_SAVED
     n.trigger_configure()
     yield n
     n.destroy_node()
@@ -143,15 +152,13 @@ def emitted_events(node):
 def test_on_save_done_emits_save_failed_on_future_none(node):
     future = MagicMock()
     future.result.return_value = None
-    node.on_save_done(future)
+    node.on_save_done(node.save_path, future)
     assert emitted_events(node) == ["map_save_failed"]
 
 
 def test_on_save_done_emits_map_saved(node):
     node.export_legacy_map = False
-    future = MagicMock()
-    future.result.return_value = MagicMock()
-    node.on_save_done(future)
+    node.on_save_done(node.save_path, save_answer())
     assert emitted_events(node) == ["map_saved"]
 
 
@@ -195,9 +202,10 @@ def test_map_files_follow_a_saved_pose_graph(
     node.map_persist_path = str(tmp_path / "kitchen")
     node.export_legacy_map = is_export_on
     node.latest_map = small_map()
-    future = MagicMock()
-    future.result.return_value = MagicMock() if is_pose_graph_saved else None
-    node.on_save_done(future)
+    future = save_answer()
+    if not is_pose_graph_saved:
+        future.result.return_value = None
+    node.on_save_done(node.save_path, future)
     assert (tmp_path / "kitchen.pgm").exists() is is_written
     assert (tmp_path / "kitchen.yaml").exists() is is_written
 
@@ -207,7 +215,7 @@ def test_shutdown_save_has_written_the_map_files_when_it_returns(node, tmp_path)
     node.map_persist_path = str(tmp_path / "kitchen")
     node.latest_map = small_map()
     node.serialize_client.service_is_ready = MagicMock(return_value=True)
-    node.serialize_client.call_async = MagicMock()
+    node.serialize_client.call_async = MagicMock(return_value=save_answer())
     with patch("dome_nav.slam_manager_node.rclpy.spin_until_future_complete"):
         node.save_map_sync()
     assert (tmp_path / "kitchen.pgm").exists()
@@ -322,3 +330,58 @@ def test_shutdown_save_waits_less_than_the_launcher_does(node):
         node.save_map_sync()
     assert spin.call_args.kwargs["timeout_sec"] <= 2.0
     node.on_save_done.assert_called_once()
+
+
+# --- I47: a saved map is never replaced by a run that does not continue it ---
+
+
+def saved_paths(node):
+    return [
+        call.args[0].filename
+        for call in node.serialize_client.call_async.call_args_list
+    ]
+
+
+def with_saved_map(node, tmp_path, is_load_service_up):
+    """A node asked to continue the saved map `kitchen`."""
+    from dome_nav.slam_manager_node import Load
+
+    (tmp_path / "kitchen.posegraph").write_text("a whole house")
+    node.map_persist_path = str(tmp_path / "kitchen")
+    node.load = Load.PENDING
+    node.deserialize_client.wait_for_service = MagicMock(
+        return_value=is_load_service_up
+    )
+    node.deserialize_client.call_async = MagicMock()
+    node.serialize_client.wait_for_service = MagicMock(return_value=True)
+    node.serialize_client.call_async = MagicMock()
+    node.load_map_if_exists()
+
+
+def test_after_a_failed_load_the_run_saves_under_another_name(node, tmp_path):
+    with_saved_map(node, tmp_path, is_load_service_up=False)
+    node.on_map(OccupancyGrid())
+    (path,) = saved_paths(node)
+    assert path != node.map_persist_path
+
+
+def test_no_save_starts_by_itself_while_the_load_is_unanswered(node, tmp_path):
+    with_saved_map(node, tmp_path, is_load_service_up=True)
+    node.on_map(OccupancyGrid())
+    assert saved_paths(node) == []
+    assert node.save_path != node.map_persist_path
+
+
+def test_a_continued_map_keeps_its_name(node, tmp_path):
+    with_saved_map(node, tmp_path, is_load_service_up=True)
+    node.on_load_done(MagicMock())
+    node.on_map(OccupancyGrid())
+    assert saved_paths(node) == [node.map_persist_path]
+
+
+def test_a_write_slam_toolbox_could_not_do_is_a_failed_save(node):
+    failed = SerializePoseGraph.Response.RESULT_FAILED_TO_WRITE_FILE
+    node.write_latest_map = MagicMock()
+    node.on_save_done(node.save_path, save_answer(failed))
+    assert emitted_events(node) == ["map_save_failed"]
+    node.write_latest_map.assert_not_called()

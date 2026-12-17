@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # map_files.py — write an occupancy grid as the .pgm and .yaml map_server reads
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-12-13
-# Updated: 2026-12-13
+# Updated: 2026-12-17
 # Open Source Under MIT license
 """Write a map as Nav2's `map_saver_cli` does, without starting that program.
 
@@ -25,6 +25,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
+from dome_common.files import write_bytes_safely, write_text_safely
 
 FREE_MAX = 25
 OCCUPIED_MIN = 65
@@ -66,7 +67,6 @@ def yaml_text(grid: MapGrid, image_name: str) -> str:
 
 def write_map_files(path_stem: str, grid: MapGrid) -> None:
     """Write `<path_stem>.pgm` and `<path_stem>.yaml`, replacing older ones."""
-    with open(f"{path_stem}.pgm", "wb") as picture:
-        picture.write(pgm_bytes(grid))
-    with open(f"{path_stem}.yaml", "w", encoding="utf-8") as description:
-        description.write(yaml_text(grid, f"{os.path.basename(path_stem)}.pgm"))
+    write_bytes_safely(f"{path_stem}.pgm", pgm_bytes(grid))
+    image_name = f"{os.path.basename(path_stem)}.pgm"
+    write_text_safely(f"{path_stem}.yaml", yaml_text(grid, image_name))

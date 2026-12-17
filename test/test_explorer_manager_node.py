@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_explorer_manager_node.py — unit tests for ExplorerManagerNode
 # Author: Pito Salas and Claude Code
-# Version: 14
+# Version: 15
 # Created: 2026-11-23
-# Updated: 2026-12-15
+# Updated: 2026-12-17
 # Open Source Under MIT license
 
 import inspect
@@ -100,6 +100,21 @@ def make_map():
     return OccupancyGrid()
 
 
+def accept_goals(node):
+    """Make Nav2 a fake that accepts every goal at once and never finishes it."""
+    node.nav_client.server_is_ready = MagicMock(return_value=True)
+    response = MagicMock()
+    response.result.return_value = MagicMock(accepted=True)
+    response.add_done_callback = lambda callback: callback(response)
+    node.nav_client.send_goal_async = MagicMock(return_value=response)
+
+
+def begin_goal(node):
+    """Have a goal under way, without the bookkeeping of send_nav_goal."""
+    accept_goals(node)
+    node.nav_goal.send("goal", MagicMock(), MagicMock())
+
+
 # --- ExploreArea session transitions (F35 T07) ---
 
 
@@ -134,7 +149,6 @@ def test_start_session_sets_map_name(node):
 
 def test_stop_exploring_sets_idle(node):
     node.state = "EXPL"
-    node.goal_handle = None
     node.stop_exploring("IDLE")
     assert node.state == "IDLE"
 
@@ -377,6 +391,7 @@ def test_goal_sent_and_result_are_published(node):
     node.events_pub.publisher.publish = MagicMock()
     node.nav_client.server_is_ready = MagicMock(return_value=True)
     node.nav_client.send_goal_async = MagicMock()
+    node.state = "EXPL"
     node.robot_xy_in_map = MagicMock(return_value=(0.0, 0.0))
     node.send_nav_goal((1.0, 0.0), (0.0, 0.0))
     node.write_goal_result((1.0, 0.0), (1.0, 0.0), "reached", 3.0)
@@ -438,32 +453,29 @@ def test_feedback_frontiers_remaining_zero_without_hook(node):
 
 
 def test_timeout_not_expired_does_nothing(node):
-    node.has_active_goal = True
+    begin_goal(node)
     node.goal_start_time = time.monotonic()
     node.goal_timeout_s = 30.0
-    node.goal_handle = MagicMock()
     node.current_goal_xy = (0.7, 0.0)
     node.check_goal_timeout()
-    node.goal_handle.cancel_goal_async.assert_not_called()
-    assert node.has_active_goal is True
+    node.nav_goal.handle.cancel_goal_async.assert_not_called()
+    assert node.nav_goal.is_active is True
 
 
 def test_timeout_expired_cancels_goal(node):
-    node.has_active_goal = True
+    begin_goal(node)
     node.goal_start_time = 0.0
     node.goal_timeout_s = 30.0  # ancient → always expired
-    mock_handle = MagicMock()
-    node.goal_handle = mock_handle
+    mock_handle = node.nav_goal.handle
     node.current_goal_xy = (4.7, 5.0)
     node.check_goal_timeout()
     mock_handle.cancel_goal_async.assert_called_once()
 
 
 def test_timeout_expired_blacklists_goal(node):
-    node.has_active_goal = True
+    begin_goal(node)
     node.goal_start_time = 0.0
     node.goal_timeout_s = 30.0
-    node.goal_handle = MagicMock()
     node.current_goal_xy = (4.7, 5.0)
     node.blacklist = set()
     node.check_goal_timeout()
@@ -471,22 +483,20 @@ def test_timeout_expired_blacklists_goal(node):
 
 
 def test_timeout_expired_clears_active_state(node):
-    node.has_active_goal = True
+    begin_goal(node)
     node.goal_start_time = 0.0
     node.goal_timeout_s = 30.0
-    node.goal_handle = MagicMock()
     node.current_goal_xy = (0.7, 0.0)
     node.check_goal_timeout()
-    assert node.has_active_goal is False
+    assert node.nav_goal.is_active is False
     assert node.goal_start_time is None
     assert node.current_goal_xy is None
 
 
 def test_timeout_result_carries_robot_position(node):
-    node.has_active_goal = True
+    begin_goal(node)
     node.goal_start_time = 0.0
     node.goal_timeout_s = 30.0
-    node.goal_handle = MagicMock()
     node.current_goal_xy = (4.7, 5.0)
     node.robot_xy_in_map = MagicMock(return_value=(1.25, -0.5))
     node.check_goal_timeout()
@@ -499,8 +509,8 @@ def test_timeout_result_carries_robot_position(node):
 
 
 def send_goal_at(node, goal_xy):
-    node.nav_client.server_is_ready = MagicMock(return_value=True)
-    node.nav_client.send_goal_async = MagicMock()
+    node.state = "EXPL"
+    accept_goals(node)
     node.send_nav_goal(goal_xy, (0.0, 0.0))
 
 
@@ -521,22 +531,20 @@ def test_goal_sent_row_carries_timeout(node):
 
 def test_far_goal_survives_past_old_fixed_timeout(node):
     send_goal_at(node, (3.0, 0.0))  # ceiling 60 s
-    node.goal_handle = MagicMock()
     node.goal_start_time = time.monotonic() - 26.0
     node.check_goal_timeout()
-    assert node.has_active_goal is True
+    assert node.nav_goal.is_active is True
     node.goal_start_time = time.monotonic() - 61.0
     node.check_goal_timeout()
-    assert node.has_active_goal is False
+    assert node.nav_goal.is_active is False
 
 
 def test_stuck_still_ends_goal_before_its_timeout(node):
     send_goal_at(node, (3.0, 0.0))
-    node.goal_handle = MagicMock()
     node.robot_xy_in_map = MagicMock(return_value=(0.0, 0.0))
     node.last_progress_time = time.monotonic() - (node.STUCK_T_S + 1.0)
     node.check_stuck()
-    assert node.has_active_goal is False
+    assert node.nav_goal.is_active is False
 
 
 # --- the ceiling uses the path length when the algorithm gives one (F30) ---
@@ -601,7 +609,7 @@ def test_decision_write_failure_does_not_stop_exploration(node):
     node.decisions.write.side_effect = OSError("disk full")
     node.algorithm = MockAlgorithm(GoalDecision.new_goal((1.0, 2.0)))
     node.find_and_send_goal()
-    assert node.has_active_goal is True
+    assert node.nav_goal.is_active is True
 
 
 # --- publish_status JSON shape ---
@@ -947,10 +955,9 @@ def test_unknown_explore_algorithm_param_falls_back_to_frontier(ros):
 
 
 def test_timeout_increments_goals_failed(node):
-    node.has_active_goal = True
+    begin_goal(node)
     node.goal_start_time = 0.0
     node.goal_timeout_s = 30.0
-    node.goal_handle = MagicMock()
     node.current_goal_xy = (4.7, 5.0)
     node.goals_failed = 0
     node.check_goal_timeout()
@@ -958,10 +965,9 @@ def test_timeout_increments_goals_failed(node):
 
 
 def test_stuck_increments_goals_failed(node):
-    node.has_active_goal = True
+    begin_goal(node)
     node.goal_start_time = 0.0
     node.goal_timeout_s = 30.0
-    node.goal_handle = MagicMock()
     node.current_goal_xy = (5.0, 0.0)
     node.robot_xy_in_map = lambda: (0.0, 0.0)
     node.best_dist_to_goal = 5.0
@@ -976,10 +982,9 @@ def test_stuck_increments_goals_failed(node):
 
 
 def make_stuck(node, goal_xy, robot_xy):
-    node.has_active_goal = True
+    begin_goal(node)
     node.goal_start_time = 0.0
     node.goal_timeout_s = 30.0
-    node.goal_handle = MagicMock()
     node.current_goal_xy = goal_xy
     node.robot_xy_in_map = lambda: robot_xy
     node.best_dist_to_goal = math.dist(robot_xy, goal_xy)  # no progress made
@@ -1012,10 +1017,12 @@ def test_wedge_streak_resets_on_reached_goal(node):
     make_stuck(node, (5.0, 0.0), (1.0, 1.0))
     make_stuck(node, (6.0, 0.0), (1.0, 1.0))
     assert node.stuck_streak == 2
-    node.has_active_goal = True
+    begin_goal(node)
     node.current_goal_xy = (2.0, 2.0)
     node.goal_start_time = time.monotonic()
-    node.on_goal_result(goal_result_future(GoalStatus.STATUS_SUCCEEDED), xy=(2.0, 2.0))
+    node.on_goal_result(
+        (2.0, 2.0), time.monotonic(), goal_result(GoalStatus.STATUS_SUCCEEDED)
+    )
     assert node.stuck_streak == 0
     assert node.state == "EXPL"
 
@@ -1024,74 +1031,93 @@ def test_wedge_streak_resets_on_reached_goal(node):
 
 
 def test_rejected_goal_clears_all_active_state(node):
-    node.has_active_goal = True
-    node.current_goal_xy = (3.0, 4.0)
-    node.goal_start_time = time.monotonic()
+    send_goal_at(node, (3.0, 4.0))
+    node.nav_goal.cancel()
     node.latest_global_costmap = None
     node.robot_xy_in_map = lambda: None
-    future = MagicMock()
-    future.result.return_value.accepted = False
-    node.on_goal_accepted(future, xy=(3.0, 4.0))
-    assert node.has_active_goal is False
+    response = node.nav_client.send_goal_async.return_value
+    response.result.return_value.accepted = False
+    node.send_nav_goal((3.0, 4.0), (0.0, 0.0))
+    assert node.nav_goal.is_active is False
     assert node.current_goal_xy is None
     assert node.goal_start_time is None
     assert (3.0, 4.0) in node.blacklist
 
 
-# --- on_goal_result stale-callback guard (race regression) ---
+# --- I46: a goal must not outlive the stop that should cancel it ---
 
 
-def test_on_goal_result_ignores_cleared_goal(node):
-    # A goal canceled by the watchdog/stop clears goal_start_time to None; the late
-    # result callback must not crash (was: float - None TypeError) or mutate state.
-    node.has_active_goal = False
-    node.current_goal_xy = None
-    node.goal_start_time = None
-    node.goals_failed = 0
-    node.blacklist = set()
-    node.on_goal_result(MagicMock(), xy=(1.0, 2.0))  # must not raise
-    assert node.goals_failed == 0
+def test_no_goal_is_sent_when_the_session_ends_while_choosing(node):
+    class SlowAlgorithm(MockAlgorithm):
+        def next_goal(self, ctx):
+            node.stop_exploring("IDLE")  # arrives on another thread meanwhile
+            return GoalDecision.new_goal((1.0, 2.0))
+
+    accept_goals(node)
+    node.state = "EXPL"
+    node.latest_map = make_map()
+    node.robot_xy_in_map = MagicMock(return_value=(0.0, 0.0))
+    node.algorithm = SlowAlgorithm()
+    node.find_and_send_goal()
+    node.nav_client.send_goal_async.assert_not_called()
+    assert node.nav_goal.is_active is False
+
+
+def test_stop_before_nav2_accepts_cancels_the_goal_once_accepted(node):
+    send_goal_at(node, (1.0, 2.0))
+    node.nav_goal.cancel()
+    response = MagicMock()
+    node.nav_client.send_goal_async = MagicMock(return_value=response)
+    node.send_nav_goal((1.0, 2.0), (0.0, 0.0))
+    node.stop_exploring("IDLE")
+    handle = response.result.return_value
+    handle.accepted = True
+    on_response = response.add_done_callback.call_args.args[0]
+    on_response(response)
+    handle.cancel_goal_async.assert_called_once()
+
+
+def test_late_result_of_a_cancelled_goal_leaves_the_same_spot_alone(node):
+    send_goal_at(node, (1.0, 2.0))
+    old = node.nav_goal.handle.get_result_async.return_value
+    late_result = old.add_done_callback.call_args.args[0]
+    node.cancel_active_goal()
+    send_goal_at(node, (1.0, 2.0))
+    old.result.return_value = goal_result(GoalStatus.STATUS_CANCELED)
+    late_result(old)
+    assert node.nav_goal.is_active is True
+    assert node.current_goal_xy == (1.0, 2.0)
     assert node.blacklist == set()
-
-
-def test_on_goal_result_ignores_superseded_goal(node):
-    # A newer goal is active; the previous goal's late callback must not blacklist
-    # its own xy or touch the current goal's state.
-    node.has_active_goal = True
-    node.current_goal_xy = (9.0, 9.0)
-    node.goal_start_time = time.monotonic()
-    node.goals_failed = 0
-    node.blacklist = set()
-    node.on_goal_result(MagicMock(), xy=(1.0, 2.0))
     assert node.goals_failed == 0
-    assert (1.0, 2.0) not in node.blacklist
 
 
-def goal_result_future(status: int) -> MagicMock:
-    future = MagicMock()
-    future.result.return_value.status = status
-    return future
+def goal_result(status: int) -> MagicMock:
+    return MagicMock(status=status)
 
 
 def test_on_goal_result_reached_not_blacklisted(node):
     # Regression: successes were blacklisted too, and the blacklist_radius circle
     # around every reached goal killed live frontier cells — over-accumulation
     # ended sessions prematurely. Only failures blacklist.
-    node.has_active_goal = True
+    begin_goal(node)
     node.current_goal_xy = (1.0, 2.0)
     node.goal_start_time = time.monotonic()
     node.blacklist = set()
-    node.on_goal_result(goal_result_future(GoalStatus.STATUS_SUCCEEDED), xy=(1.0, 2.0))
+    node.on_goal_result(
+        (1.0, 2.0), time.monotonic(), goal_result(GoalStatus.STATUS_SUCCEEDED)
+    )
     assert node.goals_reached == 1
     assert node.blacklist == set()
 
 
 def test_on_goal_result_failure_still_blacklisted(node):
-    node.has_active_goal = True
+    begin_goal(node)
     node.current_goal_xy = (1.0, 2.0)
     node.goal_start_time = time.monotonic()
     node.blacklist = set()
-    node.on_goal_result(goal_result_future(GoalStatus.STATUS_CANCELED), xy=(1.0, 2.0))
+    node.on_goal_result(
+        (1.0, 2.0), time.monotonic(), goal_result(GoalStatus.STATUS_CANCELED)
+    )
     assert node.goals_failed == 1
     assert (1.0, 2.0) in node.blacklist
 
@@ -1099,22 +1125,21 @@ def test_on_goal_result_failure_still_blacklisted(node):
 # --- I14: START_OCCUPIED blames the robot's pose, not the goal ---
 
 
-def aborted_result_future(error_code: int) -> MagicMock:
-    future = goal_result_future(GoalStatus.STATUS_ABORTED)
-    future.result.return_value.result.error_code = error_code
-    future.result.return_value.result.error_msg = "planner failed"
-    return future
+def aborted_result(error_code: int) -> MagicMock:
+    result = goal_result(GoalStatus.STATUS_ABORTED)
+    result.result.error_code = error_code
+    result.result.error_msg = "planner failed"
+    return result
 
 
 def fail_active_goal(node, goal_xy, robot_xy, error_code):
     node.state = "EXPL"
-    node.has_active_goal = True
     node.current_goal_xy = goal_xy
     node.goal_start_time = time.monotonic()
     node.latest_global_costmap = None
     node.latest_local_costmap = None
     node.robot_xy_in_map = lambda: robot_xy
-    node.on_goal_result(aborted_result_future(error_code), xy=goal_xy)
+    node.on_goal_result(goal_xy, time.monotonic(), aborted_result(error_code))
 
 
 START_OCCUPIED = ComputePathToPose.Result.START_OCCUPIED
@@ -1185,8 +1210,8 @@ def test_execute_explore_survives_abort_after_shutdown(node):
 # does. The one liberty taken for test speed: EXPLORE_HZ is patched higher
 # before construction (the timer period is fixed at __init__ time), so many
 # real ticks happen per second instead of one. With MockAlgorithm's default
-# "always blocked" decision, no nav goal is ever sent, so has_active_goal
-# stays False and every tick re-enters the fetch_grid branch — the session
+# "always blocked" decision, no nav goal is ever sent, so nav_goal
+# stays inactive and every tick re-enters the fetch_grid branch — the session
 # naturally ends after NO_TARGET_PATIENCE-driven ticks, so the test restarts
 # it via start_session() in a loop to keep generating fresh fetch_grid calls
 # for the whole test window.
@@ -1687,17 +1712,16 @@ def driving_node(node, algorithm):
     node.robot_xy_in_map = MagicMock(return_value=(0.0, 0.0))
     node.state = "EXPL"
     send_goal_at(node, (3.0, 0.0))
-    node.goal_handle = MagicMock()
     return node
 
 
 def test_goal_with_no_route_on_a_new_map_is_dropped_but_not_blacklisted(node):
     driving_node(node, RouteAlgorithm(is_reachable=False))
-    handle = node.goal_handle
+    handle = node.nav_goal.handle
     node.on_map(make_map())
     node.advance_session()
     handle.cancel_goal_async.assert_called_once()
-    assert node.has_active_goal is False
+    assert node.nav_goal.is_active is False
     assert node.blacklist == set()
     assert node.goals_failed == 1
     row = node.telemetry.write_row.call_args.args[0]
@@ -1713,14 +1737,14 @@ def test_route_is_checked_once_per_map_and_not_on_the_goals_own_map(node):
     node.advance_session()
     node.advance_session()
     assert algorithm.checked_goals == [(3.0, 0.0)]
-    assert node.has_active_goal is True
+    assert node.nav_goal.is_active is True
 
 
 def test_goal_is_kept_when_the_algorithm_has_no_route_check(node):
     driving_node(node, MockAlgorithm())
     node.on_map(make_map())
     node.advance_session()
-    assert node.has_active_goal is True
+    assert node.nav_goal.is_active is True
 
 
 def test_goal_that_ends_during_the_route_check_is_not_failed(node):
@@ -1728,7 +1752,7 @@ def test_goal_that_ends_during_the_route_check_is_not_failed(node):
     driving_node(node, algorithm)
 
     def finish_goal(ctx, goal_xy):
-        node.clear_active_goal()
+        node.cancel_active_goal()
         return False
 
     algorithm.is_goal_reachable = finish_goal

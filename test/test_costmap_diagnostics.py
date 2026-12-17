@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # test_costmap_diagnostics.py — costmap reads and the nav-failure dump (ROS side)
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-11-26
-# Updated: 2026-12-08
+# Updated: 2026-12-17
 # Open Source Under MIT license
 
+import pytest
 from nav_msgs.msg import OccupancyGrid
 
 from dome_nav.costmap_diagnostics import (
@@ -33,6 +34,12 @@ def test_costmap_cell_cost_none_when_no_map():
 def test_costmap_cell_cost_none_when_out_of_bounds():
     cm = make_costmap()
     assert costmap_cell_cost(cm, (99.0, 99.0)) is None
+
+
+@pytest.mark.parametrize("xy", [(-0.5, 2.5), (2.5, -0.5)])
+def test_costmap_cell_cost_none_just_outside_the_low_edges(xy):
+    cm = make_costmap()
+    assert costmap_cell_cost(cm, xy) is None
 
 
 def test_costmap_cell_cost_reads_value():

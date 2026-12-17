@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # costmap_diagnostics.py — Nav2 costmap reads and the nav-failure dump (ROS side)
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-11-26
-# Updated: 2026-12-08
+# Updated: 2026-12-17
 # Open Source Under MIT license
 
 import math
@@ -51,12 +51,21 @@ NAV2_ERROR_CODES = {
 }
 
 
+def col_row_of(costmap: OccupancyGrid, xy: XY) -> tuple[int, int]:
+    """The cell holding `xy`. Floored: int() would put a point just outside the
+    left or bottom edge in cell 0."""
+    info = costmap.info
+    return (
+        math.floor((xy[0] - info.origin.position.x) / info.resolution),
+        math.floor((xy[1] - info.origin.position.y) / info.resolution),
+    )
+
+
 def costmap_cell_cost(costmap: OccupancyGrid | None, xy: XY) -> int | None:
     if costmap is None:
         return None
     info = costmap.info
-    col = int((xy[0] - info.origin.position.x) / info.resolution)
-    row = int((xy[1] - info.origin.position.y) / info.resolution)
+    col, row = col_row_of(costmap, xy)
     if col < 0 or col >= info.width or row < 0 or row >= info.height:
         return None
     return costmap.data[row * info.width + col]
@@ -68,8 +77,7 @@ def costmap_radius_costs(
     if costmap is None:
         return "n/a"
     info = costmap.info
-    cx = int((xy[0] - info.origin.position.x) / info.resolution)
-    cy = int((xy[1] - info.origin.position.y) / info.resolution)
+    cx, cy = col_row_of(costmap, xy)
     costs = []
     for dr in range(-radius_cells, radius_cells + 1):
         row = []

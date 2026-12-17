@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 # test_ros_free_modules.py — pure modules must import with no ROS installed (F39)
 # Author: Pito Salas and Claude Code
-# Version: 5
+# Version: 6
 # Created: 2026-11-26
-# Updated: 2026-12-13
+# Updated: 2026-12-17
 # Open Source Under MIT license
 
 import subprocess
 import sys
 from pathlib import Path
 
+import dome_common
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+COMMON_ROOT = Path(dome_common.__file__).resolve().parent.parent
 
 PURE_MODULES = [
     "dome_nav.explore_context",
@@ -44,7 +46,7 @@ class Blocker(importlib.abc.MetaPathFinder):
 
 sys.meta_path.insert(0, Blocker())
 import importlib
-sys.path.insert(0, sys.argv[2])
+sys.path[:0] = sys.argv[2:]
 importlib.import_module(sys.argv[1])
 """
 
@@ -52,7 +54,7 @@ importlib.import_module(sys.argv[1])
 @pytest.mark.parametrize("module", PURE_MODULES)
 def test_module_imports_without_ros(module):
     result = subprocess.run(
-        [sys.executable, "-I", "-c", BLOCKER, module, str(REPO_ROOT)],
+        [sys.executable, "-I", "-c", BLOCKER, module, str(REPO_ROOT), str(COMMON_ROOT)],
         capture_output=True,
         check=False,
         text=True,

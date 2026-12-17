@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # explorer_manager_node.py — Nav2 exploration session manager, pluggable algorithm
 # Author: Pito Salas and Claude Code
-# Version: 13
+# Version: 14
 # Created: 2026-11-23
-# Updated: 2026-12-15
+# Updated: 2026-12-17
 # Open Source Under MIT license
 
 import functools
@@ -16,6 +16,7 @@ from datetime import datetime
 import rclpy
 import tf2_ros
 from action_msgs.msg import GoalStatus
+from dome_common.single_goal import SingleGoal
 from dome_nav_msgs.action import ExploreArea
 from geometry_msgs.msg import Point, PoseStamped
 from nav2_msgs.action import ComputePathToPose, NavigateToPose
@@ -117,9 +118,9 @@ class ExplorerManagerNode(Node):
     GOAL_TIMEOUT_BASE_S = 30.0
     GOAL_TIMEOUT_SPEED_MPS = 0.1
 
-    # No-progress goal-abandon timeout, set above Nav2's progress_checker (10s) so
-    # its BT recovery runs before the explorer cancels. Progress = dist dropped by
-    # STUCK_PROGRESS_EPS or robot moved STUCK_MOVE_EPS.
+    # No-progress goal-abandon timeout. Nav2's progress_checker waits 30 s, so for
+    # a robot standing still this comes before Nav2's own recovery (I48).
+    # Progress = dist dropped by STUCK_PROGRESS_EPS or robot moved STUCK_MOVE_EPS.
     STUCK_T_S = 20.0
     STUCK_MOVE_EPS = 0.05
     STUCK_PROGRESS_EPS = 0.10
@@ -139,6 +140,7 @@ class ExplorerManagerNode(Node):
     def __init__(self, algorithm: ExploreAlgorithm | None = None):
         super().__init__("explore_manager_node")
         self.nav_client = ActionClient(self, NavigateToPose, "navigate_to_pose")
+        self.nav_goal = SingleGoal(self.nav_client)
         self.save_map_client = self.create_client(Trigger, "/dome_nav/save_map")
         self.status_pub = self.create_publisher(String, "/explore/status", 10)
         self.marker_pub = self.create_publisher(MarkerArray, "/explore/markers", 10)
@@ -204,9 +206,11 @@ class ExplorerManagerNode(Node):
         # A tick slower than the 1Hz timer would otherwise overlap itself in
         # the reentrant group and end a session several times (I29).
         self.tick_lock = threading.Lock()
-        # Serializes session start and end: a session ends once (I29), and a
-        # new one waits for the old one's teardown to finish (I34).
-        self.session_lock = threading.Lock()
+        # Serializes session start and end, and sending a goal: a session ends
+        # once (I29), a new one waits for the old one's teardown (I34), and no
+        # goal goes out after the end (I46). Reentrant, because rclpy calls back
+        # at once when Nav2 has already answered.
+        self.session_lock = threading.RLock()
 
         self.params = declare_dataclass_params(self, ExploreParams)
         if algorithm is not None:
@@ -368,8 +372,8 @@ class ExplorerManagerNode(Node):
         feedback while the 1Hz tick advances the session; the tick sets DONE +
         session_outcome, cancel maps to STOPPED."""
         self.active_goal_handle = goal_handle
-        self.start_session(goal_handle.request.map_name)
         try:
+            self.start_session(goal_handle.request.map_name)
             while rclpy.ok():
                 if goal_handle.is_cancel_requested:
                     self.session_outcome = ExploreArea.Result.STOPPED
@@ -429,13 +433,13 @@ class ExplorerManagerNode(Node):
         if self.start_xy is None:
             # Deferred from exploration_start: TF buffer was empty then.
             self.start_xy = self.robot_xy_in_map()
-        if self.has_active_goal:
+        if self.nav_goal.is_active:
             # The next goal is only reconsidered when the current goal finishes
             # (reached, aborted, timed out, or abandoned: no route, no progress).
             self.check_goal_reachable()
-            if self.has_active_goal:
+            if self.nav_goal.is_active:
                 self.check_stuck()
-            if self.has_active_goal:
+            if self.nav_goal.is_active:
                 self.check_goal_timeout()
             return
         if self.waiting_for_fresh_map():
@@ -575,10 +579,12 @@ class ExplorerManagerNode(Node):
         self.stop_exploring("IDLE")
 
     def check_goal_timeout(self):
-        # Caller guarantees an active goal (goal_start_time seeded in send_nav_goal).
-        if (time.monotonic() - self.goal_start_time) <= self.goal_timeout_s:
+        started_s, timeout_s = self.goal_start_time, self.goal_timeout_s
+        if None in (started_s, timeout_s):
+            return  # Nav2 ended the goal on another thread meanwhile
+        elapsed = round(time.monotonic() - started_s, 1)
+        if elapsed <= timeout_s:
             return
-        elapsed = round(time.monotonic() - self.goal_start_time, 1)
         self.goals_failed += 1
         self.write_goal_result(
             self.current_goal_xy,
@@ -655,7 +661,7 @@ class ExplorerManagerNode(Node):
         if goal_xy is not None:
             self.no_target_count = 0
             self.send_nav_goal(goal_xy, robot_xy)
-            if self.has_active_goal:
+            if self.nav_goal.is_active:
                 self.write_decision(ctx, goal_xy)
                 if self.snapshot_mode == "all":
                     self.write_snapshot("goal_sent", goal_xy, robot_xy)
@@ -763,8 +769,6 @@ class ExplorerManagerNode(Node):
         self.fresh_map_wait: tuple[int, float] | None = None
 
     def clear_active_goal(self):
-        self.goal_handle = None
-        self.has_active_goal = False
         self.goal_start_time = None
         self.goal_timeout_s = None
         self.current_goal_xy = None
@@ -780,8 +784,7 @@ class ExplorerManagerNode(Node):
         self.cancel_active_goal()
 
     def cancel_active_goal(self):
-        if self.goal_handle is not None:
-            self.goal_handle.cancel_goal_async()
+        self.nav_goal.cancel()
         self.clear_active_goal()
 
     def write_goal_result(
@@ -818,6 +821,12 @@ class ExplorerManagerNode(Node):
                 throttle_duration_sec=10.0,
             )
             return
+        with self.session_lock:
+            # Choosing takes a while, and the session may have ended meanwhile.
+            if self.state == "EXPL":
+                self.start_nav_goal(xy, robot_xy)
+
+    def start_nav_goal(self, xy: XY, robot_xy: XY):
         goal = NavigateToPose.Goal()
         goal.pose = PoseStamped()
         goal.pose.header.frame_id = "map"
@@ -825,8 +834,7 @@ class ExplorerManagerNode(Node):
         goal.pose.pose.position.x = xy[0]
         goal.pose.pose.position.y = xy[1]
         goal.pose.pose.orientation.w = 1.0
-        self.has_active_goal = True
-        self.goal_start_time = time.monotonic()
+        started_s = self.goal_start_time = time.monotonic()
         self.current_goal_xy = xy
         self.route_checked_seq = self.map_seq
         self.goal_count += 1
@@ -859,41 +867,35 @@ class ExplorerManagerNode(Node):
             rejected=self.last_rejected,
             **self.call_hook("telemetry_extra", default={}),
         )
-        future = self.nav_client.send_goal_async(goal)
-        future.add_done_callback(functools.partial(self.on_goal_accepted, xy=xy))
+        self.nav_goal.send(
+            goal,
+            on_rejected=functools.partial(self.on_goal_rejected, xy),
+            on_result=functools.partial(self.on_goal_result, xy, started_s),
+        )
 
-    def on_goal_accepted(self, future, xy: XY):
-        handle = future.result()
-        if not handle.accepted:
-            self.get_logger().warning(
-                f"Goal rejected at ({xy[0]:.2f}, {xy[1]:.2f}) — blacklisting."
-            )
-            self.blacklist.add(xy)
-            # Full clear, not just has_active_goal: a dangling current_goal_xy /
-            # goal_start_time showed the dead goal in status and markers until
-            # the next tick overwrote it.
-            self.clear_active_goal()
-            robot_xy = self.robot_xy_in_map()
-            self.dump_failure_diagnostics(xy, robot_xy, "rejected", 0.0)
-            self.write_snapshot("goal_result:rejected", xy, robot_xy)
-            return
-        self.goal_handle = handle
-        result_future = handle.get_result_async()
-        result_future.add_done_callback(functools.partial(self.on_goal_result, xy=xy))
+    def forget_ended_goal(self):
+        """Clear the ended goal's state, unless the tick has already sent another."""
+        with self.session_lock:
+            if not self.nav_goal.is_active:
+                self.clear_active_goal()
 
-    def on_goal_result(self, future, xy: XY):
-        # Ignore stale callbacks. A goal canceled by the stuck/timeout watchdog or by
-        # exploration_stop has already cleared its state; its late result must not run
-        # against None goal_start_time or against a superseding goal's state.
-        if (
-            not self.has_active_goal
-            or xy != self.current_goal_xy
-            or self.goal_start_time is None
-        ):
-            return
-        elapsed = round(time.monotonic() - self.goal_start_time, 1)
-        self.clear_active_goal()
-        result = future.result()
+    def on_goal_rejected(self, xy: XY):
+        self.get_logger().warning(
+            f"Goal rejected at ({xy[0]:.2f}, {xy[1]:.2f}) — blacklisting."
+        )
+        self.blacklist.add(xy)
+        self.forget_ended_goal()
+        robot_xy = self.robot_xy_in_map()
+        self.dump_failure_diagnostics(xy, robot_xy, "rejected", 0.0)
+        self.write_snapshot("goal_result:rejected", xy, robot_xy)
+
+    def on_goal_result(self, xy: XY, started_s: float, result):
+        """Take the result of the goal sent at `started_s`.
+
+        `SingleGoal` calls this only for a goal nobody has cancelled.
+        """
+        elapsed = round(time.monotonic() - started_s, 1)
+        self.forget_ended_goal()
         robot_xy = self.robot_xy_in_map()
         if result.status == GoalStatus.STATUS_SUCCEEDED:
             self.goals_reached += 1
@@ -951,10 +953,7 @@ class ExplorerManagerNode(Node):
             if self.state != "EXPL":
                 return
             self.state = new_state
-            if self.goal_handle is not None:
-                self.goal_handle.cancel_goal_async()
-                self.goal_handle = None
-            self.has_active_goal = False
+            self.nav_goal.cancel()
             self.stop_tf()
             self.stop_grids()
             self.publish_status(new_state)
@@ -1055,12 +1054,11 @@ class ExplorerManagerNode(Node):
         self.latest_local_costmap = msg
 
     def robot_xy_in_map(self) -> XY | None:
-        if self.tf_buffer is None:
+        tf_buffer = self.tf_buffer  # stop_tf may drop it on another thread
+        if tf_buffer is None:
             return None
         try:
-            tf = self.tf_buffer.lookup_transform(
-                "map", "base_footprint", rclpy.time.Time()
-            )
+            tf = tf_buffer.lookup_transform("map", "base_footprint", rclpy.time.Time())
             trans = tf.transform.translation
             return (trans.x, trans.y)
         except (

@@ -11,6 +11,10 @@ facts (architecture, params, launch, commands) → `notes.md`.
 - **`dome_home()` and file writing moved to the new package `dome_common`** (I41
   closed; dome2's TF23.3). Build it with this package. Exploration and slam logs
   now follow `DOME_HOME` too. Not yet run on the robot.
+- **I46 and I47 closed:** a goal can no longer outlive its cancel, and a failed load no
+  longer lets a run overwrite the saved map. One robot run (`thu03`): a stop in mid-drive
+  worked. The rarer timings are tested with fakes only.
+- **I48 is open:** the explorer gives up (20 s) before Nav2 recovers (30 s). To decide.
 - **FIRST NEXT (user): the test below.** It checks two things built 2026-12-15 and
   not yet run: I42 (fewer, smaller depth clouds to Nav2) and I38 (a goal with no
   route left is dropped).

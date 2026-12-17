@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 # slam_manager_node.py — lifecycle node: watches /map, persists slam_toolbox pose graph
 # Author: Pito Salas and Claude Code
-# Version: 5
+# Version: 6
 # Created: 2026-11-24
 # Updated: 2026-12-17
 # Open Source Under MIT license
 
+import functools
 import os
 import signal
 import threading
+from datetime import datetime
+from enum import Enum, auto
 
 import rclpy
 from dome_common.files import dome_home
@@ -35,6 +38,15 @@ def default_map_path() -> str:
     return os.path.join(dome_home(), "slam_map")
 
 
+class Load(Enum):
+    """What became of the saved map this run was asked to continue."""
+
+    PENDING = auto()
+    NOTHING_SAVED = auto()
+    LOADED = auto()
+    FAILED = auto()
+
+
 class SlamManagerNode(LifecycleNode):
     def __init__(self):
         super().__init__("slam_manager_node")
@@ -47,6 +59,9 @@ class SlamManagerNode(LifecycleNode):
             self.get_parameter("export_legacy_map").get_parameter_value().bool_value
         )
         self.map_name = os.path.basename(self.map_persist_path)
+        started = datetime.now().astimezone()
+        self.side_path = f"{self.map_persist_path}-{started:%Y%m%d-%H%M%S}"
+        self.load = Load.PENDING
         # Plain (non-lifecycle) publisher: map events must go out in any
         # lifecycle state, including the final save in on_shutdown.
         self.telemetry = TelemetryWriter(source="slam", map_name=self.map_name)
@@ -87,6 +102,7 @@ class SlamManagerNode(LifecycleNode):
     def load_map_if_exists(self):
         posegraph = f"{self.map_persist_path}.posegraph"
         if not os.path.exists(posegraph):
+            self.load = Load.NOTHING_SAVED
             self.events.emit(
                 "map_fresh",
                 f"No saved map at {posegraph} — starting map {self.map_name} fresh.",
@@ -108,16 +124,31 @@ class SlamManagerNode(LifecycleNode):
         if future.result() is None:
             self.emit_load_failed("deserialize_map returned no result")
             return
+        self.load = Load.LOADED
         self.events.emit(
             "map_loaded",
             f"Loaded saved map from {self.map_persist_path}",
             map_name=self.map_name,
         )
 
+    @property
+    def save_path(self) -> str:
+        """Where this run saves: the map's own name, or a name of this run's own.
+
+        The map's own files may be replaced only when there are none, or when this
+        run continues them. Otherwise a nearly empty map would replace a good one
+        (I47).
+        """
+        if self.load in (Load.NOTHING_SAVED, Load.LOADED):
+            return self.map_persist_path
+        return self.side_path
+
     def emit_load_failed(self, reason: str):
+        self.load = Load.FAILED
         self.events.emit(
             "map_load_failed",
-            f"Map {self.map_name} not loaded ({reason}) — starting fresh.",
+            f"Map {self.map_name} not loaded ({reason}) — starting fresh. The saved "
+            f"map is kept; this run saves as {os.path.basename(self.save_path)}.",
             level="error",
             map_name=self.map_name,
             reason=reason,
@@ -143,6 +174,9 @@ class SlamManagerNode(LifecycleNode):
         if self.status_pub is not None:
             self.destroy_lifecycle_publisher(self.status_pub)
             self.status_pub = None
+        if self.serialize_client is not None:
+            self.destroy_client(self.serialize_client)
+            self.serialize_client = None
         if self.deserialize_client is not None:
             self.destroy_client(self.deserialize_client)
             self.deserialize_client = None
@@ -163,7 +197,7 @@ class SlamManagerNode(LifecycleNode):
         status = String()
         status.data = "mapping"
         self.status_pub.publish(status)
-        if first_map:
+        if first_map and self.load is not Load.PENDING:
             self.save_map_async()
 
     def on_save_request(
@@ -188,8 +222,9 @@ class SlamManagerNode(LifecycleNode):
         """Start a pose-graph save; False when it could not be started."""
         if not self.prepare_save():
             return False
-        future = self.serialize_client.call_async(self.serialize_request())
-        future.add_done_callback(self.on_save_done)
+        request = self.serialize_request()
+        future = self.serialize_client.call_async(request)
+        future.add_done_callback(functools.partial(self.on_save_done, request.filename))
         return True
 
     def save_map_sync(self):
@@ -200,11 +235,12 @@ class SlamManagerNode(LifecycleNode):
         if not self.serialize_client.service_is_ready():
             self.emit_save_failed("slam_toolbox already stopped; no save at shutdown")
             return
-        future = self.serialize_client.call_async(self.serialize_request())
+        request = self.serialize_request()
+        future = self.serialize_client.call_async(request)
         rclpy.spin_until_future_complete(
             self, future, timeout_sec=SHUTDOWN_SAVE_TIMEOUT_S
         )
-        self.on_save_done(future)
+        self.on_save_done(request.filename, future)
 
     def prepare_save(self) -> bool:
         self.ensure_map_dir()
@@ -224,26 +260,30 @@ class SlamManagerNode(LifecycleNode):
 
     def serialize_request(self) -> SerializePoseGraph.Request:
         req = SerializePoseGraph.Request()
-        req.filename = self.map_persist_path
+        req.filename = self.save_path
         return req
 
-    def on_save_done(self, future):
-        if future.result() is None:
+    def on_save_done(self, path_stem: str, future):
+        response = future.result()
+        if response is None:
             self.emit_save_failed("serialize_map returned no result")
+            return
+        if response.result != SerializePoseGraph.Response.RESULT_SUCCESS:
+            self.emit_save_failed(f"slam_toolbox could not write it: {response.result}")
             return
         self.events.emit(
             "map_saved",
-            f"Pose graph saved to {self.map_persist_path}",
-            map_name=self.map_name,
+            f"Pose graph saved to {path_stem}",
+            map_name=os.path.basename(path_stem),
         )
         if self.export_legacy_map:
-            self.write_latest_map()
+            self.write_latest_map(path_stem)
 
-    def write_latest_map(self):
+    def write_latest_map(self, path_stem: str):
         """Write the newest /map as `.pgm` and `.yaml` beside the pose graph."""
         info = self.latest_map.info
         write_map_files(
-            self.map_persist_path,
+            path_stem,
             MapGrid(
                 cells=self.latest_map.data,
                 width=info.width,
