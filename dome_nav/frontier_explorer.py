@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # frontier_explorer.py — pure Python frontier detection from OccupancyGrid data
 # Author: Pito Salas and Claude Code
-# Version: 11
+# Version: 12
 # Created: 2026-11-23
-# Updated: 2026-12-15
+# Updated: 2026-12-18
 # Open Source Under MIT license
 
 import math
@@ -219,6 +219,7 @@ class CellCtx:
     world_xy: tuple[float, float]  # goal point in world meters
     cell_index: int  # flat offset into map_data
     dist_to_robot_m: float  # path length with use_path_distance, else straight
+    cluster_length_m: float  # the cell's frontier cluster: cell count x resolution
     clearance_cells: float  # to nearest occupied cell; inf when clearance is off
     goal_world_xy: tuple[float, float]  # where the robot is sent: world_xy inset
     goal_clearance_cells: float  # clearance_cells measured at goal_world_xy
@@ -242,6 +243,7 @@ class Registry:
     cluster_filters: list[Callable[[list[int]], bool]] = field(default_factory=list)
     cell_filters: list[Filter] = field(default_factory=list)
     scorers: list[WeightedScorer] = field(default_factory=list)
+    is_metres: bool = False  # scorers return metres, summed as they are (F57)
 
 
 def minmax_normalize(values: list[float]) -> list[float]:
@@ -275,7 +277,9 @@ class ScoredCells:
     """Every surviving cell with its cost, kept so a pick can be explained.
 
     columns holds one (scorer name, weight, raw costs, normalised costs) entry
-    per scorer; totals[i] is the weighted sum for survivors[i].
+    per scorer; totals[i] is the weighted sum for survivors[i]. Under the metre
+    cost (F57) nothing is normalised: the normalised costs are the raw ones, in
+    metres, and so is the total.
     """
 
     survivors: list[CellCtx]
@@ -321,14 +325,16 @@ def score_cells(
     cells: list[CellCtx],
     cell_filters: list[Filter],
     scorers: list[WeightedScorer],
+    is_metres: bool = False,
 ) -> ScoredCells:
     """Filter cells, then cost each survivor as a weighted sum of scorers.
 
     Applies every cell filter (keep on all True), then for each scorer normalizes
     its raw costs across the survivors and sums the weighted normalized columns.
     Normalization is per-scorer across survivors (cross-cell) so it lives here,
-    not in the scorers. A dropped cell is counted under the first filter that
-    refused it.
+    not in the scorers. With is_metres the scorers already share a unit, and the
+    raw costs are summed as they are. A dropped cell is counted under the first
+    filter that refused it.
     """
     survivors = []
     dropped: Counter[str] = Counter()
@@ -341,7 +347,8 @@ def score_cells(
     columns = []
     for weight, scorer in scorers if survivors else []:
         raw = [scorer(c) for c in survivors]
-        columns.append((scorer.__name__, weight, raw, minmax_normalize(raw)))
+        scaled = raw if is_metres else minmax_normalize(raw)
+        columns.append((scorer.__name__, weight, raw, scaled))
     totals = [
         sum(weight * normalised[i] for _, weight, _, normalised in columns)
         for i in range(len(survivors))
@@ -406,6 +413,37 @@ def score_clearance_bonus(ctx: CellCtx) -> float:
     return -ctx.clearance_cells
 
 
+def score_path_m(ctx: CellCtx) -> float:
+    return ctx.dist_to_robot_m
+
+
+def score_short_reach_m(ctx: CellCtx) -> float:
+    """Metres by which the cell is nearer than metre_min_reach_m, else 0.
+
+    A goal Nav2 counts as reached after a short move may add no scan to the map.
+    """
+    return max(0.0, ctx.tuning.metre_min_reach_m - ctx.dist_to_robot_m)
+
+
+def score_opening_m(ctx: CellCtx) -> float:
+    """Negated length of the cell's frontier, capped, so a big opening costs less."""
+    return -min(ctx.cluster_length_m, ctx.tuning.metre_opening_cap_m)
+
+
+def metre_scorers(tuning: "FrontierTuning") -> list[WeightedScorer]:
+    """The metre cost (F57): path length, a short-reach penalty, an opening bonus.
+
+    J = L + metre_w_reach * max(0, metre_min_reach_m - L)
+          - metre_w_opening * min(opening, metre_opening_cap_m)
+    Every term is in metres, so a term keeps its meaning however large the map is.
+    """
+    return [
+        (1.0, score_path_m),
+        (tuning.metre_w_reach, score_short_reach_m),
+        (tuning.metre_w_opening, score_opening_m),
+    ]
+
+
 def keep_clearance_floor(ctx: CellCtx) -> bool:
     """Keep cells whose goal has clearance >= inscribed radius + margin.
 
@@ -437,6 +475,8 @@ def build_registry(
 
     Cell filters and scorers read CellCtx; cluster filters close over the per-tick
     tuning/info/start. Novelty and clearance tenants are added only when enabled.
+    With use_metre_cost the filters are the same and the scorers are metre_scorers;
+    w_clearance then only switches the clearance floor filter.
     """
     scorers: list[WeightedScorer] = [(tuning.w_distance, score_distance_to_preferred)]
     if tuning.use_novelty_scoring:
@@ -451,6 +491,8 @@ def build_registry(
     if tuning.w_clearance > 0.0:
         cell_filters.append(keep_clearance_floor)
         scorers.append((tuning.w_clearance, score_clearance_bonus))
+    if tuning.use_metre_cost:
+        scorers = metre_scorers(tuning)
     return Registry(
         cluster_filters=[
             make_min_size_filter(tuning),
@@ -458,6 +500,7 @@ def build_registry(
         ],
         cell_filters=cell_filters,
         scorers=scorers,
+        is_metres=tuning.use_metre_cost,
     )
 
 
@@ -503,6 +546,7 @@ def cell_contexts(
                     world_xy=(wx, wy),
                     cell_index=idx,
                     dist_to_robot_m=dist_m,
+                    cluster_length_m=len(cluster) * info.resolution,
                     clearance_cells=float("inf") if no_field else clearance[idx],
                     goal_world_xy=goal_xy,
                     goal_clearance_cells=(
@@ -586,7 +630,9 @@ def score_frontiers(
         clearance,
         path_field,
     )
-    scored = score_cells(cells, registry.cell_filters, registry.scorers)
+    scored = score_cells(
+        cells, registry.cell_filters, registry.scorers, registry.is_metres
+    )
     scored.path_field = path_field
     scored.clearance = clearance
     scored.usable_cluster_count = len(usable_clusters)

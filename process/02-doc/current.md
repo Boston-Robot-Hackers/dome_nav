@@ -6,16 +6,40 @@ facts (architecture, params, launch, commands) → `notes.md`.
 
 ## Open
 
-### Status when we left off (2026-12-17)
+### Status when we left off (2026-12-18)
 
-- **`dome_home()` and file writing moved to the new package `dome_common`** (I41
-  closed; dome2's TF23.3). Build it with this package. Exploration and slam logs
-  now follow `DOME_HOME` too. Not yet run on the robot.
-- **I46 and I47 closed:** a goal can no longer outlive its cancel, and a failed load no
-  longer lets a run overwrite the saved map. One robot run (`thu03`): a stop in mid-drive
-  worked. The rarer timings are tested with fakes only.
+- **F57 (the metre cost, was B2) is built behind `use_metre_cost`, off by
+  default; the package is not rebuilt.** The cost is
+  `L + 2 * max(0, 1.5 - L) - 0.3 * min(opening, 10)`; replay tables are in
+  `TF57-results.md`. Left: the robot runs (TF57.4), then TF57.6.
+- **NEXT for F57 (user): four explore runs in the same rooms,** two with
+  `"use_metre_cost": False` and two with `True` in `EXPLORER_PARAMS`
+  (`dome_nav/launch_units.py`), a rebuild after each change.
+
+```bash
+# pi, in ~/ros2_ws, after each change of use_metre_cost
+colcon build --packages-select dome_nav
+# pi, terminal 1
+dm explore MAP=<name>
+# pi, terminal 2
+dm bag
+# pi, terminal 3: THE ROBOT MOVES
+dm explore-start
+# pi, afterwards, in ~/ros2_ws/src/dome_nav
+python3 tools/explore_report.py ~/.dome/telemetry/explore-<date>-<name>.jsonl
+```
+
+  Compare jumps, total time, distance, goals reached and failed, how each run
+  ended, and whether the same rooms were found. To try a longer reach, add
+  `"metre_min_reach_m": 2.0`.
+- **`02-doc` was cleaned up:** `tunable_parameters.md` deleted, the Nav2
+  listing cut, both design notes and `notes.md` brought up to date.
+- **`TF51-hierarchical-map-rest.md` has an uncommitted edit from another
+  session** (a line about dome_semantic F38).
+- **Not yet run on the robot:** `dome_common` (I41), and the rarer timings of
+  I46 and I47, which are tested with fakes only.
 - **I48 is open:** the explorer gives up (20 s) before Nav2 recovers (30 s). To decide.
-- **FIRST NEXT (user): the test below.** It checks two things built 2026-12-15 and
+- **Also still to run (user): the I42 and I38 test below.** It checks two things built 2026-12-15 and
   not yet run: I42 (fewer, smaller depth clouds to Nav2) and I38 (a goal with no
   route left is dropped).
 
@@ -48,7 +72,7 @@ exploration. Plan in `design-survey.md` (decisions §7); what is left is F51.
 ### Next
 
 **Approved to start: dome2 F21's TF21.1, TF21.4 and TF21.5 (2026-12-14) and F53 (2026-12-09).** Grouped by what each item waits on; the rank file
-decides order across repos.
+decides the order of features across repos; issues are not ranked (dome2 F25).
 
 **Approved**
 
@@ -67,14 +91,15 @@ decides order across repos.
   checked on the robot. `dome_mission` I02 and F04 wait on it; `dm nav2` does not.
 - **F55:** save the map about once a minute while it changes (was I30).
 - **F56 (low):** stop for low obstacles the costmap missed (was TF37.3).
-- **B2, the metre cost:** to be filed, now that the replay kept it.
+- **F57, the metre cost (was B2):** filed 2026-12-18; TF57.0 next.
 
 **Waiting on something**
 
 - **F51, TF51.1 (depth recording by hand):** on a robot session, shared
-  with object discovery. **Checklist and record command:**
-  `dome2/process/02-doc/design-object-discovery.md` §11. Objects are
-  placed (2026-12-08). TF51.2, TF51.3 and TF51.5 wait on it.
+  with object discovery (dome_semantic F38, TF38.2). **Checklist and record command:**
+  `dome2/process/02-doc/design-object-discovery.md` §11. **Recorded
+  2026-12-18:** bag `~/.dome/bags/disc1`, 4.7 minutes, with 640x360 depth.
+  Not checked: whether it goes through a doorway, as TF51.1 asks. TF51.2, TF51.3 and TF51.5 wait on it.
 - **TF41.8 on `base2`–`base4`:** on their decision files, on the VM.
 
 ### Decisions pending
@@ -123,7 +148,7 @@ F54, F49, F47, F29, F43 and I35. The reason is in each file.
   keeping, and are lost if Nav2 is not ready.
 - **I39 (priority not set):** grazed a post while turning at a goal. Fixed; close
   it when the robot passes that post without a touch.
-- **I42 (ranked 1st, user, 2026-12-16):** Nav2 gets positions late, then shuts down mid-run.
+- **I42 (High, user, 2026-12-16):** Nav2 gets positions late, then shuts down mid-run.
 - **I43 (priority not set):** ends `EXPLORED_DONE` when an object blocks the only way out.
 - **I44 (priority not set):** slam matched one room to the next and folded the map. Loop
   closing is now off, and `firstfloor3` came out good. Left: lidar stamps 0.1 s late.

@@ -1,22 +1,29 @@
 # Design: surveying a space into a hierarchical map
 
-**Version:** 4
+**Version:** 5
 
-**Last edited:** 2026-12-07
+**Last edited:** 2026-12-18
 
-Date: 2026-11-28, revised 2026-11-30 (data found on the robot; sections 5–6)
-and **2026-12-07** (checked against F46, F47, I33 and `dome_vision` F72)
+Date: 2026-11-28, revised 2026-11-30, 2026-12-07, and **2026-12-18** (status
+brought up to date; the design itself is unchanged)
 
-Status: **agreed direction; the builder is not filed and not built.**
+Status: **agreed direction, built in part.**
 
-- **Pass 1 now finishes a run** (F46, closed 2026-12-04). Two things still
-  keep its map incomplete: openings the robot can't enter (F47, in
-  progress: TF47.0–TF47.2 done) and a map that stops updating after short
-  moves (I33).
-- **The place graph** has had one probe on real maps (section 6;
-  `design-survey-results.md`).
+- **Rooms and doors are built** (F48, done): `tools/build_rooms.py <map>`
+  writes `<map>.rooms.yaml` and `<map>.rooms.png`. **It finds a door by
+  wall-to-wall cuts that split the free floor, not by the place graph of
+  section 4** (spec, *Map products*). Section 4 is kept as the design that
+  was probed.
+- **Everything else here is F51,** not started beyond its decisions
+  (TF51.0): the depth layer, obstacles, doors marked *not entered*, the
+  "done" report, and pass 2.
+- **Pass 1 finishes a run** (F46). Low obstacles are marked from depth, live,
+  in the local costmap (F37, done 2026-12-15). Looking into openings the
+  robot can't enter (F47) is **deferred**, so the *not entered* list has no
+  source today; a map that stops updating after short moves is F50.
 - **The camera is measured** (section 6; `design-survey-results.md`) and can
   check the floor. How much floor an ordinary drive covers is not measured.
+- **No depth recording exists yet** (F51's TF51.1 waits on a robot session).
 
 This is the single current design note for surveying. It replaces seven
 earlier notes (section 12). The pass 1 scorer fix has its own file,
@@ -63,11 +70,11 @@ Three layers, all in the `map` frame.
   never saw is "not checked", which is different from "clear".
 - It stays out of the global costmap, so it cannot bring back I17.
 - **One detector, shared with F37** (added 2026-12-07). F37 (live, local
-  costmap) and this layer (offline) both need: a floor fit on every frame,
-  height above it, and stripes plus missing readings counted as an obstacle
-  (section 6). Build it once, as a ROS-free module, **for F37 first**: F37
-  is the nearer need and tests it live. A false mark costs more there (tape
-  on carpet reads 3–5 cm and would block the robot) than here.
+  costmap) and this layer (offline) both need a floor fit, height above it,
+  and stripes plus missing readings counted as an obstacle (section 6).
+  **F37 is built** (2026-12-15); this layer reuses its detector (F51's
+  TF51.5). **[unverified]** how much of F37's code is a ROS-free module that
+  the offline builder can call as it is.
 
 ### Layer 3 — rooms and obstacles
 
@@ -104,16 +111,17 @@ A survey is done when all three hold, and it reports each one separately:
 "Done with gaps" is a normal result. A silent gap is a failure.
 
 **Pass 1 fails this today:** it ends `EXPLORED_DONE` beside edges it has
-settled without listing them (I32). F47 is the cure, **but not yet the whole
-of it.** As written (TF47.5) it lists only an edge that was looked at and
-still has space beyond. Three kinds would still vanish unlisted:
+settled without listing them (I32). `session_end` now gives a count,
+`frontiers_left` (I38), and no list. F47 was to be the cure and is deferred
+(2026-12-08). Even as written (TF47.5) it lists only an edge that was looked
+at and still has space beyond. Three kinds would still vanish unlisted:
 
 - edges not reached when the cap ends the last pass (15 looks or 300 s);
 - edges with no look point;
 - edges under 5 cells.
 
-Each needs a line in the run's report, with its reason. Not yet in F47's
-task file.
+Each needs a line in the run's report, with its reason. F51's TF51.7 and
+TF51.8 (the *not entered* doors and the "done" report) wait on this.
 
 ### Known limits
 
@@ -134,15 +142,13 @@ task file.
 - Lidar frontier exploration, as today. Its only job is walls and openings.
 - It needs to be good enough, not optimal. `design-pass1-scorer.md` holds
   the plan.
-- **State 2026-12-07:** runs finish (`thu11` and `fri01` ended
-  `EXPLORED_DONE`; owner's coverage estimate for `fri01` 85%). For a survey,
-  pass 1 still needs:
-  - **I33:** the map must keep up with short moves;
-  - **F47:** look into openings the robot can't enter, and list what is
-    left (in progress; the list has gaps, section 2, *What "done"
-    means*);
-  - **F37:** every abort in the last two runs was an obstacle below the
-    lidar.
+- **State 2026-12-18:** runs finish (`thu11` and `fri01` ended
+  `EXPLORED_DONE`; owner's coverage estimate for `fri01` 85%). Low obstacles
+  no longer end runs (F37). For a survey, pass 1 still lacks:
+  - a list of the openings it did not enter (F47, deferred);
+  - a guard against ending on a stale map (F50, low priority);
+  - reliability: Nav2 shutting down mid-run (I42) and the open issues in
+    `current.md`.
 - The scorer change (B2) is not needed for the map product unless replay
   shows it; it saves travel, not rooms.
 
@@ -265,8 +271,8 @@ layer 3. A table usually shows as four leg dots in the lidar plane.
     up or down or tilted forward, and a second camera can be added. So a poor
     result at the present mounting is a reason to try another, not yet a
     reason to drop pass 2.
-- **Pass 1 can still wedge on obstacles below the lidar.** F37 in the local
-  costmap is still needed.
+- **Pass 1 can still wedge on flat things** (a cable, a sock). F37 marks
+  what is 4 cm or taller; flatter clutter is F54, deferred.
 - **Recording depth on the Pi may be too heavy.** **[unverified]**
   `dome_vision_ros` used 38% CPU on 11-24 with the Pi at load 6.7. A
   teleoperated bag runs without Nav2 or the explorer, which removes most of
@@ -275,7 +281,9 @@ layer 3. A table usually shows as four leg dots in the lidar plane.
 - **Pass 2 drives near walls and furniture**, where Nav2 has already shown
   wedging and standoff problems.
 - **The pass 2 start is undesigned** (section 3, *How pass 2 starts*).
-- **Data on hand (2026-12-07).** The grids and bags found on 2026-11-30 were
+- **Data on hand (read 2026-12-07; not read again since).** Bags now go in
+  `~/.dome/bags/`, and maps made after this date are not listed below. The
+  grids and bags found on 2026-11-30 were
   deleted on 2026-12-04 (`history.md`), and so were the depth recordings.
   - **Saved maps** in `~/.dome/slam_maps/` on the robot (read 2026-12-07):
     `f11` and `f11b`–`f11f` each have a `.pgm`, and so does `fri01`. `thu08`
@@ -290,7 +298,9 @@ layer 3. A table usually shows as four leg dots in the lidar plane.
 ## 6. First steps
 
 Steps 1 and 2 of the first plan are done. Their measurements are in
-`design-survey-results.md`; the conclusions are here.
+`design-survey-results.md`; the conclusions are here. **The steps under
+*Next* are now F51's tasks** (TF51.1 to TF51.3); its task file is the place
+to see what is open.
 
 ### Done
 
@@ -325,6 +335,10 @@ Steps 1 and 2 of the first plan are done. Their measurements are in
 ### Next
 
 1. **Probe the place graph on a complete map.** No robot needed.
+   **Overtaken:** F48 built rooms and doors by wall-to-wall cuts and ran it
+   on every saved map with a `.pgm` (`TF48-results.md`, 2026-12-08). Those
+   maps are all of one floor, with one or two doors; a house of many rooms
+   and a narrow door are still untried.
    - `fri01` has a saved `.pgm` on the robot, and `thu11` and `fri01` both
      ended `EXPLORED_DONE`. **[unverified]** that their last map snapshots
      are still on the VM.
@@ -337,10 +351,12 @@ Steps 1 and 2 of the first plan are done. Their measurements are in
    mounting.** Pass 2 and layer 2 stay. The evidence is the F72 measurement.
    Order of features:
 
-   1. the shared detector, inside F37 (section 2, layer 2);
-   2. the offline builder, rooms first (it needs no camera);
-   3. pass 2 driving, after *How pass 2 starts* is settled.
-3. **Record depth again, by hand,** before the detector is built.
+   1. the shared detector, inside F37 (section 2, layer 2): **done**;
+   2. the offline builder, rooms first (it needs no camera): **rooms done
+      (F48)**, the rest is F51;
+   3. pass 2 driving, after *How pass 2 starts* is settled: F51's TF51.9
+      and TF51.10.
+3. **Record depth again, by hand** (F51's TF51.1; not done).
    Teleoperate through one room and a doorway, recording lidar, depth, TF
    and `/map`. No exploration code.
    - The depth image is `/oak/depth`, published by `dome_vision_ros` only
@@ -388,8 +404,8 @@ Added 2026-12-08 (F51, TF51.0), by the owner:
   leave untested.
 - **Settled 2026-12-08** (section 7): the robot may record depth images of
   the home, and RGB for the object-discovery recordings.
-- **F47 keeps its *not entered* list for the session only.** The builder
-  needs it. The run's telemetry file may be enough, since the builder works
+- **F47 keeps its *not entered* list for the session only,** and F47 is
+  deferred. The builder needs it. The run's telemetry file may be enough, since the builder works
   offline from recordings; say so in the builder's feature. The edges F47
   never looked at must be in that file too (section 2, *What "done" means*).
 - How pass 2 gets its pose in the pass 1 map (section 3).

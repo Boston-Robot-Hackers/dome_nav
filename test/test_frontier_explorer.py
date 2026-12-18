@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_frontier_explorer.py — unit tests for FrontierExplorer pure logic
 # Author: Pito Salas and Claude Code
-# Version: 4
+# Version: 5
 # Created: 2026-12-03
-# Updated: 2026-12-13
+# Updated: 2026-12-18
 # Open Source Under MIT license
 
 import math
@@ -735,6 +735,7 @@ def make_cell(
     cell_index=0,
     blacklist=None,
     tuning=None,
+    cluster_length_m=1.0,
 ) -> CellCtx:
     # Minimal CellCtx for pipeline tests; shared fields default to empty/None since
     # the tests read only the per-cell fields plus tuning/blacklist.
@@ -742,6 +743,7 @@ def make_cell(
         world_xy=world_xy,
         cell_index=cell_index,
         dist_to_robot_m=dist_to_robot_m,
+        cluster_length_m=cluster_length_m,
         clearance_cells=clearance_cells,
         goal_world_xy=world_xy,
         goal_clearance_cells=clearance_cells,

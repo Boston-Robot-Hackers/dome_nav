@@ -37,7 +37,17 @@
 
 ## Key params
 
-- **Full inventory:** `process/02-doc/tunable_parameters.md`.
+- **Where each kind of parameter lives** (the long inventory,
+  `tunable_parameters.md`, was deleted 2026-12-18; it is in git):
+  - **Frontier tuning:** the dataclass in `dome_nav/frontier_params.py`
+    (names and defaults).
+  - **What the robot runs:** `EXPLORER_PARAMS` in `dome_nav/launch_units.py`.
+    The sim uses `config/explorer_sim.yaml`.
+  - **Nav2:** `config/nav2_params_explore_real.yaml` (sim:
+    `nav2_params_explore_sim.yaml`). Each difference from upstream is judged
+    in `nav2-params-vs-upstream.md`.
+  - **slam:** `config/mapper_params_online_async.yaml` (sim: `..._sim.yaml`).
+  - **Not parameters:** the node constants below; changing one is a code edit.
 - **What the robot actually runs** for frontier params: *Exploration facts*
   below (`EXPLORER_PARAMS` in `dome_nav/launch_units.py`). The dataclass
   defaults differ.
@@ -88,8 +98,8 @@ ROS_DOMAIN_ID=42 bl dome2 vm_sim.launch.py --map_name <name> --world_name multi_
 `remote.launch.py` offers `slam` and `explorer`. `nav2` is robot-only while
 it includes the safety stop. `robot_nav.launch.py` loads `nav2_params_real.yaml` and
 `nav2_params_localization_real.yaml`, neither migrated to Kilted; F36 TF36.3 replaces them.
-The `nav2` unit (and `robot_explore.launch.py`, until F36 TF36.5 retires it)
-uses `nav2_params_explore_real.yaml`, which already carries the Kilted fix.
+The `nav2` unit uses `nav2_params_explore_real.yaml`, which already carries
+the Kilted fix. `robot_explore.launch.py` was deleted on 2026-12-17.
 
 **Nav2 is one process (F42).** The `nav2` unit runs every Nav2 server as a
 component in `nav2_container`:
@@ -125,7 +135,6 @@ script -qfc "bl dome_nav robot.launch.py --unit depth_cloud" /tmp/bl.log
   `ros2 node list --no-daemon --spin-time 10`.
 - **dome2's tests** run with the system Python: `/usr/bin/python3 -m pytest`.
 
-- **Cross-machine CLI checks** need `ros2 node list --no-daemon --spin-time 10`.
 - **Mac test runs** need `--continue-on-collection-errors`. `uv` and `ruff`
   are on the Mac's PATH; `uv` is not installed on the robot.
 
@@ -170,11 +179,11 @@ on the VM (2026-12-08).
 **Don't run `ros2` CLI checks while the robot explores.** Ten in a row pushed
 the load to 10 and tripped a collision-monitor stop (2026-12-01).
 
-**Exploration-failure bag.** Launch dome2's `explore.launch.py --voice True`
-and record into `~/bags/<name>`:
+**Exploration-failure bag.** With the explore stack up, record into
+`~/.dome/bags/<name>` (or use dome2's `dm bag`):
 
 ```bash
-ros2 bag record -s mcap -o ~/bags/<name> /tf /tf_static /odom /scan /map /plan /local_costmap/costmap /global_costmap/costmap /cmd_vel_nav /cmd_vel_smoothed /cmd_vel /collision_monitor_state /navigate_to_pose/_action/status /explore/markers /explore/status /dome_nav/events
+ros2 bag record -s mcap -o ~/.dome/bags/<name> /tf /tf_static /odom /scan /map /plan /local_costmap/costmap /global_costmap/costmap /cmd_vel_nav /cmd_vel_smoothed /cmd_vel /collision_monitor_state /navigate_to_pose/_action/status /explore/markers /explore/status /dome_nav/events
 ```
 
 The three velocity topics are the chain controller → smoother → collision
@@ -377,7 +386,7 @@ avg 5.46 → ~2, idle 68% → 84%.
   docking_server ACTIVE (~7% each, bond heartbeat + DDS) even though dome_nav calls
   none. Fix: `nav2_experiment_navigation.launch.py` dropped them from `lifecycle_nodes`
   (that file was deleted on 2026-11-19, dome2 F05; keep the fix in mind for any trimmed Nav2).
-  → load 5.46→1.07. **Production `robot_explore.launch.py` still on upstream nav2_bringup
+  → load 5.46→1.07. **The `nav2` unit still runs upstream nav2_bringup
   (untrimmed by choice).**
 - **C3** — nav-on-NOGO CPU spike (load 12) is Bug 2's deadlock busy-looping (planner
   retries at 20 Hz + recovery loop), NOT a separate bug.
@@ -408,21 +417,27 @@ The 2D lidar sees one slice about 0.175 m above the floor (0.105 m above
 a toy) is missing from `/map` and both costmaps, so Nav2 plans straight into
 it and the robot wedges. Live 2026-11-23 (`n2302`): wedged at `(-5.6, 3.7)`;
 the explorer's wedge stop (I14) ended the session as `NO_TARGETS_BLOCKED`.
-The fix is a depth source for the local costmap — F37 (deferred). Until then,
-clear low obstacles from the area before exploring.
+**Since F37 (closed 2026-12-15)** the local costmap marks things 4 to 30 cm
+high within 1.5 m from the depth camera, when dome_vision runs. Flatter
+things (a cable, a sock) are still unseen: F54, deferred. `/map` and the
+global costmap still show none of it.
 
-## Exploration facts (code read 2026-11-27)
+## Exploration facts (code read 2026-11-27; corrected 2026-12-18)
 
 From a review of the explorer against the code. *Confirmed* means the cited
 file was re-read; *reported* means one reviewer agent checked it. Nothing was
-measured on the robot.
+measured on the robot. On 2026-12-18 the parameters, the map freshness and
+the goal timeout were read again and corrected; the *reported* lines were
+not rechecked.
 
 **Parameters the robot actually runs** (`EXPLORER_PARAMS` in
 `dome_nav/launch_units.py`, confirmed):
 
-- `min_frontier_dist` 0.5 m, `preferred_goal_distance` 2.0 m,
-  `min_frontier_size` 10, `frontier_buffer_cells` 0, `w_distance` 1.0,
-  `w_clearance` 1.0.
+- `min_frontier_dist` 0.5 m, `min_goal_dist_m` 0.6, `preferred_goal_distance`
+  2.0 m, `min_frontier_size` 10, `frontier_buffer_cells` 0, `w_distance` 1.0,
+  `w_novelty` 1.0, `w_clearance` 1.0, `robot_radius` 0.17,
+  `clearance_margin_m` 0.20, `use_path_distance` on, `look_pass` off,
+  `near_frontier_m` 0.5, `max_frontier_dist` 0 (off).
 - The dataclass defaults in `dome_nav/frontier_params.py` differ (1.3 m, 1.0 m,
   15 cells). Don't quote those as the robot's values.
 
@@ -437,18 +452,21 @@ confirmed in the URDF, not measured):
 
 **Map freshness** (confirmed):
 
-- `map_update_interval` is 10 s. A scan is added only after 0.5 m or 0.5 rad
-  of movement.
+- `map_update_interval` is 10 s. A scan is added about every 0.27 m of
+  travel (`minimum_travel_distance` 0.3, `minimum_travel_heading` 0.0, since
+  2026-12-04); a turn on the spot adds none.
 - `xy_goal_tolerance` is 0.5 m, so a "reached" goal can be about 0.8 m from
-  its frontier. A goal closer than 0.5 m is "reached" without moving, adds no
-  scan, and gets picked again.
+  its frontier. `min_goal_dist_m` 0.6 keeps goals from being "reached"
+  without a move, but a move of 0.1 m may still add no scan (F50).
 - Any rule that judges a frontier after arrival needs a `/map` stamped after
   arrival.
 
 **Failure handling:**
 
-- The goal timeout is a fixed 25 s and runs only while a goal is active
-  (confirmed).
+- The goal timeout is a ceiling, 30 s plus the path length at 0.1 m/s
+  (F41), and runs only while a goal is active. No progress for 20 s
+  (`STUCK_T_S`) is what usually ends a hopeless goal; I48 is about that
+  being shorter than Nav2's own recovery.
 - Only no-progress and "start occupied" failures count toward the stuck stop;
   timeouts and aborts do not (reported).
 - Goals are always sent at yaw 0 (reported).

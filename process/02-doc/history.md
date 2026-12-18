@@ -4,6 +4,18 @@ Completed work, newest first. Moved out of `process/02-doc/current.md` when
 done (rule in `.claude/process.md`). Git log and the `process/04-tasks/` files
 are the source of truth; this is a narrative supplement.
 
+## `02-doc` cleaned up (2026-12-18)
+
+- `tunable_parameters.md` deleted; the full listing cut from
+  `nav2-params-vs-upstream.md`; `design-pass1-scorer.md`, `design-survey.md`,
+  `notes.md` and `spec.md` brought up to date with F37, F47, F48 and F50.
+
+## I46 and I47 closed (2026-12-17)
+
+- A goal can no longer outlive its cancel (I46), and a failed load no longer
+  lets a run overwrite the saved map (I47). One robot run (`thu03`): a stop in
+  mid-drive worked.
+
 ## I41 closed (2026-12-17)
 
 - `write_config` swaps its file in, in one step, and `dome_home()` has one

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # frontier_params.py — frontier-algorithm-owned tuning params and ROS declaration
 # Author: Pito Salas and Claude Code
-# Version: 8
+# Version: 9
 # Created: 2026-11-26
-# Updated: 2026-12-15
+# Updated: 2026-12-18
 # Open Source Under MIT license
 
 from dataclasses import dataclass, fields
@@ -102,6 +102,43 @@ class FrontierParams:
         "Preferred goal distance (m) from the robot; scorer pulls toward it",
         important=True,
         dynamic=True,
+    )
+    # F57: the metre cost. J = L + metre_w_reach * max(0, metre_min_reach_m - L)
+    # - metre_w_opening * min(opening, metre_opening_cap_m), lowest wins.
+    use_metre_cost: bool = tuning_field(
+        False,
+        "Pick by a cost in metres (path length, short-reach penalty, opening "
+        "bonus); the weighted normalised scorers then play no part",
+        important=True,
+        dynamic=False,
+    )
+    metre_min_reach_m: float = tuning_field(
+        1.5,
+        "Metre cost: a frontier nearer than this (m) is penalised",
+        important=False,
+        dynamic=False,
+        min_value=0.0,
+    )
+    metre_w_reach: float = tuning_field(
+        2.0,
+        "Metre cost: metres added per metre short of metre_min_reach_m",
+        important=False,
+        dynamic=False,
+        min_value=0.0,
+    )
+    metre_opening_cap_m: float = tuning_field(
+        10.0,
+        "Metre cost: frontier length (m) beyond which the bonus stops growing",
+        important=False,
+        dynamic=False,
+        min_value=0.0,
+    )
+    metre_w_opening: float = tuning_field(
+        0.3,
+        "Metre cost: metres taken off per metre of frontier length",
+        important=False,
+        dynamic=False,
+        min_value=0.0,
     )
     # F47: look at settled edges before ending (process/02-doc/spec.md, Ending).
     # Off by default: on the robot 11 looks cost 300 s for about 2 m2 of map.

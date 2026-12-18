@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # frontier_algorithm.py — default frontier exploration algorithm
 # Author: Pito Salas and Claude Code
-# Version: 10
+# Version: 11
 # Created: 2026-11-26
-# Updated: 2026-12-15
+# Updated: 2026-12-18
 # Open Source Under MIT license
 """The default algorithm: frontier_explorer's pick, then F47's looks.
 
@@ -335,6 +335,7 @@ def candidate_row(scored: ScoredCells, index: int) -> dict:
         "cell_xy": [round(v, 3) for v in cell.world_xy],
         "dist_m": round(math.dist(cell.world_xy, cell.robot_world_xy), 3),
         "clearance_m": round(cell.clearance_cells * cell.map_info.resolution, 3),
+        "opening_m": round(cell.cluster_length_m, 3),
         "cost": round(scored.totals[index], 4),
         "components": scored.components(index),
     }

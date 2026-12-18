@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_decision_replay.py — ranked candidates and decision replay (F41)
 # Author: Pito Salas and Claude Code
-# Version: 3
+# Version: 4
 # Created: 2026-11-30
-# Updated: 2026-12-03
+# Updated: 2026-12-18
 # Open Source Under MIT license
 
 import json
@@ -17,7 +17,6 @@ from dome_nav.decision_record import decode_context, encode_decision, read_decis
 from dome_nav.decision_replay import (
     has_no_path,
     live_goal,
-    metre_cost,
     metre_cost_goal,
     no_clearance_bonus_goal,
     no_clearance_goal,
@@ -29,8 +28,10 @@ from dome_nav.explore_context import MapInfo
 from dome_nav.frontier_algorithm import FrontierAlgorithm, top_candidates
 from dome_nav.frontier_explorer import (
     CellCtx,
+    build_registry,
     cell_to_world,
     clearance_field,
+    metre_scorers,
     score_cells,
     score_clearance_bonus,
     score_distance_to_preferred,
@@ -50,11 +51,14 @@ INFO = MapInfo(width=1, height=1, resolution=RESOLUTION, origin_x=0.0, origin_y=
 ROBOT_TUNING = FrontierTuning(preferred_goal_distance=2.0, goal_inset_m=0.3)
 
 
-def cell_at(dist_m: float, clearance_m: float, y: float = 0.0) -> CellCtx:
+def cell_at(
+    dist_m: float, clearance_m: float, y: float = 0.0, opening_m: float = 1.0
+) -> CellCtx:
     return CellCtx(
         world_xy=(dist_m, y),
         cell_index=0,
         dist_to_robot_m=dist_m,
+        cluster_length_m=opening_m,
         clearance_cells=clearance_m / RESOLUTION,
         goal_world_xy=(dist_m, y),
         goal_clearance_cells=clearance_m / RESOLUTION,
@@ -73,6 +77,11 @@ CELL_A = cell_at(2.3, 0.3)
 CELL_B = cell_at(7.0, 1.5)
 CELL_C = cell_at(10.3, 0.8)
 LIVE_SCORERS = [(1.0, score_distance_to_preferred), (1.0, score_clearance_bonus)]
+METRE_SCORERS = metre_scorers(ROBOT_TUNING)
+
+
+def metre_totals(cells: list[CellCtx]) -> list[float]:
+    return score_cells(cells, [], METRE_SCORERS, is_metres=True).totals
 
 
 def recorded_decision(ctx, algorithm=None):
@@ -137,20 +146,78 @@ def test_without_clearance_the_near_frontier_wins():
     assert select_cell([CELL_A, CELL_B, CELL_C], [], scorers) == CELL_A.world_xy
 
 
-def test_metre_cost_prefers_the_near_frontier():
-    assert metre_cost(CELL_A, 1.0) < metre_cost(CELL_B, 1.0)
+def test_metre_cost_prefers_the_near_cramped_frontier():
+    scored = score_cells([CELL_A, CELL_B, CELL_C], [], METRE_SCORERS, is_metres=True)
+    assert scored.best_xy() == CELL_A.world_xy
 
 
-def test_metre_cost_cluster_bonus_is_capped():
-    capped = metre_cost(CELL_A, 2.0)
-    assert metre_cost(CELL_A, 10.0) == pytest.approx(capped)
-    assert metre_cost(CELL_A, 0.0) - capped == pytest.approx(1.0)
+def test_metre_cost_opening_bonus_is_capped():
+    cap_m = ROBOT_TUNING.metre_opening_cap_m
+    none, at_cap, past_cap = metre_totals(
+        [cell_at(3.0, 1.0, opening_m=length_m) for length_m in (0.0, cap_m, 5 * cap_m)]
+    )
+    assert past_cap == pytest.approx(at_cap)
+    assert none - at_cap == pytest.approx(ROBOT_TUNING.metre_w_opening * cap_m)
 
 
-def test_metre_cost_ignores_far_frontiers():
-    costs = [metre_cost(cell, 1.0) for cell in (CELL_A, CELL_B)]
-    with_far = [metre_cost(cell, 1.0) for cell in (CELL_A, CELL_B, cell_at(50, 1))]
-    assert with_far[:2] == costs
+def test_metre_cost_a_big_opening_wins_only_within_its_bonus():
+    bonus_m = ROBOT_TUNING.metre_w_opening * ROBOT_TUNING.metre_opening_cap_m
+    near_small = cell_at(2.0, 1.0, opening_m=0.0)
+    for extra_m, big_wins in ((bonus_m - 0.1, True), (bonus_m + 0.1, False)):
+        far_big = cell_at(2.0 + extra_m, 1.0, opening_m=50.0)
+        near_cost, far_cost = metre_totals([near_small, far_big])
+        assert (far_cost < near_cost) == big_wins
+
+
+def test_metre_cost_is_unchanged_by_a_far_frontier():
+    costs = metre_totals([CELL_A, CELL_B])
+    assert metre_totals([CELL_A, CELL_B, cell_at(50, 1)])[:2] == costs
+
+
+def test_metre_cost_penalises_a_hop_shorter_than_the_reach():
+    reach_m = ROBOT_TUNING.metre_min_reach_m
+    hop, at_reach = metre_totals([cell_at(reach_m - 0.8, 1.0), cell_at(reach_m, 1.0)])
+    assert hop > at_reach
+
+
+def test_metre_cost_takes_a_short_hop_when_the_rest_is_far():
+    hop, far = cell_at(0.9, 1.0), cell_at(12.0, 1.0)
+    scored = score_cells([hop, far], [], METRE_SCORERS, is_metres=True)
+    assert scored.best_xy() == hop.world_xy
+
+
+def test_metre_cost_components_are_metres_and_sum_to_the_total():
+    scored = score_cells([CELL_A, CELL_B], [], METRE_SCORERS, is_metres=True)
+    components = scored.components(1)
+    assert components["score_path_m"]["weighted"] == pytest.approx(7.0)
+    weighted = [column["weighted"] for column in components.values()]
+    assert sum(weighted) == pytest.approx(scored.totals[1])
+
+
+def test_metre_cost_keeps_the_filters():
+    info = MapInfo(width=4, height=4, resolution=RESOLUTION, origin_x=0.0, origin_y=0.0)
+    filter_names = [
+        [keep.__name__ for keep in build_registry(tuning, info, None).cell_filters]
+        for tuning in (
+            FrontierTuning(min_goal_dist_m=0.6),
+            FrontierTuning(min_goal_dist_m=0.6, use_metre_cost=True),
+        )
+    ]
+    assert filter_names[0] == filter_names[1]
+    assert "keep_clearance_floor" in filter_names[1]
+
+
+def test_metre_cost_decision_record_carries_the_opening_and_terms():
+    algorithm = FrontierAlgorithm(
+        FrontierParams(min_frontier_size=3, use_metre_cost=True)
+    )
+    pick = recorded_decision(room_ctx(), algorithm)["algorithm"]["candidates"][0]
+    assert pick["opening_m"] > 0.0
+    assert set(pick["components"]) == {
+        "score_path_m",
+        "score_short_reach_m",
+        "score_opening_m",
+    }
 
 
 # --- replay ---

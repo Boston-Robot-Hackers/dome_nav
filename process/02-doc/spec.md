@@ -87,7 +87,8 @@ files redone 2026-12-05, its F13):
   **sub-launches that can run remotely** — remote-only and either.
 - An "either" sub-launch (the explorer) is a boolean on **both**:
   `--explorer False` on the robot and `--explorer True` on the remote.
-- Robot-only units (e.g. the safety stop) appear only in `robot.launch.py`, so
+- Robot-only units (e.g. the safety stop) appear only in dome_nav's
+  `robot.launch.py`, so
   they can't be placed remotely by mistake.
 
 This makes the **placeable unit** a design decision: each unit must be a
@@ -134,10 +135,6 @@ persistence*).
 **Behavior:** idle until an `ExploreArea` goal arrives, then repeatedly picks a
 frontier goal and sends it to Nav2 until the session ends (see *Exploration*).
 
-`robot_explore.launch.py` starts the same nodes in one file. It is a known
-exception to the stack convention and is deleted once explore through units
-has been demonstrated (F36 TF36.5).
-
 ### `nav` — navigation in a saved map (`robot_nav.launch.py`, until F36 TF36.3)
 
 **Launches:** `map_server` + `amcl` (`localization_launch.py`), Nav2
@@ -156,7 +153,7 @@ and will be replaced, not repaired: nav mode will use the explore config.
 **Target:** units `localization` + `nav2` (F36 TF36.3).
 `robot_nav.launch.py` is a known exception until then.
 
-### Sim (dome2's `vm_sim.launch.py`)
+### Sim (dome2's `vm_sim.launch.py`, run as `dm sim`)
 
 The sim combines DOME packages, so it lives in dome2 (F06). It includes this
 package's `robot.launch.py` units with `--sim True`, which selects
@@ -176,8 +173,9 @@ by dome2's `test/test_launch_conventions.py`). What it means for dome_nav:
 - **Two files at most:** `robot.launch.py` for nodes on the robot,
   `remote.launch.py` for nodes on the remote host. No other file names.
 - **Variants are arguments, not files.** Each file takes `--unit`; modes are
-  dome2 option sets (see *Modes*). `robot_explore.launch.py` and
-  `robot_nav.launch.py` are known exceptions until F36 TF36.5 / TF36.3.
+  dome2 option sets (see *Modes*). `robot_nav.launch.py` is a known
+  exception until F36 TF36.3. (`robot_explore.launch.py` was deleted on
+  2026-12-17.)
 - **Own nodes only.** A dome_nav launch file starts dome_nav's nodes plus
   outside packages (`slam_toolbox`, `nav2_bringup`). It never includes
   another DOME package. Combining packages is dome2's job: its
@@ -496,10 +494,10 @@ Added 2026-12-10. The 2D lidar sees one slice about 0.175 m above the
 floor, so the floor itself is unseen. Three things are wanted, in the order
 they are understood.
 
-- **Low obstacles (F37, in progress).** Anything about 3 cm or taller and
-  below the lidar plane is marked in the local costmap from the OAK-D's
+- **Low obstacles (F37, done 2026-12-15).** Anything 4 to 30 cm tall, within
+  1.5 m and below the lidar plane, is marked in the local costmap from the OAK-D's
   depth, through a small depth image from dome_vision (dome_vision/F73).
-- **Wires and flat clutter (F54, in progress).** A cable is
+- **Wires and flat clutter (F54, built in part, then deferred).** A cable is
   5 to 8 mm tall, which is inside the depth noise on the floor (TF37.0), so
   depth cannot see it. F54 judges the floor from 0.44 to 0.7 m ahead in the
   colour image, without naming the object: a large even region, or the
@@ -507,7 +505,8 @@ they are understood.
   patterned rug is therefore mostly marked.
   Naming it could later come from open-ended object discovery (dome2
   `design-object-discovery.md`).
-- **Carpet (partly in F54).** Carpet is not an obstacle and depth does not
+- **Carpet (partly in F54, deferred).** Carpet is not an obstacle and depth
+  does not
   show it. F54 must tell a carpet edge from clutter so the robot may cross
   it. Driving differently on carpet is still wanted and not designed;
   candidate signals are floor texture and the robot's own motion (odometry
@@ -534,14 +533,9 @@ they are understood.
 1. **Remote host:** confirm the dev VM is the intended remote host for nav.
 2. **Placement:** where `slam_manager_node` (and so the saved maps) lives.
    (Nav2 is robot-only until it is split.)
-3. ~~**Placeable units**~~ — proposed in **F36** (dome_nav units `slam`,
-   `nav2`, `explorer`, `localization`; `robot.launch.py` + new
-   `remote.launch.py` with `--unit`) and **dome2 F10** (per-entry launch
-   arguments). Both await approval.
-4. ~~**`explore` launch**~~ — settled: the units `slam` + `nav2` +
-   `explorer` (F36).
-5. ~~**Save on done**~~ — settled 2026-12-02 (F44): every session end
-   saves the map, not only `EXPLORED_DONE`.
+3. *(settled: placeable units, F36 and dome2 F10.)*
+4. *(settled: the `explore` launch is the units `slam` + `nav2` + `explorer`.)*
+5. *(settled 2026-12-02, F44: every session end saves the map.)*
 6. **`nav` map:** make the map name a launch arg instead of hard-coded
    `basement1`?
 7. **Carpet:** is it to be avoided, driven on differently, or only

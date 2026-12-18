@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # decision_replay.py — re-run goal scorers on recorded exploration decisions
 # Author: Pito Salas and Claude Code
-# Version: 4
+# Version: 5
 # Created: 2026-11-30
-# Updated: 2026-12-08
+# Updated: 2026-12-18
 # Open Source Under MIT license
 """Replay decision records (decision_record.py) through alternative scorers.
 
@@ -19,10 +19,8 @@ then run through a scorer that returns a goal. The scorers
   with the floor filter kept, so it never picks a cell too near a wall.
 - ``path_distance``: the live algorithm with ``use_path_distance`` on (F30).
   Its summary also counts recorded picks no path reaches (``no_path``).
-- ``metre_cost``: stage B2's cost, ``J = L + W_C * max(0, C_REF_M - c) -
-  W_G * min(g, G_CAP_M)``, with straight-line distance for ``L`` (no path
-  distance until F30). It uses the live filters and is never wired into the
-  explorer.
+- ``metre_cost``: the live algorithm with ``use_metre_cost`` on (F57), and
+  the recorded tuning's constants for it (the defaults, for an older record).
 
 A pick counts as changed when it lands more than SAME_GOAL_M from the recorded
 goal. ``dist_change_m`` is how much nearer (negative) or farther the replayed
@@ -37,7 +35,6 @@ from dome_nav.decision_record import decode_context
 from dome_nav.explore_context import ExploreContext
 from dome_nav.frontier_algorithm import FrontierAlgorithm
 from dome_nav.frontier_explorer import (
-    CellCtx,
     build_registry,
     cell_contexts,
     clearance_field,
@@ -46,20 +43,13 @@ from dome_nav.frontier_explorer import (
     score_clearance_bonus,
     world_to_cell,
 )
-from dome_nav.frontier_params import FrontierParams, FrontierTuning, merge_tuning
+from dome_nav.frontier_params import FrontierParams, merge_tuning
 from dome_nav.path_distance import path_distance_field
 
 XY = tuple[float, float]
 GoalScorer = Callable[[ExploreContext, FrontierParams], XY | None]
 
 SAME_GOAL_M = 0.05
-
-# Stage B2 starting constants (design-pass1-scorer.md): clearance is a
-# tie-breaker worth at most ~0.2 m, a big opening at most 1 m of travel.
-C_REF_M = 0.4
-W_C = 1.0
-G_CAP_M = 2.0
-W_G = 0.5
 
 
 @dataclass
@@ -138,53 +128,8 @@ def has_no_path(record: dict) -> bool:
     return path_field.length_m(row * ctx.map_info.width + col) is None
 
 
-def metre_cost(cell: CellCtx, cluster_length_m: float) -> float:
-    clearance_m = cell.clearance_cells * cell.map_info.resolution
-    return (
-        cell.dist_to_robot_m
-        + W_C * max(0.0, C_REF_M - clearance_m)
-        - W_G * min(cluster_length_m, G_CAP_M)
-    )
-
-
-def metre_cost_cells(
-    ctx: ExploreContext, tuning: FrontierTuning
-) -> list[tuple[CellCtx, float]]:
-    """Every cell passing the live filters, with its B2 cost."""
-    registry = build_registry(tuning, ctx.map_info, ctx.start_xy)
-    clearance = clearance_field(ctx.map_data, ctx.map_info)
-    clusters = find_frontier_clusters(
-        ctx.map_data, ctx.map_info, tuning.frontier_buffer_cells
-    )
-    costed = []
-    for cluster in clusters:
-        cluster_length_m = len(cluster) * ctx.map_info.resolution
-        cells = cell_contexts(
-            [cluster],
-            ctx.map_data,
-            ctx.map_info,
-            ctx.robot_xy,
-            tuning,
-            ctx.blacklist,
-            ctx.start_xy,
-            registry.cluster_filters,
-            clearance,
-        )
-        costed += [
-            (cell, metre_cost(cell, cluster_length_m))
-            for cell in cells
-            if all(keep(cell) for keep in registry.cell_filters)
-        ]
-    return costed
-
-
 def metre_cost_goal(ctx: ExploreContext, frontier: FrontierParams) -> XY | None:
-    tuning = merge_tuning(ctx.params, frontier)
-    costed = metre_cost_cells(ctx, tuning)
-    if not costed:
-        return None
-    best_cell, _ = min(costed, key=lambda pair: pair[1])
-    return best_cell.goal_world_xy
+    return live_goal(ctx, replace(frontier, use_metre_cost=True))
 
 
 SCORERS: dict[str, GoalScorer] = {

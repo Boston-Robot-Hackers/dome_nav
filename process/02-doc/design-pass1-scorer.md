@@ -1,11 +1,13 @@
 # Design: fixing the pass 1 frontier scorer, in measured stages
 
-**Version:** 3
+**Version:** 4
 
-**Last edited:** 2026-12-07
+**Last edited:** 2026-12-18
 
-Date: 2026-11-27. **Rewritten 2026-12-07** as current state plus plan, after
-stage R's gate passed and F47 and I33 were filed.
+Date: 2026-11-27. **Rewritten 2026-12-07** as current state plus plan.
+**Cut back 2026-12-18:** the stale-map and look-pass plans moved to their
+feature files (F50, F47), and the status below was brought up to date. The
+text of 2026-12-07 is in git.
 
 The run-by-run findings that earlier versions carried are in the results
 files (`process/04-tasks/results/TF41-results.md`, `TF45-results.md`,
@@ -27,17 +29,19 @@ hardware.
 | A1–A3 | Goal report, decision record, replay | Built (F41). TF41.8 and TF41.9 open |
 | A4 | Record why a run ends | Built (F45) |
 | C3 | Goal timeout as a ceiling, `30 + L / 0.1` s | Built (F41) |
-| R | Finish a run | **Gate passed 2026-12-04** on `thu08` and `thu11` (F46, closed) |
-| B1 | Path distance, path nudge | Built, **on by default** (F30, closed) |
-| — | Don't end on a stale map | **Next.** I33; section 4 |
-| — | Look at openings the robot can't enter | **In progress.** F47: TF47.0–TF47.2 done, TF47.3 next; replaces D3 |
-| R3 | Obstacles below the lidar | F37, deferred; **the cause of every abort in `thu11` and `fri01`** |
-| B2 | Cost in metres | Not filed. A replay check comes first (section 4) |
+| R | Finish a run | Gate passed 2026-12-04 (F46, closed) |
+| B1 | Path distance, path nudge | Built, on by default (F30, closed) |
+| R3 | Obstacles below the lidar | **Built** (F37, closed 2026-12-15) |
+| — | Denser scans, so the map keeps up | Done (I33 items 1 and 2, closed) |
+| — | Don't end on a stale map | F50, low priority, not started |
+| — | Look at openings the robot can't enter | F47, **deferred 2026-12-08** by the user: too much time for what it gives |
+| — | Drop a goal whose route has gone | Built 2026-12-15 (I38); robot test pending |
+| B2 | Cost in metres | **F57, filed 2026-12-18.** The replay of 2026-12-08 kept it (section 4) |
 | B3, C1 (rest), C2, C4, D1, D2 | Pocket filter, ranked list, hooks, heading, parking | On hold |
 
-**Order of work now: I33, F47, F37, then B2.** The rank file
-(`~/ros2_ws/src/dome2/stack/backlog-rank.md`) is the authority on order; this
-line is the reasoning behind it.
+**What is left of this note's plan: B2.** The rank file
+(`~/ros2_ws/src/dome2/stack/backlog-rank.md`) is the authority on the order
+of features.
 
 ## 2. The tradeoffs
 
@@ -65,11 +69,13 @@ These have held through six robot runs and are unchanged.
 - `fri01` ended with 222 `no_path` cells: 205 are frontier cells within the
   robot's radius of a wall, 17 are cut off (`history.md`, 2026-12-04).
 - `f11b` and `f11d` ended beside real openings (I32).
-- **F47 is the cure:** look at each such edge from a safe place, and report
-  the ones still not entered.
-- **F47 must also report the edges it never looked at** (cap reached, no
-  look point, under 5 cells), or the rule is still broken for those
-  (`design-survey.md` §2, *What "done" means*).
+- **F47 was to be the cure** (look at each such edge from a safe place, and
+  report the ones still not entered). It is deferred, and `look_pass` is off.
+- **What stands in for it (I38, 2026-12-15):** `near_frontier_m` 0.5 looks at
+  the larger settled edges from close by, and `session_end` and the spoken
+  ending give `frontiers_left`.
+- **So the rule is still broken** for small settled edges: they are counted
+  nowhere.
 
 ## 3. The scorer hypothesis (stage B2's reason)
 
@@ -103,75 +109,23 @@ The robot runs (`EXPLORER_PARAMS` in `dome_nav/launch_units.py`, read
   `preferred_goal_distance`, not the nearest frontier.
 - **All of that predates three changes:** path distance on, the clearance
   floor (0.37 m), and the exact clearance field (TF46.17). Each narrows what
-  the clearance column can do. Whether `thu11` and `fri01` still jump is
-  **[unverified]**.
+  the clearance column can do. `thu11` and `fri01`, made after them, still
+  jump once each (section 4, the replay of 2026-12-08).
 
 ## 4. The plan
 
-### Don't end on a stale map (I33) — next
+### Moved out of this note
 
-**The problem.** A goal can count as reached after a move too short for slam
-to add a scan. The map is unchanged, it offers no new goal, and the run ends.
-
-- `min_goal_dist_m` is 0.6 m and Nav2's `xy_goal_tolerance` is 0.5 m
-  (`nav2_params_explore_real.yaml`), so a goal guarantees only **0.1 m** of
-  travel.
-- slam adds a scan about every **0.27 m** of travel since 2026-12-04
-  (`minimum_travel_distance` 0.3, `minimum_travel_heading` 0.0; it was about
-  0.9 m). A turn on the spot adds nothing.
-- So the config change narrows the gap and does not close it.
-
-**Two parts, both wanted:**
-
-1. **The guard (I33 item 3).** "No goals left" ends the run only if a scan
-   has been added since the robot last moved. Otherwise the robot makes a
-   short move first. **A fresh `/map` stamp is not the test:** on `f11b` the
-   map was published while frozen. How the node learns that a scan was added
-   is **[unverified]**; the pose graph is one source.
-2. **Make a reached goal usually mean a real move.** Either raise
-   `min_goal_dist_m` to about 0.8 m (tolerance 0.5 + 0.27), or lower
-   `xy_goal_tolerance`.
-   - **Neither closes the gap; only the guard does.** The 0.27 m is counted
-     from the last scan that passed slam's first check, not from where the
-     goal started (I33, *Cause*). A robot that moves 0.3 m back towards
-     that point adds no scan. This part only makes a stale ending rarer.
-   - **So the choice is a tuning matter (owner), not a gate.** Raising the
-     minimum is the smaller change but refuses more near goals. Lowering
-     the tolerance also cures the bad parking of TF46 (reached 0.24 m short
-     of a goal, 0.20 m from a wall) but may slow every goal on a loaded Pi;
-     measure before keeping it.
-
-**Has the config change run on the robot?** Probably, and the notes don't
-say so. The change was committed on 2026-12-04 (`f0cfe78`) and is in the
-installed config; maps `f11c`–`f11f` on the robot are dated 2026-12-06.
-**[unverified]** that those runs used it, and whether the map kept up, the
-Pi's CPU held and the EKF stayed quiet. `f11c` is taken as a map name.
-Confirm from those runs' telemetry before making another.
-
-### F47 — look at openings the robot can't enter — next
-
-- Feature file: `process/03-features/notdone/F47-look-at-narrow-openings.md`.
-- **It replaces D3** (viewpoint goals): a reachable point, at least the
-  clearance floor from walls, with line of sight to half the edge's cells,
-  at most 3 m away. D3 had 1.5 m and applied only to parked frontiers.
-- **It delivers D1's report:** the run ends "explored, plus these places seen
-  but not entered".
-- **It depends on I33's guard, not only on the config change.**
-  - A look is a Nav2 goal with a 0.5 m tolerance, and slam wants 0.27 m of
-    travel. A look point within 0.5 m of the robot is "reached" without a
-    move, adds no scan, and the edge would be marked looked at for good.
-  - The look point is the one nearest the edge and the pass goes
-    nearest-first, so short looks are the likely case, not the rare one.
-  - **So an edge counts as looked at only once a scan has been added since
-    arrival** (the test of *Don't end on a stale map*, part 1). This is a
-    precondition of TF47.4. Not yet in F47's task file. **[unverified]**
-    that `look_pass.py` has no such check; a grep found no mention of a
-    minimum distance or the tolerance.
-
-### R3 — obstacles below the lidar (F37)
-
-Outside this note, and now the largest remaining cause of failed goals. Until
-F37 exists, runs are made with the floor cleared.
+- **Don't end on a stale map:** F50
+  (`process/03-features/notdone/F50-no-ending-on-a-stale-map.md`). The slam
+  settings (a scan about every 0.27 m) are done and checked on the robot;
+  the guard is not built. `current.md` holds the open choice between F50 and
+  tuning (`xy_goal_tolerance` or `min_goal_dist_m`).
+- **Look at openings the robot can't enter:** F47, deferred
+  (`process/03-features/deferred/F47-look-at-narrow-openings.md`, with the
+  reasons). It replaced D3.
+- **Obstacles below the lidar (R3):** F37, closed. The local costmap marks
+  them from depth.
 
 ### Stage B — a memoryless scorer
 
@@ -220,19 +174,19 @@ shrink under `no_clearance` but not under `metre_cost`.
   (120 cells) is dropped as a candidate, and still listed in the report.
 - Safe because a sealed 0.3 m² pocket cannot hide a passage to a room.
 - **It now matters to F47 too:** such pockets would otherwise earn looks.
-  F47's 5-cell minimum is its own guard; revisit B3 if looks are wasted on
-  pockets.
+  F47's 5-cell minimum is its own guard. F47 is deferred, so this waits
+  with it.
 
 **Stage B gate (restated 2026-12-07).** The earlier gate asked for failed
-goals to halve; the failures now come from obstacles below the lidar, which
-no scorer changes.
+goals to halve; the failures then came from obstacles below the lidar, which
+no scorer changes (F37 has since dealt with those).
 
 - In replay, B2 removes most jump flags.
 - On the robot, 2 runs in the rooms of the baseline (section 5): **no more
   jumps than the baseline, total time and distance no worse, the same rooms
   found, and the run still ends on its own.**
-- **The baseline's jump count is not known yet.** The replay above supplies
-  it; the gate has no number until then.
+- **The baseline's jump count:** one jump in each of `thu11` and `fri01`
+  (the replay above). Runs made since are not counted.
 - Gazebo runs are wanted but not required; F30's were waived.
 
 ### Stage C — interface and node changes
@@ -258,13 +212,13 @@ no scorer changes.
   of 2.
 - **Freshness guard (reworded 2026-12-07).** A visit is judged only once
   **a scan has been added since arrival**, not on a `/map` stamped after
-  arrival. Same test as the I33 guard.
+  arrival. Same test as F50's guard.
 - A visit is *unproductive* if the matched cluster shrank by less than 20%.
 - Park after two unproductive visits or two navigation failures. Parked
   frontiers stay in the list at `J + 10 m`.
 - Reopen when the matched cluster grows by 50% or more.
-- When only parked frontiers remain, each gets one look by **F47's last
-  pass**.
+- When only parked frontiers remain, each gets one look by F47's last
+  pass (deferred).
 - **Still the first held stage to look at again:** I24 (goals returning to
   the same hard frontier) is what it is for, and has no numbers behind it
   yet.
@@ -279,7 +233,7 @@ still shows straggler returns.
 - **Room-led driving on a partial map.** Rooms are found after pass 1
   (`design-survey.md` §3).
 - **A camera judge in goal ordering.**
-- **A global depth obstacle layer.** It risks I17. F37 stays local-costmap
+- **A global depth obstacle layer.** It risks I17. F37 is local-costmap
   only.
 
 ## 5. Evaluation
@@ -287,22 +241,23 @@ still shows straggler returns.
 Every comparison uses the same metrics, from A1's report:
 
 - **whether the run finished without operator help, and how it ended;**
-- **edges left settled, looked at, and seen but not entered** (with F47);
+- **frontiers left** (`session_end`), and with `look_pass` on, edges
+  looked at and seen but not entered;
 - time to 95% of final known area, total time, distance;
 - goals reached and failed, **with failures from obstacles below the lidar
   counted apart**; jumps; revisits;
 - whether any room was missed, checked by eye against the house;
 - decision time, median and worst.
 
-Each change is compared on 2 robot runs in the same rooms, with the floor
-cleared and a bag recorded. Nav2 noise makes single runs misleading.
+Each change is compared on 2 robot runs in the same rooms, with a bag
+recorded. Nav2 noise makes single runs misleading.
 
-**Baseline: to be taken again.** `fri01` (13 goals, 11 reached,
-`EXPLORED_DONE`, owner's coverage estimate 85%) is one run, made before the
-slam change of I33. Comparing F47 or B2 against it would mix in that change,
-and breaks the two-run rule above. **Two runs after I33 is confirmed, before
-F47's robot run (TF47.8), are the baseline.** Until then `fri01` is a rough
-guide only.
+**Baseline: not settled.** `fri01` (13 goals, 11 reached, `EXPLORED_DONE`,
+owner's coverage estimate 85%) is one run, made before the slam change.
+Runs `base2` to `base4` (2026-12-08) were made as baselines; `base2` was
+spoiled by a parameter edit (`notes.md`, *Exploration control*), and TF41.8
+has still to read the others. Depth marks (F37) and the route recheck (I38)
+came after all of them, so **B2 needs two fresh runs first.**
 
 ## 6. Features
 
@@ -314,10 +269,10 @@ A number is taken when a feature is filed, as the repo rule says.
 | A4 | F45 (done) |
 | R1, the stall | F46 (done) |
 | B1 | F30 (done) |
-| Stale-map guard | I33; no feature yet |
-| Look pass | F47 (in progress; TF47.3 next) |
-| Low obstacles | F37 (deferred) |
-| B2 | not filed |
+| Stale-map guard | F50 (not started) |
+| Look pass | F47 (deferred) |
+| Low obstacles | F37 (done) |
+| B2 | F57 (filed 2026-12-18) |
 | B3, C1, C2, C4, D1, D2 | not filed |
 
 ## 7. Two choices explained
@@ -329,8 +284,7 @@ A number is taken when a feature is filed, as the repo rule says.
   `min_goal_dist_m` 0.6 (TF46.10), none in `thu08`.
 - A goal reached without a new scan changes nothing on the map, and the same
   frontier is picked again or the run ends.
-- 0.6 m stops the first and not the second. Section 4, *Don't end on a stale
-  map*, has the choice.
+- 0.6 m stops the first and not the second. F50 has the choice.
 
 ### Why viewpoints are not the default goal
 
@@ -339,25 +293,27 @@ A number is taken when a feature is filed, as the repo rule says.
 - A viewpoint search costs line-of-sight ray casts per candidate, at every
   decision.
 - Where it pays is the edge the normal goal cannot serve. F47 uses it there,
-  in a last pass, and optionally on the way (`look_on_the_way_m`).
+  in a last pass, and optionally on the way (`look_on_the_way_m`). On the
+  robot it bought little (F47, *Deferred*).
 
 ## 8. Risks
 
 - **The scorer hypothesis may no longer apply.** The replay of `thu11` and
-  `fri01` finds out before B2 is built.
-- **Navigation, not goal choice, ended every early run.** Stage R answered
-  that. What is left of it is F37.
+  `fri01` (2026-12-08) says it still does: two jumps, both clearance-caused.
+- **Navigation, not goal choice, ended every early run.** Stage R and F37
+  answered that. What is left is in the open issues (I42, I45, I40).
 - **A smaller goal tolerance may slow every goal.** Measure it before keeping
   it.
-- **Denser scans cost the Pi.** The I33 change triples the scans slam
-  processes. Watch the CPU and the EKF's "Failed to meet update rate"
-  messages (`dome2` I02) on run `f11c`.
+- **Denser scans cost the Pi.** The slam change triples the scans slam
+  processes. The EKF's stalls (`dome2` I02) are still open; whether this
+  adds to them is not known.
 - **Replay flatters.** It shows the pick, not what happens after it. Gate on
   robot runs.
 - **Path distance treats unknown as impassable.** Borne out: section 2,
   *Where the code breaks "park, never delete" today*.
 - **Looks can be wasted.** On replay, looking on the way wasted 7 of 9 stops
-  on `f11d`. F47 caps the pass (15 looks, 300 s).
+  on `f11d`; on the robot, 11 looks took 300 s for about 2 m² (`base2`).
+  F47 is deferred for that.
 
 ## 9. Decisions (1–6 made 2026-11-30, 7 on 2026-12-02)
 
@@ -375,7 +331,9 @@ A number is taken when a feature is filed, as the repo rule says.
 6. **The timeout is the ceiling in C3,** `30 + L / 0.1` seconds.
 7. **Order revised 2026-12-02:** A4, then stage R, then B2. **Revised again
    2026-12-07, proposed:** I33, F47, F37, then B2 after the replay check. The
-   rule of decision 1 is kept: measure before changing.
+   rule of decision 1 is kept: measure before changing. **As it went
+   (2026-12-18):** the slam settings were done, F47 was tried and deferred,
+   F37 was built, and the replay kept B2.
 
 **Pending (owner):** `min_goal_dist_m` up or `xy_goal_tolerance` down
-(section 4; tuning, not a gate).
+(F50; tuning, not a gate).
