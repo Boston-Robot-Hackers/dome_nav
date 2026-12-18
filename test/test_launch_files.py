@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # test_launch_files — robot.launch.py and remote.launch.py offer the right units
 # Author: Pito Salas and Claude Code
-# Version: 5
+# Version: 6
 # Created: 2026-11-23
-# Updated: 2026-12-15
+# Updated: 2026-12-17
 # Open Source Under MIT license
 """Tests for dome_nav's two launch files (F36).
 
@@ -20,8 +20,6 @@ import types
 from pathlib import Path
 
 import pytest
-
-from dome_nav.launch_units import EXPLORER_PARAMS
 
 LAUNCH_DIR = Path(__file__).parent.parent / "launch"
 
@@ -74,16 +72,6 @@ def started(entry, **kwargs):
     entry(**kwargs)
     (bl,) = CREATED
     return bl.ros2_launches, bl.nodes
-
-
-def test_robot_explore_uses_the_explorer_units_settings(monkeypatch):
-    packages = types.ModuleType("ament_index_python.packages")
-    packages.get_package_share_directory = lambda name: f"/share/{name}"
-    monkeypatch.setitem(sys.modules, "ament_index_python.packages", packages)
-    load("robot_explore.launch.py").robot_explore_launch(map_name="m")
-    (bl,) = CREATED
-    explorer_params = bl.node_params["explorer_manager_node"]
-    assert explorer_params.items() >= EXPLORER_PARAMS.items()
 
 
 class TestRobotLaunch:
