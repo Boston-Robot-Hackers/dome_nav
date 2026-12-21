@@ -4,3 +4,5 @@ __pycache__/
 
 # Camera pictures from inside the house: on the Pi only, never in this public repo
 scratchpad/tf37/patch_filter/
+# macOS Finder metadata: never useful in the repo
+.DS_Store
