@@ -58,7 +58,8 @@ and no explorer running. Record the lidar scan, `/oak/depth`, `/tf`,
 - `/oak/depth` is published only when `dome_vision_ros` has `camera.depth`
   on (design note §6, step 3). Check it before driving.
 - The builder needs depth only. The same session may also record RGB,
-  for the object-discovery prototypes (owner, 2026-12-08).
+  for the object-discovery prototypes (owner, 2026-12-08). That work is
+  dome_semantic F38 since 2026-12-18; the shared session is its TF38.2.
 - Log power alongside (`dome2/process/02-doc/power_testing.md`): the Pi
   and the OAK-D share one 5 V rail and brown out under load
   (`dome_vision` F69). Run on battery and note the pack voltage.
