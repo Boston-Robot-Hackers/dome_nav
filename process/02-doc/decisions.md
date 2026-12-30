@@ -7,7 +7,7 @@
 - A question moves from the first table to the second when it is answered. Nothing is deleted.
 - **Ids are this repo's own, from D1** (user, 2026-12-30). An id is never reused. **The next id is D2.** A decision in another repo's list is written with the repo: "dome2 D5".
 
-**A trial (2026-12-30).** Every DOME repo with a `process/` folder has this file. Whether it becomes the rule in `.claude/process.md` is dome_semantic D74.
+**The rule** is in `.claude/process.md`, under *decisions for the user* (user, 2026-12-30).
 
 ***Asked as* is the id a question had before 2026-12-30,** in the one sequence dome_semantic kept for all of DOME. Feature and task files written before then use those ids. The definitions, measurements and options behind them are in `~/ros2_ws/src/dome_semantic/process/07-runs/decisions-2026-12-29.md` (local to the Pi, gitignored).
 
